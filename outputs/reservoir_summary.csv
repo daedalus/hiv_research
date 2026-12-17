@@ -1,7 +1,0 @@
-scenario,setpoint_V,setpoint_CD4,reservoir_on_ART,reservoir_after_cure,reservoir_log10_reduction_vs_ART,rebound_day_after_ATI
-ART only,15759,9.456e+05,33.754,11.292,0.47555,110.9
-Shock-and-kill,15759,9.456e+05,33.754,0.29348,2.0607,197.43
-Block-and-lock,15759,9.456e+05,33.754,23.092,0.16486,93.84
-CRISPR excision,15759,9.456e+05,33.754,5.4624e-06,6.7909,453.36
-Antibody (ADCC),15759,9.456e+05,33.754,11.293,0.47553,110.9
-Combination,15759,9.456e+05,33.754,0.00019827,5.2311,370.48

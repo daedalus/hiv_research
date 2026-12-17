@@ -1,7 +1,7 @@
 __pycache__/
 *.pyc
 .venv/
-outputs/*.png
+outputs/
 data/*.pdb
 formal/*.jar
 formal/*_TTrace_*

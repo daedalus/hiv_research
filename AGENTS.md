@@ -156,5 +156,5 @@ formal/         Coverage.tla (spec), CoveragePanel*.tla/.cfg (concrete panels),
 data/           cached public data: Env FASTAs, HxB2 reference, trials CSV,
                 PDB complexes, bNAb-ReP, DMS repos (fetches are gitignored)
 docs/           research_brief.md (literature synthesis, state of the field)
-outputs/        generated CSVs, figures, dashboards (figures gitignored)
+outputs/        generated CSVs, figures, dashboards (gitignored, never committed)
 ```

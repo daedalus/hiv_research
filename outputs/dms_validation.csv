@@ -1,3 +1,0 @@
-test,n_pos,n_total,auc_frac_identical,auc_cluster_robustness,auc_rel_sasa,auc_score
-intolerant (supports escape-constraint),149,610,0.557956878102753,0.543456739798221,0.41480440827497855,0.4973940514492859
-escape-hot (supports targeting),149,610,0.4902750076431452,0.502322060300776,0.5229075980142381,0.4989445180451018

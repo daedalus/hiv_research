@@ -19,6 +19,9 @@ Living task list for the hiv_research project. Update on every work session.
       (library primitives today; no track needs them yet).
 
 ## Done
+- [x] **Road blocker 8 resolved: outputs/ untracked.** `git rm -r --cached
+      outputs/` + `outputs/` in `.gitignore` (subsumes `outputs/*.png`);
+      AGENTS.md layout updated. Runs no longer leave the tree dirty.
 - [x] **Corrected Track 1d permutation control.** `significant_columns()`
       extracted from `experimental_escape` (outputs verified identical);
       `--permutations N` runs the within-subtype label null and writes
