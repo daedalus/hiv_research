@@ -75,19 +75,20 @@ def test_spec_invariants_hold_in_python():
         strains, antibodies, N, cls = random_panel(rng)
         combos = [set(c) for k in range(len(antibodies) + 1)
                   for c in itertools.combinations(antibodies, k)]
-        hit = {frozenset(c): spec_semantics(strains, antibodies, N, cls, c)[0]
-               for c in map(frozenset, combos)}
-        res = {frozenset(c): spec_semantics(strains, antibodies, N, cls, c)[1]
-               for c in map(frozenset, combos)}
-        for c1 in combos:
+        # one key and one spec call per combination, reused by both metrics
+        keys = [frozenset(c) for c in combos]
+        sem = {k: spec_semantics(strains, antibodies, N, cls, k) for k in keys}
+        hit = {k: v[0] for k, v in sem.items()}
+        res = {k: v[1] for k, v in sem.items()}
+        for c1, k1 in zip(combos, keys):
             # P3: resilient subset of covered
-            assert res[frozenset(c1)] <= hit[frozenset(c1)]
+            assert res[k1] <= hit[k1]
             # P4: resilient <=> hit by >= 2 classes
             expected = {s for s in strains
                         if len({cls[a] for a in c1 if (a, s) in N}) >= 2}
-            assert res[frozenset(c1)] == expected
-            for c2 in combos:
+            assert res[k1] == expected
+            for c2, k2 in zip(combos, keys):
                 if c1 <= c2:
                     # P1, P2: monotonicity
-                    assert hit[frozenset(c1)] <= hit[frozenset(c2)]
-                    assert res[frozenset(c1)] <= res[frozenset(c2)]
+                    assert hit[k1] <= hit[k2]
+                    assert res[k1] <= res[k2]

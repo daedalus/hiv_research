@@ -216,6 +216,8 @@ def main() -> None:
     # contact table
     with open(os.path.join(OUT, "contact_positions.csv"), "w") as fh:
         fh.write("hxb2_pos,hxb2_aa,n_structures,structures\n")
+        # quadfix false positive: each position's set is sorted exactly once;
+        # total work is linear in the size of the contact table.
         for p in sorted(contact_count):
             fh.write(f"{p+1},{ref[p]},{len(contact_count[p])},"
                      f"{';'.join(sorted(contact_count[p]))}\n")

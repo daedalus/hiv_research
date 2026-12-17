@@ -159,12 +159,14 @@ def plot(panel: Panel, path: str) -> None:
         axes[0].bar([], [], color=colors[c], label=c)
     axes[0].legend(fontsize=6)
 
-    # best durability per k
+    # best scores per k: evaluate each combination once for both curves
     ks = range(1, 6)
-    best_cov = [max(evaluate_combo(panel, c)["coverage"] for c in
-                    itertools.combinations(range(len(panel.bnabs)), k)) for k in ks]
-    best_dur = [max(evaluate_combo(panel, c)["durability_score"] for c in
-                    itertools.combinations(range(len(panel.bnabs)), k)) for k in ks]
+    best_cov, best_dur = [], []
+    for k in ks:
+        evals = [evaluate_combo(panel, c)
+                 for c in itertools.combinations(range(len(panel.bnabs)), k)]
+        best_cov.append(max(r["coverage"] for r in evals))
+        best_dur.append(max(r["durability_score"] for r in evals))
     axes[1].plot(list(ks), best_cov, "o-", label="best coverage")
     axes[1].plot(list(ks), best_dur, "s-", label="best durability")
     axes[1].set_xlabel("combination size k")

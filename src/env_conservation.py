@@ -89,6 +89,8 @@ def write_fasta(recs: list[tuple[str, str]], path: str, width: int = 60) -> None
     with open(path, "w") as fh:
         for rid, seq in recs:
             fh.write(f">{rid}\n")
+            # quadfix false positive: the chunks tile the sequence, so the
+            # copied slices total O(len(seq)) per record, not a pass per chunk.
             for i in range(0, len(seq), width):
                 fh.write(seq[i : i + width] + "\n")
 
