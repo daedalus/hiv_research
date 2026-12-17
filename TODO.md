@@ -13,6 +13,11 @@ Living task list for the hiv_research project. Update on every work session.
 - [ ] `docs/RESULTS.md` synthesising all findings to date.
 
 ## Done
+- [x] **SARS-CoV-2 mRNA vaccines doc.** `docs/sars_cov2_mrna_vaccines.md`:
+      cross-referenced facts on BNT162b2 and mRNA-1273 (platform, pivotal
+      trials, regulatory dates, formula lineage 2020-2026, US policy 2025-2026,
+      effectiveness, safety: reactogenicity, anaphylaxis, myocarditis,
+      pregnancy), each claim sourced.
 - [x] **Track 2: sensitivity sweep + stochastic extinction.** Ranking of cure
       strategies is fully robust (min Spearman 1.00 under 4-fold changes of
       deltaL, r, alpha). Cell-level SSA (V in quasi-steady state) shows
