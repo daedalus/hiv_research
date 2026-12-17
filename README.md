@@ -16,6 +16,7 @@ No result here is a clinical claim.
 ```
 src/
   env_conservation.py   # Track 1: conserved-site analysis of HIV-1 Env
+  env_vulnerability.py  # Track 1b: cross-cluster robustness + surface exposure
   reservoir_model.py    # Track 2: latent-reservoir ODE model of cure strategies
   bnab_coverage.py      # Track 3: bnAb combination coverage & escape resilience
   trial_pipeline.py     # Track 4: 2026 trial-pipeline dashboard
@@ -36,6 +37,7 @@ tests/
 pip install numpy scipy pandas matplotlib biopython tabulate pytest
 
 python -m src.env_conservation --n 120   # needs internet for NCBI (once)
+python -m src.env_vulnerability --n 150   # needs internet for NCBI + PDB (once)
 python -m src.reservoir_model
 python -m src.bnab_coverage
 python -m src.trial_pipeline
@@ -51,6 +53,14 @@ identity and Shannon entropy. Known bnAb epitope regions are overlaid, so we can
 ask which vulnerable sites are *also* conserved. With n=120 the fusion peptide
 and MPER come out most conserved while V1/V2 and the V2 apex are hypervariable,
 consistent with the field.
+
+**Track 1b - Vulnerability map.** Extends Track 1: sequences are clustered by
+identity (a clade proxy, since NCBI headers lack subtype labels) and a position
+must be conserved within *every* well-populated cluster to count as "robustly
+conserved". In parallel, relative solvent accessibility is computed on the real
+4NCO BG505 SOSIP Env trimer (Fab chains removed) and mapped onto HxB2. The
+shortlist is positions that are both cross-cluster conserved and antibody-
+accessible - the most defensible immunogen anchors this code can produce.
 
 **Track 2 - Reservoir model.** A four-compartment deterministic model
 (target CD4 T cells, latent, productively infected, free virus) run through

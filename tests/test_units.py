@@ -99,3 +99,31 @@ def test_synth_panel_shape_and_determinism():
     b = bc.synth_panel(seed=1, n_strains=20)
     assert a.ic50.shape == (20, 20)
     assert np.allclose(a.ic50, b.ic50)
+
+
+# ---------------------------------------------------------------- Track 1b
+from src import env_vulnerability as ev
+
+
+def test_map_struct_to_ref_identity():
+    ref = "MKTAYIAKQRQISFVKSHFSRQ"
+    m = ev.map_struct_to_ref(ref, ref)
+    assert [m[i] for i in range(len(ref))] == list(range(len(ref)))
+
+
+def test_cluster_sequences_separates_families():
+    # two families of 5 identical rows each, families differ everywhere
+    fam1 = np.tile(np.arange(20), (5, 1))
+    fam2 = np.tile(np.arange(20)[::-1], (5, 1))
+    M = np.vstack([fam1, fam2]).astype(np.int16)
+    labels = ev.cluster_sequences(M, cut=0.25)
+    assert len(set(labels[:5])) == 1
+    assert len(set(labels[5:])) == 1
+    assert labels[0] != labels[5]
+
+
+def test_build_profiles_shape():
+    ref = "MKTAYIAKQRQISFVKSHFSRQ"
+    M = ev.build_profiles(ref, [ref, ref])
+    assert M.shape == (2, len(ref))
+    assert (M[0] == M[1]).all()
