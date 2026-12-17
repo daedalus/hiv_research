@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import os
 import re
+from collections import Counter
 
 import numpy as np
 import pandas as pd
@@ -147,12 +148,16 @@ def evaluate(uni: pd.DataFrame, positives: set[int], signal: str) -> float:
     return stats.rank_auc(uni[signal].to_numpy(), labels)
 
 
-def _experimental_rows(uni: pd.DataFrame, signals: list[str]) -> list[dict]:
-    """AUC rows for both escape-calling methods on the two labelled bnAbs."""
-    rows = []
+def _experimental_rows(uni: pd.DataFrame, signals: list[str]) -> tuple[list[dict], dict]:
+    """AUC rows for both escape-calling methods on the two labelled bnAbs.
+
+    Returns the rows plus the positive sets keyed by (bnab, method).
+    """
+    rows, pos_sets = [], {}
     print("\nExperimental escape (pooled Fisher vs CMH within subtype):")
     for bnab in EXPERIMENTAL:
         for method, (pos, n_sig) in experimental_escape(bnab).items():
+            pos_sets[(bnab, method)] = pos
             aucs = {s: evaluate(uni, pos, s) for s in signals}
             rows.append({"source": "experimental", "bnab": bnab, "method": method,
                          "n_pos": len(pos), "n_sig_cols": n_sig,
@@ -160,7 +165,7 @@ def _experimental_rows(uni: pd.DataFrame, signals: list[str]) -> list[dict]:
             print(f"  {bnab:8s} {method:13s} {len(pos):3d} HxB2 positions ({n_sig} sig columns) "
                   f"| AUC score={aucs['score']:.3f} robust={aucs['cluster_robustness']:.3f} "
                   f"sasa={aucs['rel_sasa']:.3f} ident={aucs['frac_identical']:.3f}")
-    return rows
+    return rows, pos_sets
 
 
 def run(top_n: int = 20) -> None:
@@ -174,7 +179,7 @@ def run(top_n: int = 20) -> None:
     rows = []
 
     # ---- 1. experimental escape (2 bnAbs) ----
-    rows += _experimental_rows(uni, signals)
+    rows, pos_sets = _experimental_rows(uni, signals)
 
     # ---- 2. feature-importance proxy (33 bnAbs) ----
     print(f"\nFeature-importance proxy (top {top_n} positions per bnAb):")
@@ -212,6 +217,10 @@ def run(top_n: int = 20) -> None:
                          f"{r['n_sig_cols']} significant alignment columns)")
             for s in signals:
                 lines.append(f"- AUC {s}: {r['auc_'+s]:.3f}")
+            regions = Counter(env.region_of(int(p))
+                              for p in pos_sets[(r["bnab"], r["method"])])
+            lines.append("- top regions: "
+                         + ", ".join(f"{k} {v}" for k, v in regions.most_common(5)))
             lines.append("")
     lines += ["## Feature-importance proxy (33 bnAbs, top-N functional sites)", ""]
     for s in signals:

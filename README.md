@@ -117,7 +117,9 @@ are *anti-enriched* for conservation - mean AUC 0.26 for fraction identical,
 0.33 for cluster robustness, 0.40 for the combined score (chance is 0.5);
 solvent accessibility alone is ~0.55. The de-noised VRC01 set is smaller but
 more coherent: exposure AUC rises 0.53 -> 0.61 while conservation stays
-anti-predictive (0.31 -> 0.29, bootstrap CI excluding 0.5). In other words, the
+anti-predictive (0.31 -> 0.29, bootstrap CI excluding 0.5). The de-noised set
+also moves toward VRC01's real epitope: CD4-binding-site positions rise from 9%
+to 32%, and gp41 (not bound by VRC01) falls from 42% to 12%. In other words, the
 conserved+exposed heuristic points *away* from where neutralization is
 actually lost, and that anti-correlation is not explained by clade structure.
 Two readings are possible and not yet distinguished: (a) conserved sites are
