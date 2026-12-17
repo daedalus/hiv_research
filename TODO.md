@@ -23,6 +23,11 @@ Living task list for the hiv_research project. Update on every work session.
       give 0. De-noised VRC01 set: exposure AUC 0.53 -> 0.61, conservation
       stays anti-predictive (0.31 -> 0.29, CI excluding 0.5). See
       HYPOTHESES.csv rows 36-37 and ROAD_BLOCKERS resolved item.
+- [x] **Proxy clade check (negative).** Top feature-importance columns are
+      not subtype-diagnostic (14/33 above the median, sign test p 0.49;
+      random control 0.50 +/- 0.11): the proxy's anti-correlation with
+      conservation has a different mechanism than the experimental positives.
+      HYPOTHESES.csv row 38.
 - [x] **Track 3: resistance-weighted coverage.** `src/bnab_coverage.py` gains
       `resistance_bounds()`: per-bnAb resistance fractions bracket expected
       coverage between independent (optimistic) and fully shared (pessimistic)
