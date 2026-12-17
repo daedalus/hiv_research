@@ -19,6 +19,7 @@ src/
   env_vulnerability.py  # Track 1b: cross-cluster robustness + surface exposure
   validate_epitopes.py  # Track 1c: validate shortlist against PDB Env-antibody contacts
   escape_validation.py  # Track 1d: validate against functional escape positions (bNAb-ReP)
+  dms_validation.py     # Track 1e: DMS mutation tolerance + antibody escape
   reservoir_model.py    # Track 2: latent-reservoir ODE model of cure strategies
   bnab_coverage.py      # Track 3: bnAb combination coverage & escape resilience
   trial_pipeline.py     # Track 4: 2026 trial-pipeline dashboard
@@ -47,6 +48,7 @@ python -m src.env_conservation --n 120   # needs internet for NCBI (once)
 python -m src.env_vulnerability --n 150   # needs internet for NCBI + PDB (once)
 python -m src.validate_epitopes --n-structures 16   # needs internet for RCSB (once)
 python -m src.escape_validation --top-n 20   # clones bNAb-ReP from GitHub (once)
+python -m src.dms_validation   # clones BF520 DMS repos from GitHub (once)
 python -m src.reservoir_model
 python -m src.bnab_coverage
 python -m src.trial_pipeline
@@ -96,6 +98,15 @@ Two readings are possible and not yet distinguished: (a) conserved sites are
 not functional epitopes, or (b) conserved sites are escape-constrained, which
 would make them attractive targets rather than bad ones. Higher-quality
 escape maps are needed to tell them apart.
+
+**Track 1e - DMS validation (a decomposition, not a rescue).** Uses BF520 Env
+deep mutational scanning: per-position functional effects on entry and averaged
+escape for 7 antibodies. Against the 610 mapped positions, the shortlist is
+uninformative: score AUC 0.50 for mutation-intolerant positions and 0.50 for
+escape-hot positions. The decomposition explains why: conservation alone mildly
+predicts mutation intolerance (AUC 0.54) while exposure predicts the opposite
+(0.42 - buried residues are the intolerant ones), so the product cancels both
+signals. The fix is a stratified model, not a tuned product.
 
 **Track 2 - Reservoir model.** A four-compartment deterministic model
 (target CD4 T cells, latent, productively infected, free virus) run through

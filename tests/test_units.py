@@ -170,3 +170,18 @@ def test_evaluate_perfect_ranking():
     uni = pd.DataFrame({"hxb2_pos": [1, 2, 3, 4], "score": [0.9, 0.8, 0.2, 0.1]})
     assert esv.evaluate(uni, {1, 2}, "score") == 1.0
     assert esv.evaluate(uni, {3, 4}, "score") == 0.0
+
+
+# ---------------------------------------------------------------- Track 1e
+from src import dms_validation as dv
+
+
+def test_numbering_parses_insertion_codes(tmp_path):
+    import pandas as pd
+    p = tmp_path / "n.csv"
+    pd.DataFrame({"sequential_site": [1, 2, 3],
+                  "reference_site": ["4", "4a", "10"],
+                  "reference_wt": ["A", "A", "K"],
+                  "region": ["gp120", "gp120", "gp41"]}).to_csv(p, index=False)
+    out = dv.numbering(str(p), "reference_site")
+    assert list(out["hxb2_pos"]) == [4, 4, 10]
