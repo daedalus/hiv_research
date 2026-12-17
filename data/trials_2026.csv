@@ -1,36 +1,36 @@
 name,type,category,target,products,nct,sponsor,status
-HVTN 115,Preventive,vaccine,CD4BS,CH505TF CH505w53 CH505w78 CHM5,NCT03220724,HVTN,Complete
+HVTN 115,Preventive,vaccine,CD4BS,CH505TF CH505w53 CH505w78 CH505 M5,NCT03220724,HVTN,Complete
 HVTN 133,Preventive,vaccine,MPER,MPER peptide-liposome,NCT03934541,HVTN,Complete
 HVTN 135,Preventive,vaccine,CD4BS,CH505TF gp120 CH505gp120 transmitted founder,NCT04607408,HVTN,Complete
 HVTN 137,Preventive,vaccine,Platform/Adjuvant,BG505 SOSIP.664 gp140 with TLR Agonist,NCT04177355,HVTN,Complete
 HVTN 144,Preventive,vaccine,V3-Glycan,BG18-like germline N332-GT5 gp140 with SMNP,NCT06033209,HVTN,Complete
-HVTN 300,Preventive,vaccine,CD4BS,DV900P-chTrimer,NCT04915768,HVTN,Complete
-HVTN 301,Preventive,vaccine,CD4BS,426c.Mod.Core-C4b BG505 SOSIP.GT1.1 gp140,NCT05471076,HVTN,Ongoing
+HVTN 300,Preventive,vaccine,CD4BS,CH505TF chTrimer 3M-052-AF Alum,NCT04915768,HVTN,Complete
+HVTN 301,Preventive,vaccine,CD4BS,426c.Mod.Core-C4b BG505 SOSIP.GT1.1 gp140,NCT05471076,HVTN,Complete
 HVTN 302,Preventive,vaccine,Platform/Adjuvant,BG505 MD39.3 trimers mRNA,NCT05217641,HVTN,Ongoing
 HVTN 303,Preventive,vaccine,Fusion Peptide,FP8v1-rTTHC Trimer 6931 Trimer 4571,NCT05470400,HVTN,Terminated
 HVTN 304,Preventive,vaccine,Platform/Adjuvant,INO-6160 Trimer-4571 3M-052-AF,NCT05828095,HVTN,Complete
 HVTN 305,Preventive,vaccine,CD4BS,sD-NP-GT8 DNA IL-12 Trimer 4571,NCT05781542,HVTN,Complete
-HVTN 307,Preventive,vaccine,V3-Glycan,DV770P-NP then mRNA boosts,NCT05903339,HVTN,Ongoing
-HVTN 312,Preventive,vaccine,VH1-46 CD4BS,DV370P-mRNA then mRNA boosts,NCT06557785,HVTN,Ongoing
-HVTN 313,Preventive,vaccine,CD4BS,16055 NFL delta Gly4 trimer Ad4-Env145NFL,NCT06332339,HVTN,Ongoing
-HVTN 316,Preventive,vaccine,CD4BS,426c.Mod.Core-C4b 3M-052-AF Alum,NCT06613789,HVTN,Ongoing
+HVTN 307,Preventive,vaccine,V3-Glycan,V3G CH848 Pr-NP1 then V3G CH848 mRNA-Tr2,NCT05903339,HVTN,Ongoing
+HVTN 312,Preventive,vaccine,VH1-46 CD4BS,CH505M5 N197D mRNA-gp160 then CH505 TF mRNA-gp160,NCT06557785,HVTN,Ongoing
+HVTN 313,Preventive,vaccine,CD4BS,16055 NFL delta Gly4 trimer Ad4-Env145NFL,NCT06332339,HVTN,Complete
+HVTN 316,Preventive,vaccine,CD4BS,426c.Mod.Core-C4b 3M-052-AF Alum,NCT06613789,HVTN,Upcoming
 HVTN 318,Preventive,vaccine,Platform/Adjuvant,CD40.HIVRI.Env VRIPRO Hiltonol Poly-ICLC,NCT06665646,HVTN,Ongoing
-HVTN 319,Preventive,vaccine,CD4BS,UVAX-1107 UVAX-1197 3M-052-AF Alum,NCT06905275,HVTN,Suspended
-HVTN 320,Preventive,vaccine,CD4BS,426c.Mod.Core-C4b HxB2.WT.Core-C4b,NCT06796686,HVTN,Ongoing
-HVTN 321,Preventive,vaccine,V3-Glycan,DV700P-RNA then three RNA boosts,NCT06919016,HVTN,Ongoing
-HVTN 322,Preventive,vaccine,V2 Apex,DV201P-RNA then three RNA boosts,NCT07390474,HVTN,Ongoing
+HVTN 319,Preventive,vaccine,CD4BS,UVAX-1107 UVAX-1197 3M-052-AF Alum,NCT06905275,HVTN,Complete
+HVTN 320,Preventive,vaccine,CD4BS,426c.Mod.Core-C4b HxB2.WT.Core-C4b,NCT06796686,HVTN,Complete
+HVTN 321,Preventive,vaccine,V3-Glycan,DV700P-RNA then DV701B1.1-RNA boosts,NCT06919016,HVTN,Ongoing
+HVTN 322,Preventive,vaccine,V2 Apex,DV201P-RNA then DV202B1-RNA boosts,NCT07390474,HVTN,Ongoing
 HVTN 324,Preventive,vaccine,VH1-46 CD4BS,DV901-NP DV902-NP DV903-NP,pending,HVTN,Upcoming
 HVTN 325,Preventive,vaccine,CD4BS,426c NP/HxB2/ConM + SMNP,pending,HVTN,Upcoming
 HVTN 326,Preventive,vaccine,V2 Apex,DV200-NP then RNA boosts,pending,HVTN,Upcoming
-HVTN 807,Therapeutic,vaccine,CD4BS,426c.Mod.Core-C4b 3M-052-AF Alum,NCT06006546,HVTN,Ongoing
+HVTN 807,Therapeutic,vaccine,CD4BS,426c.Mod.Core-C4b 3M-052-AF Alum,NCT06006546,HVTN,Complete
 HVTN 808,Therapeutic,vaccine,V3-Glycan,DV700P-RNA DV701B1.1-RNA,NCT07569029,HVTN,Ongoing
 HVTN 809,Therapeutic,vaccine,V2 Apex,V2 apex mRNA prime/boost,pending,HVTN,Upcoming
 IAVI G001,Preventive,vaccine,CD4BS,eOD-GT8 60mer + AS01B,NCT03547245,IAVI,Complete
 IAVI G002,Preventive,vaccine,CD4BS,eOD-GT8 prime Core-g28-v2 60mer boost,NCT05001373,IAVI,Ongoing
 IAVI G003,Preventive,vaccine,CD4BS,eOD-GT8 mRNA,NCT05414786,IAVI,Ongoing
-IAVI G004,Preventive,vaccine,CD4BS + V3-Glycan,eOD-GT8 Core-g28v2 N332-GT5 gp151,NCT06694753,IAVI,Ongoing
+IAVI G004,Preventive,vaccine,CD4BS + V3-Glycan,eOD-GT8 Core-g28v2 N332-GT5,NCT06694753,IAVI,Ongoing
 IAVI C101,Preventive,vaccine,CD4BS,BG505 SOSIP.GT1.1 gp140,NCT04224701,IAVI,Complete
-ACTG 5422,Therapeutic,vaccine,CD4BS,DV900P-chTrimer,NCT06680479,ACTG,Ongoing
-HVTN 141/HPTN 105,Preventive,bnAb,Multiple,ePGT121v1-LS VRC07-523LS PGDM1400LS PGT121.414.LS,pending,HVTN/HPTN,Ongoing
-EBT-101,Cure,gene editing,Provirus (LTR/Gag),AAV-delivered CRISPR/Cas9,NCT05144386,Excision BioTherapeutics,Phase1
-HVTN 807-Cure,Cure,immune-based,CD4BS,bnAb induction + ATI,NCT06006546,HVTN,Ongoing
+ACTG 5422,Therapeutic,vaccine,CD4BS,CH505TF chTrimer 3M-052-AF Alum,NCT06680479,ACTG,Suspended
+HVTN 141/HPTN 105,Preventive,bnAb,Multiple,ePGT121v1-LS PGDM1400LS VRC07-523LS SC IV,NCT07390955,HVTN/HPTN,Ongoing
+HVTN 206/HPTN 114,Preventive,bnAb,Multiple,VRC07-523LS PGT121.414.LS PGDM1400LS IV,NCT06812494,HVTN/HPTN,Ongoing
+EBT-101,Cure,gene editing,Provirus (LTR/Gag),AAV-delivered CRISPR/Cas9,NCT05144386,Excision BioTherapeutics,Complete

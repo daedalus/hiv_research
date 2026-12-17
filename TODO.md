@@ -22,6 +22,17 @@ Living task list for the hiv_research project. Update on every work session.
 - [x] **Road blocker 8 resolved: outputs/ untracked.** `git rm -r --cached
       outputs/` + `outputs/` in `.gitignore` (subsumes `outputs/*.png`);
       AGENTS.md layout updated. Runs no longer leave the tree dirty.
+- [x] **Trial registry verified against ClinicalTrials.gov (challenge pass, 2026-12-18).** Every
+      `data/trials_2026.csv` row checked against the registry: HVTN 300 and ACTG 5422
+      products corrected to CH505TF chTrimer ("DV900P-chTrimer" is not a registered
+      product), HVTN 307 to V3G CH848 Pr-NP1/mRNA-Tr2, HVTN 312 to CH505M5 N197D /
+      CH505 TF mRNA-gp160, HVTN 321/322 boosts to DV701B1.1-RNA / DV202B1-RNA, IAVI
+      G004 to its three registered mRNAs; statuses corrected (HVTN 301/313/319/320/807
+      and EBT-101 Complete, HVTN 316 Upcoming, ACTG 5422 Suspended); the duplicate
+      "HVTN 807-Cure" row (same NCT06006546 as HVTN 807) removed; HVTN 141/HPTN 105
+      pinned to NCT07390955 with its registered products; HVTN 206/HPTN 114
+      (NCT06812494) added. `outputs/TRIAL_DASHBOARD.md` regenerated (35 trials: 16
+      Complete / 12 Ongoing / 5 Upcoming / 1 Suspended / 1 Terminated).
 - [x] **Corrected Track 1d permutation control.** `significant_columns()`
       extracted from `experimental_escape` (outputs verified identical);
       `--permutations N` runs the within-subtype label null and writes
