@@ -25,7 +25,7 @@ Living task list for the hiv_research project. Update on every work session.
       row 39.
 - [x] **Formal verification consolidated under `formal/`.** TLA+ spec, panels
       and `run_tlc.sh` moved from `specs/`; `tla2tools.jar` and TLC `states/`
-      now live there too (gitignored). Both panels model-check clean; all
+      now live there too (gitignored). TLC model-checks clean; all
       references (README, AGENTS.md, test docstring, .gitignore) updated.
 - [x] **Track 1d clade-aware escape calling.** `src/escape_validation.py` now
       reports both pooled Fisher and Cochran-Mantel-Haenszel within subtype
