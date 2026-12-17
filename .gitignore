@@ -6,6 +6,7 @@ data/*.pdb
 formal/*.jar
 formal/*_TTrace_*
 formal/states/
+outputs/tla/
 data/complexes/
 data/pdb_ids.txt
 data/bNAb-ReP/

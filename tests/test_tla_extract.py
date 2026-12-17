@@ -1,0 +1,92 @@
+"""Tests for the TLA+ extractor in tools/ (network-free; TLC runs only when available)."""
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT / "tools") not in sys.path:
+    sys.path.insert(0, str(ROOT / "tools"))
+
+import tla  # noqa: E402
+import tla_extract  # noqa: E402
+
+
+@tla.machine(state={"_ready": tla.Kind.BOOL, "_count": tla.Kind.INT})
+class Tiny:
+    def __init__(self):
+        self._ready = True
+        self._count = 0
+
+    @tla.entry(tla.Phase.SETUP)
+    def start(self):
+        return True
+
+    @tla.entry(requires="self._ready")
+    def poke(self):
+        self._ready = False
+        self._count = 1
+
+
+# ---------------------------------------------------------------- extraction
+def test_extract_emits_a_module():
+    model = tla_extract.extract(Tiny)
+    assert model.name == "Tiny"
+    assert "---- MODULE Tiny ----" in model.tla
+    assert "EXTENDS Naturals, TLC, Syscalls" in model.tla
+    assert "Call_poke" in model.tla
+    assert "NoOrphan" in model.invariants
+    assert "IntBound" in model.invariants
+
+
+def test_cfg_checks_every_invariant():
+    model = tla_extract.extract(Tiny)
+    cfg = model.cfg(tla_extract.Bounds(max_procs=2, max_calls=2))
+    for inv in model.invariants:
+        assert inv in cfg
+
+
+# ---------------------------------------------------------------- adversarial
+def test_undecorated_class_is_rejected():
+    class Plain:
+        pass
+
+    with pytest.raises(tla_extract.ExtractError, match="not decorated"):
+        tla_extract.extract(Plain)
+
+
+def test_unmodeled_call_is_rejected():
+    @tla.machine(state={})
+    class Bad:
+        @tla.entry()
+        def go(self):
+            os.getcwd()
+
+    with pytest.raises(tla_extract.ExtractError, match="unmodeled call"):
+        tla_extract.extract(Bad)
+
+
+# ---------------------------------------------------------------- resolution
+def test_resolve_imports_module_class(tmp_path, monkeypatch):
+    (tmp_path / "resolved_demo.py").write_text("class Thing: pass\n")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    assert tla_extract._resolve("resolved_demo:Thing").__name__ == "Thing"
+
+    with pytest.raises(tla_extract.ExtractError, match="module:Class"):
+        tla_extract._resolve("no_colon")
+
+
+# ---------------------------------------------------------------- TLC
+JAR = tla_extract.find_jar()
+
+
+@pytest.mark.skipif(JAR is None, reason="tla2tools.jar or java missing")
+def test_tlc_checks_every_invariant(tmp_path):
+    model = tla_extract.extract(Tiny)
+    res = tla_extract.check(model, tmp_path / "out", JAR, tla_extract.Bounds(max_calls=2))
+    assert res.completed
+    assert res.violations == {}
+    assert res.states > 0

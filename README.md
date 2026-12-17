@@ -47,7 +47,11 @@ docs/
 formal/
   Coverage.tla          # TLA+ specification of the bnAb coverage/durability logic
   CoveragePanel*.tla    # concrete panels model-checked by TLC
+  Syscalls.tla          # system-call semantics for extracted process models
   run_tlc.sh            # downloads tla2tools.jar if needed and model-checks
+tools/
+  tla.py                # @tla.machine / @tla.entry markers
+  tla_extract.py        # extracts a TLA+ model from a marked class and checks it with TLC
 outputs/                # generated CSVs, figures, dashboard
 tests/
   test_units.py         # fast, network-free unit tests
@@ -228,6 +232,11 @@ combination crashed), which is now fixed.
 TLA+ verifies the combinatorial logic only. The ODE numerics (Track 2) and the
 statistical/biological claims are outside what TLC can check and remain
 illustrative.
+
+The same jar also drives `tools/tla_extract.py`: mark a Python state machine with
+`@tla.machine`/`@tla.entry` from `tools/tla.py`, then
+`python tools/tla_extract.py pkg.module:Class --check` emits a TLA+ module and
+model-checks its invariants with TLC.
 
 ## Honest limitations
 

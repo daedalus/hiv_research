@@ -10,6 +10,12 @@ Living task list for the hiv_research project. Update on every work session.
 - [ ] `docs/RESULTS.md` synthesising all findings to date.
 
 ## Done
+- [x] **TLA+ model extractor.** `tools/tla_extract.py` (adapted from fuzzer-new)
+      turns a class marked with `@tla.machine`/`@tla.entry` (`tools/tla.py`) into a
+      TLA+ module and model-checks every invariant with TLC, using
+      `formal/Syscalls.tla` for system-call semantics. Fuzzer-specific machine
+      registry, crash-publish front end and Lean backend dropped; fuzz-style
+      `module:Class` CLI kept. Tests: `tests/test_tla_extract.py`.
 - [x] **Reproducibility.** `requirements.txt` (pinned tested set),
       `Makefile` (`make test|lint|tlc`), GitHub Actions CI running `pytest`
       on push/PR.
