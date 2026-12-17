@@ -147,21 +147,33 @@ V3-directed, so the two strains are not equally diverse.
 **Track 2 - Reservoir model.** A four-compartment deterministic model
 (target CD4 T cells, latent, productively infected, free virus) run through
 infection -> ART -> cure intervention -> treatment interruption. It compares
-shock-and-kill, block-and-lock, CRISPR excision and combinations on reservoir
-reduction and rebound time. It is qualitative: parameters are literature-typical
-orders of magnitude, not a patient fit. Its value is controlled comparison.
+shock-and-kill, block-and-lock, CRISPR excision, antibody (ADCC) killing and
+combinations on reservoir reduction and rebound time. It is qualitative:
+parameters are literature-typical orders of magnitude, not a patient fit. Its
+value is controlled comparison.
+
+The **antibody (ADCC) scenario** is calibrated to the mogamulizumab phase 3
+trial in HAM/TSP (-59.39% HTLV-1 proviral load over 24 weeks). In the HIV
+model it does not reduce the latent reservoir vs ART alone (log10 reduction
+0.48 for both, P(extinct) 0.01 for both): the implied kill rate (~5.4e-3/day)
+is far below the natural death of productively infected cells (~1/day), and
+under ART the reservoir is set by its own slow decay and reactivation, not
+de novo infection. Killing productively infected cells does not substitute
+for a cure directed at the latent reservoir.
 
 Two robustness layers sit on the same model:
 
 - A **sensitivity sweep** over the reservoir parameters (`deltaL`, `r`,
-  `alpha` at 0.25x/4x). The scenario ranking by reservoir reduction is
-  unchanged under every perturbation (Spearman 1.00), so the comparison is
-  not a parameter accident.
+  `alpha` at 0.25x/4x). The ranking is stable (minimum Spearman 0.94 at 4x
+  alpha, where ART-only and the ADCC scenario - which the model makes
+  equivalent - swap by a tie); the ordering of the effective strategies is
+  unchanged, so the comparison is not a parameter accident.
 - A **stochastic cell-level layer** (exact SSA, free virus in quasi-steady
   state, initial counts Poisson-drawn from the ODE means). It shows what the
   mean-field model cannot: with a few latent cells, cure is a coin flip.
-  P(reservoir extinct after 2 years of cure) is 0.01 for ART-only, 0.99 for
-  shock-and-kill, 0.00 for block-and-lock and 1.00 for excision/combination.
+  P(reservoir extinct after 2 years of cure) is 0.01 for ART-only and for
+  ADCC, 0.99 for shock-and-kill, 0.00 for block-and-lock and 1.00 for
+  excision/combination.
   The SSA mean tracks the reduced ODE within 1%, but extinction is near-binary
   in the mean reservoir, so the deterministic ranking hides the discreteness.
   The layer is a qualitative approximation, not a calibrated prediction:
@@ -172,6 +184,10 @@ classes and antibodies neutralise only if their target is present. Ranks bnAb
 combinations by coverage and by escape resilience (whether a covered strain is
 held by more than one epitope class). It accepts a real neutralisation matrix
 from CSV. Diversity across epitope classes wins, as the field expects.
+`resistance_bounds()` adds resistance-aware coverage: given the fraction of
+circulating strains resistant to each bnAb (e.g. CAPRISA 012C), it brackets
+expected coverage between independent resistance (optimistic) and fully shared
+resistance (pessimistic worst case).
 
 **Track 4 - Trial dashboard.** Curates the 2026 HVTN/IAVI/ACTG pipeline into a
 queryable table and produces a markdown briefing plus charts. Counts are

@@ -171,6 +171,46 @@ def test_extinction_table_covers_scenarios():
         assert 0.0 <= r["p_extinct"] <= 1.0
 
 
+def test_ab_kill_calibrated_to_trial():
+    # mogamulizumab phase 3 (Sato 2024): proviral load -59.39% over the
+    # 24-week double-blind period; calibrate exponential killing to that.
+    assert rm.AB_KILL_WINDOW_DAYS == 168.0
+    expected = -np.log(1.0 - 0.5939) / rm.AB_KILL_WINDOW_DAYS
+    assert rm.AB_KILL == pytest.approx(expected)
+
+
+def test_ab_kill_zero_is_baseline():
+    # control against itself: the knob at 0 must change nothing
+    base = rm.run_scenario(rm.Scenario("base", "", {}))
+    zero = rm.run_scenario(rm.Scenario("zero", "", {"ab_kill": 0.0}))
+    assert zero["reservoir_after_cure"] == base["reservoir_after_cure"]
+    assert zero["rebound_day_after_ATI"] == base["rebound_day_after_ATI"]
+
+
+def test_antibody_clears_i_but_not_the_latent_reservoir():
+    # Measured 2026-12-17: ADCC calibrated to the mogamulizumab trial adds
+    # ~5.4e-3/day to an I death rate already ~1/day. Under ART the reservoir is
+    # set by its own slow decay and reactivation, not de novo infection, so even
+    # 1000x the calibrated rate leaves L unchanged: killing I cannot substitute
+    # for an L-directed cure.
+    base = rm.run_scenario(rm.Scenario("base", "", {}))
+    ab = rm.run_scenario(rm.Scenario("ab", "", {"ab_kill": rm.AB_KILL}))
+    strong = rm.run_scenario(rm.Scenario("strong", "", {"ab_kill": 1000 * rm.AB_KILL}))
+    for r in (ab, strong):
+        assert abs(r["reservoir_log10_reduction_vs_ART"]
+                   - base["reservoir_log10_reduction_vs_ART"]) < 0.01
+    # but the knob IS wired in the ODE: I during the cure phase is much lower
+    assert strong["_phaseC"][1][2, -1] < 0.5 * base["_phaseC"][1][2, -1]
+
+
+def test_ab_kill_wired_into_ssa():
+    # I is the only compartment: fast antibody killing must cure it
+    out = rm.stochastic_extinction(
+        rm.Params(art=1.0, ab_kill=1.0, deltaI=0.0, r=0.0),
+        (1e6, 0.0, 1.0), days=20, n_rep=10, seed=0)
+    assert out["p_extinct"] == 1.0
+
+
 # ---------------------------------------------------------------- Track 3
 def _toy_panel():
     # 2 classes, 4 strains, 4 bnAbs

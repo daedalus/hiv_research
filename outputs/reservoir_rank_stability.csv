@@ -1,7 +1,7 @@
 parameter,fold,spearman
 alpha,0.25,1
 alpha,1,1
-alpha,4,1
+alpha,4,0.94286
 deltaL,0.25,1
 deltaL,1,1
 deltaL,4,1

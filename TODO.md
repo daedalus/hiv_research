@@ -13,6 +13,20 @@ Living task list for the hiv_research project. Update on every work session.
 - [ ] `docs/RESULTS.md` synthesising all findings to date.
 
 ## Done
+- [x] **Track 2: ADCC scenario.** Antibody killing of productively infected
+      cells calibrated to the mogamulizumab HAM/TSP trial (-59.39% proviral
+      load over 24 weeks). Result: no reservoir effect vs ART alone (log10
+      0.48, P(extinct) 0.01; even 1000x the rate leaves L unchanged) - killing
+      I does not substitute for an L-directed cure. HYPOTHESES.csv row
+      disproved; tests green.
+- [x] **Hypotheses filled from online findings.** `HYPOTHESES.csv` lines 15-28:
+      14 literature-derived hypotheses (HIV field, SARS-CoV-2 mRNA) with test
+      and proved/disproved conclusions cross-referenced to
+      `docs/field_facts_2026.md` and `docs/sars_cov2_mrna_vaccines.md`.
+- [x] **HTLV-1 facts doc.** `docs/htlv1_facts.md`: cross-referenced facts on
+      virology, epidemiology, transmission, associated diseases (ATL, HAM/TSP),
+      diagnosis, treatment, prevention, and where sources disagree; every claim
+      tagged to its source.
 - [x] **SARS-CoV-2 mRNA vaccines doc.** `docs/sars_cov2_mrna_vaccines.md`:
       cross-referenced facts on BNT162b2 and mRNA-1273 (platform, pivotal
       trials, regulatory dates, formula lineage 2020-2026, US policy 2025-2026,

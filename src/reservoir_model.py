@@ -45,6 +45,14 @@ ART_BLOCK = 0.995
 CURE_DAYS = 730.0
 ATI_DAYS = 730.0
 
+# Antibody (ADCC) layer: the mogamulizumab phase 3 trial in HAM/TSP reduced
+# HTLV-1 proviral load by 59.39% over its 24-week double-blind period
+# (Sato et al., J Neurol 2024). Exponential killing calibrated to that:
+# k = -ln(1 - 0.5939) / 168 days ~ 5.4e-3/day.
+AB_KILL_WINDOW_DAYS = 168.0
+AB_KILL_FRACTION = 0.5939
+AB_KILL = -math.log(1.0 - AB_KILL_FRACTION) / AB_KILL_WINDOW_DAYS
+
 # Reservoir-governing parameters the sensitivity sweep perturbs, and the
 # multiplicative folds applied to each (1.0 = baseline control run).
 SWEEP_PARAMS = ("deltaL", "r", "alpha")
@@ -70,6 +78,7 @@ class Params:
     art: float = 0.0       # fraction block of new infection (0..~0.995)
     lra: float = 0.0       # added reactivation rate from latency-reversing agents (/day)
     kill_boost: float = 0.0  # added death of I from immune killing (/day)
+    ab_kill: float = 0.0    # antibody-mediated killing of I (ADCC, /day)
     edit: float = 0.0      # CRISPR proviral-excision rate on L and I (/day)
     lock: float = 0.0      # fraction reduction of reactivation (block-and-lock, 0..1)
 
@@ -80,7 +89,7 @@ def rhs(t, y, P: Params):
     V = max(V, 0.0)
     inf_eff = (1.0 - P.art) * P.k * T * V          # ART blocks new infection
     react = (1.0 - P.lock) * (P.r + P.lra) * L     # reactivation (block-and-lock reduces)
-    killI = P.deltaI + P.kill_boost
+    killI = P.deltaI + P.kill_boost + P.ab_kill
     dT = P.lam - P.dT * T - P.k * T * V
     dL = P.alpha * inf_eff - P.deltaL * L - react - P.edit * L
     dI = (1.0 - P.alpha) * inf_eff + react - killI * infected - P.edit * infected
@@ -110,6 +119,8 @@ SCENARIOS = [
              {"lock": 0.98}),
     Scenario("CRISPR excision", "Proviral excision on L and I.",
              {"edit": 0.02}),
+    Scenario("Antibody (ADCC)", "Antibody killing of infected cells, calibrated "
+             "to the mogamulizumab HAM/TSP trial.", {"ab_kill": AB_KILL}),
     Scenario("Combination", "Excision + partial reactivation + killing.",
              {"edit": 0.01, "lra": 0.005, "kill_boost": 0.5}),
 ]
@@ -248,7 +259,7 @@ def reduced_rhs(t, y, P: Params):
     react = (1.0 - P.lock) * (P.r + P.lra) * L
     dT = P.lam - P.dT * T                       # infection loss on T is second order
     dL = P.alpha * beta * infected - (P.deltaL + P.edit) * L - react
-    dI = ((1.0 - P.alpha) * beta - (P.deltaI + P.kill_boost + P.edit)) * infected + react
+    dI = ((1.0 - P.alpha) * beta - (P.deltaI + P.kill_boost + P.edit + P.ab_kill)) * infected + react
     return [dT, dL, dI]
 
 
@@ -274,7 +285,7 @@ def _simulate_one(rng, P: Params, T: float, latent: int, infected: int,
         rates = (
             (P.deltaL + P.edit) * latent,                     # L -> dead
             (1.0 - P.lock) * (P.r + P.lra) * latent,          # L -> I (reactivation)
-            (P.deltaI + P.kill_boost + P.edit) * infected,    # I -> dead
+            (P.deltaI + P.kill_boost + P.edit + P.ab_kill) * infected,    # I -> dead
             (1.0 - P.alpha) * beta * infected,                # I -> 2I
             P.alpha * beta * infected,                       # I -> I + L
         )
