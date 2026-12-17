@@ -1,5 +1,5 @@
 """Differential test: Python implementation of bnAb coverage vs. the TLA+
-specification in specs/Coverage.tla.
+specification in formal/Coverage.tla.
 
 TLC verifies the spec on concrete panels. Here we check that
 `src.bnab_coverage.evaluate_combo` computes exactly the quantities the spec

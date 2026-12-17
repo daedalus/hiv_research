@@ -19,7 +19,7 @@ number.
 | `docs/research_brief.md` | Grounding a new analysis in the literature. |
 | `TODO.md` | Picking up, closing, or reprioritising work. |
 | `ROAD_BLOCKERS.md` | Before starting queued work, or when a task stalls on missing data or inconclusive evidence. |
-| `specs/Coverage.tla` + `specs/run_tlc.sh` | Touching the bnAb coverage/durability logic or its invariants P1-P4. |
+| `formal/Coverage.tla` + `formal/run_tlc.sh` | Touching the bnAb coverage/durability logic or its invariants P1-P4. |
 
 ## Hard Rules
 
@@ -33,7 +33,7 @@ number.
    - If a convention appears wrong, fix it in one place for everything rather than working around it locally, and say so.
 2. Never bypass the pre-commit hooks (`--no-verify`). Fix the warnings, then recommit.
 3. Always fix impactguard breaking changes.
-4. Never commit downloaded data, binaries, or generated output: `data/` fetches (bNAb-ReP, DMS repos, PDB complexes), `tools/tla2tools.jar`, TLC state traces, `outputs/` figures. Write artifacts outside the repo or into gitignored paths.
+4. Never commit downloaded data, binaries, or generated output: `data/` fetches (bNAb-ReP, DMS repos, PDB complexes), `formal/tla2tools.jar`, TLC state traces, `outputs/` figures. Write artifacts outside the repo or into gitignored paths.
 5. Before deleting code, find where it should be wired first; if not found, clean up. Stay strictly within the scope of the removal.
 6. Do not nuke the repo.
 7. Always make sure new functionality is wired up where needed: README structure and claims, TODO.md, tests, and the TLA+ spec if the logic is discrete.
@@ -61,7 +61,7 @@ number.
 
 ### Formal models
 
-23. **Formal models follow the code.** Any change to the coverage/resilience/durability logic in `src/bnab_coverage.py` updates `specs/Coverage.tla` and its panels, then: `specs/run_tlc.sh` passes every invariant (P1-P4) and `tests/test_spec_consistency.py` is green. Turn any counterexample into a `test_regression_<brief_description>` test. Pure helpers and doc-only changes are exempt; say "exempt: pure function" in the commit message rather than skipping silently.
+23. **Formal models follow the code.** Any change to the coverage/resilience/durability logic in `src/bnab_coverage.py` updates `formal/Coverage.tla` and its panels, then: `formal/run_tlc.sh` passes every invariant (P1-P4) and `tests/test_spec_consistency.py` is green. Turn any counterexample into a `test_regression_<brief_description>` test. Pure helpers and doc-only changes are exempt; say "exempt: pure function" in the commit message rather than skipping silently.
 24. Every time a bug is fixed, ask why the TLA+ models did not find it before, and close that gap in the model.
 
 ### Performance
@@ -108,7 +108,7 @@ number.
 1. Create a TODO tracking the work.
 2. Make surgical changes; every fixed bug ships with a regression test.
 3. `pytest -q` - must be green.
-4. If coverage/durability logic changed: `specs/run_tlc.sh`.
+4. If coverage/durability logic changed: `formal/run_tlc.sh`.
 5. Update docs: `README.md` claims if user-visible, `TODO.md` always.
 6. `git commit` - fix hook warnings, recommit, never `--no-verify`. Then `git push`.
 
@@ -127,7 +127,7 @@ number.
 |---------|-------------|
 | `pip install numpy scipy pandas matplotlib biopython tabulate pytest` | Dependencies |
 | `pytest -q` | Test suite (network-free) |
-| `specs/run_tlc.sh` | Model-check `CoveragePanel*.tla` with TLC (downloads `tla2tools.jar` if missing; needs java) |
+| `formal/run_tlc.sh` | Model-check `CoveragePanel*.tla` with TLC (downloads `tla2tools.jar` if missing; needs java) |
 | `python -m src.env_conservation --n 120` | Track 1 (needs NCBI once) |
 | `python -m src.env_vulnerability --n 150` | Track 1b |
 | `python -m src.validate_epitopes --n-structures 16` | Track 1c |
@@ -146,12 +146,11 @@ src/            one module per track (env_conservation, env_vulnerability,
                 reservoir_model, bnab_coverage, trial_pipeline)
 tests/          test_units.py (fast, network-free), test_spec_consistency.py
                 (differential test: Python vs. TLA+ spec semantics)
-specs/          Coverage.tla (spec), CoveragePanel*.tla/.cfg (concrete panels),
-                run_tlc.sh (downloads TLC if needed and model-checks)
+formal/         Coverage.tla (spec), CoveragePanel*.tla/.cfg (concrete panels),
+                run_tlc.sh (downloads TLC if needed and model-checks),
+                tla2tools.jar + states/ (gitignored, fetched/generated)
 data/           cached public data: Env FASTAs, HxB2 reference, trials CSV,
                 PDB complexes, bNAb-ReP, DMS repos (fetches are gitignored)
 docs/           research_brief.md (literature synthesis, state of the field)
 outputs/        generated CSVs, figures, dashboards (figures gitignored)
-tools/          tla2tools.jar (gitignored, fetched)
-states/         TLC state traces (gitignored)
 ```

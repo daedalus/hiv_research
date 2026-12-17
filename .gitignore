@@ -3,9 +3,9 @@ __pycache__/
 .venv/
 outputs/*.png
 data/*.pdb
-tools/*.jar
-specs/*_TTrace_*
-specs/states/
+formal/*.jar
+formal/*_TTrace_*
+formal/states/
 data/complexes/
 data/pdb_ids.txt
 data/bNAb-ReP/

@@ -44,7 +44,7 @@ data/
   trials_2026.csv       # curated 2026 HVTN/IAVI/ACTG pipeline trials
 docs/
   research_brief.md     # literature synthesis: state of the field + open problems
-specs/
+formal/
   Coverage.tla          # TLA+ specification of the bnAb coverage/durability logic
   CoveragePanel*.tla    # concrete panels model-checked by TLC
   run_tlc.sh            # downloads tla2tools.jar if needed and model-checks
@@ -205,7 +205,7 @@ representative of the bnAb-induction pipeline, not a complete registry.
 
 ## Formal verification (TLA+)
 
-The discrete logic of `src/bnab_coverage.py` is specified in `specs/Coverage.tla`
+The discrete logic of `src/bnab_coverage.py` is specified in `formal/Coverage.tla`
 and model-checked with TLC against concrete panels. Four properties are checked
 over *all* antibody combinations:
 

@@ -11,6 +11,10 @@ Living task list for the hiv_research project. Update on every work session.
 - [ ] `docs/RESULTS.md` synthesising all findings to date.
 
 ## Done
+- [x] **Formal verification consolidated under `formal/`.** TLA+ spec, panels
+      and `run_tlc.sh` moved from `specs/`; `tla2tools.jar` and TLC `states/`
+      now live there too (gitignored). Both panels model-check clean; all
+      references (README, AGENTS.md, test docstring, .gitignore) updated.
 - [x] **Track 1d clade-aware escape calling.** `src/escape_validation.py` now
       reports both pooled Fisher and Cochran-Mantel-Haenszel within subtype
       (`stats.cmh_test`); subtype parsed from the bNAb-ReP headers. 229/253
