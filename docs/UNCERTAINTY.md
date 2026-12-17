@@ -43,6 +43,12 @@ Contact cutoff (structure.CONTACT_CUT), fold and hypergeometric p:
 
 - Family correction: columnwise min-p vs family over all residue variants
   moves the de-noised p by about 5x (0.010 vs 0.0019).
+- Within-subtype label permutation (25 draws, `--permutations`): the CMH
+  methods find <= 2 columns in every permutation (null 0.2-0.3 +/- 0.5-0.7)
+  against 19-36 observed, so the de-noised sets are calibrated; the pooled
+  VRC01 count sits only ~3.6 sd above its subtype null, and VRC34.01's pooled
+  set is not distinguishable from subtype structure (p 0.154). Committed as
+  `outputs/escape_permutation.csv`.
 - Clade granularity: the subtype residual (z 4.4) is gone at 90%-identity
   clades (z -0.4), where the permutation is powerless by construction
   (HYPOTHESES row 36).

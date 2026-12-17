@@ -76,6 +76,31 @@ def subtype_of(header: str) -> str:
     return header.split(".")[0]
 
 
+def load_labelled(bnab: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """(alignment matrix, subtypes, bNAb-ReP labels) for a labelled bnAb panel."""
+    from Bio import SeqIO
+
+    aln_path = os.path.join(REPO_DIR, "training", "example",
+                            f"{bnab}_IC50_50_alignment.fasta")
+    lab_path = os.path.join(REPO_DIR, "training", "example",
+                            f"{bnab}_IC50_50_neutralization.txt")
+    records = list(SeqIO.parse(aln_path, "fasta"))
+    subtypes = np.array([subtype_of(r.id) for r in records])
+    A = np.array([list(str(r.seq)) for r in records])  # (n, L)
+    labels = np.array([int(x) for x in open(lab_path).read().split()])
+    assert len(A) == len(labels), (len(A), len(labels))
+    return A, subtypes, labels
+
+
+def permute_within(labels: np.ndarray, groups: np.ndarray, rng) -> np.ndarray:
+    """Shuffle labels among members of each group (the phylogenetic null)."""
+    out = np.asarray(labels).copy()
+    for g in np.unique(groups):
+        idx = np.where(groups == g)[0]
+        out[idx] = labels[rng.permutation(idx)]
+    return out
+
+
 def parse_hxb2(no: str) -> int | None:
     m = re.match(r"(\d+)", str(no))
     return int(m.group(1)) if m else None
@@ -125,40 +150,15 @@ def variant_tests(col: np.ndarray, resistant: np.ndarray,
     return out
 
 
-def experimental_escape(bnab: str, alpha: float = ALPHA) -> dict[str, tuple[set[int], int]]:
-    """Escape positions (HxB2) per method from the labelled alignment.
+def significant_columns(A: np.ndarray, resistant: np.ndarray, subtypes: np.ndarray,
+                        alpha: float = ALPHA) -> dict[str, np.ndarray]:
+    """Per-column significance masks for the four Track 1d methods.
 
-    Returns {method: (positions, n_columns)}. Four methods:
-      - pooled_fisher / cmh_subtype: the min p over residue variants of a
-        column, then BH across columns. Kept for comparison, but the min is a
-        selection step that BH across columns does not account for.
-      - *_global: the same tests, corrected over the whole residue-level
-        family (every variant x column test), and a column is called when any
-        of its variants survives. This is the selection-aware family.
-    Pooled Fisher treats strains as independent; CMH conditions each column
-    on subtype and keeps only associations that survive within clades. A
-    variant counts only when it is enriched in resistant strains (bNAb-ReP
-    label 0; 1 is sensitivity), so a sensitivity-associated variant is not
-    called escape.
+    A is (n_strains, n_columns) of alignment characters, ``resistant`` marks
+    strains that resist neutralization, ``subtypes`` gives each strain's HIV-1
+    subtype. The four methods are described in ``experimental_escape``.
     """
-    from Bio import SeqIO
-
-    aln_path = os.path.join(REPO_DIR, "training", "example",
-                            f"{bnab}_IC50_50_alignment.fasta")
-    lab_path = os.path.join(REPO_DIR, "training", "example",
-                            f"{bnab}_IC50_50_neutralization.txt")
-    records = list(SeqIO.parse(aln_path, "fasta"))
-    subtypes = np.array([subtype_of(r.id) for r in records])
-    A = np.array([list(str(r.seq)) for r in records])  # (n, L)
-    labels = np.array([int(x) for x in open(lab_path).read().split()])
-    assert len(A) == len(labels), (len(A), len(labels))
     n, L = A.shape
-
-    # bNAb-ReP labels: 1 = neutralization SENSITIVE (its README: higher
-    # classifier output = sensitivity), 0 = resistant. Escape variants are the
-    # ones enriched in RESISTANT strains, so direction matters: an association
-    # with sensitivity is a protection signal, not escape.
-    resistant = resistant_mask(labels)
     codes = np.unique(subtypes, return_inverse=True)[1]
     groups = int(codes.max()) + 1
     p_pool = np.ones(L)
@@ -195,12 +195,70 @@ def experimental_escape(bnab: str, alpha: float = ALPHA) -> dict[str, tuple[set[
     hit_global_cmh = np.zeros(L, bool)
     hit_global_pool[var_col[(q_var_pool < alpha) & (var_eff >= MIN_EFFECT)]] = True
     hit_global_cmh[var_col[(q_var_cmh < alpha) & (var_sign > 0)]] = True
-    significant = {
+    return {
         "pooled_fisher": (q_pool < alpha) & (effect >= MIN_EFFECT),
         "pooled_fisher_global": hit_global_pool,
         "cmh_subtype": q_cmh < alpha,
         "cmh_subtype_global": hit_global_cmh,
     }
+
+
+def permutation_control(bnab: str, n_perm: int = 100, seed: int = 0) -> list[dict]:
+    """Within-subtype label permutation for the corrected Track 1d procedure.
+
+    The null keeps every alignment column and each subtype's label composition
+    and only randomises the strain-to-label pairing - the phylogenetic null of
+    HYPOTHESES row 36. Returns one row per method: observed count, null
+    mean/sd/max and an empirical p-value.
+    """
+    A, subtypes, labels = load_labelled(bnab)
+    resistant = resistant_mask(labels)
+    observed = significant_columns(A, resistant, subtypes)
+    counts = {m: [] for m in observed}
+
+    rng = np.random.default_rng(seed)
+    for _ in range(n_perm):
+        perm = permute_within(resistant, subtypes, rng)
+        res = significant_columns(A, perm, subtypes)
+        for m in observed:
+            counts[m].append(int(res[m].sum()))
+
+    rows = []
+    for m, mask in observed.items():
+        null = np.array(counts[m])
+        obs = int(mask.sum())
+        rows.append({"bnab": bnab, "method": m, "observed": obs,
+                     "null_mean": float(null.mean()),
+                     "null_sd": float(null.std(ddof=1)),
+                     "null_max": int(null.max()),
+                     "p_perm": (1 + int((null >= obs).sum())) / (1 + n_perm)})
+    return rows
+
+
+def experimental_escape(bnab: str, alpha: float = ALPHA) -> dict[str, tuple[set[int], int]]:
+    """Escape positions (HxB2) per method from the labelled alignment.
+
+    Returns {method: (positions, n_columns)}. Four methods:
+      - pooled_fisher / cmh_subtype: the min p over residue variants of a
+        column, then BH across columns. Kept for comparison, but the min is a
+        selection step that BH across columns does not account for.
+      - *_global: the same tests, corrected over the whole residue-level
+        family (every variant x column test), and a column is called when any
+        of its variants survives. This is the selection-aware family.
+    Pooled Fisher treats strains as independent; CMH conditions each column
+    on subtype and keeps only associations that survive within clades. A
+    variant counts only when it is enriched in resistant strains (bNAb-ReP
+    label 0; 1 is sensitivity), so a sensitivity-associated variant is not
+    called escape.
+    """
+    A, subtypes, labels = load_labelled(bnab)
+
+    # bNAb-ReP labels: 1 = neutralization SENSITIVE (its README: higher
+    # classifier output = sensitivity), 0 = resistant. Escape variants are the
+    # ones enriched in RESISTANT strains, so direction matters: an association
+    # with sensitivity is a protection signal, not escape.
+    resistant = resistant_mask(labels)
+    significant = significant_columns(A, resistant, subtypes, alpha)
 
     fi = load_feature_importance(bnab)
     col2hxb2 = dict(zip(fi["aln_idx"] - 1, fi["hxb2_pos"].astype(int)))
@@ -343,7 +401,7 @@ def _write_report(rows: list[dict], signals: list[str], proxy_aucs: dict,
         fh.write("\n".join(lines))
 
 
-def run(top_n: int = 20) -> None:
+def run(top_n: int = 20, permutations: int = 0) -> None:
     paths.ensure_dir(paths.OUT)
     ensure_repo()
 
@@ -362,6 +420,19 @@ def run(top_n: int = 20) -> None:
     if struct_rows:
         pd.DataFrame(struct_rows).to_csv(
             os.path.join(paths.OUT, "escape_structure.csv"), index=False)
+
+    # ---- 1c. within-subtype permutation control (optional: --permutations) ----
+    if permutations:
+        print(f"\nWithin-subtype label permutation ({permutations} permutations):")
+        perm_rows = []
+        for bnab in EXPERIMENTAL:
+            for r in permutation_control(bnab, permutations):
+                perm_rows.append(r)
+                print(f"  {r['bnab']:8s} {r['method']:20s} observed {r['observed']:3d} "
+                      f"| null {r['null_mean']:.1f} +/- {r['null_sd']:.1f} "
+                      f"(max {r['null_max']}) p {r['p_perm']:.3f}")
+        pd.DataFrame(perm_rows).to_csv(
+            os.path.join(paths.OUT, "escape_permutation.csv"), index=False)
 
     # ---- 2. feature-importance proxy (33 bnAbs) ----
     print(f"\nFeature-importance proxy (top {top_n} positions per bnAb):")

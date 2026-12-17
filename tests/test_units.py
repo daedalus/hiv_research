@@ -685,6 +685,20 @@ def test_permute_within_preserves_group_counts():
     assert not np.array_equal(out, labels)  # this seed does not return identity
 
 
+def test_permutation_control_schema(monkeypatch):
+    # synthetic panel: 2 subtypes x 10 strains, one column, half resistant
+    A = np.array(list("A" * 10 + "B" * 10)).reshape(-1, 1)
+    subtypes = np.array(["X"] * 10 + ["Y"] * 10)
+    labels = np.array([0] * 5 + [1] * 5 + [0] * 5 + [1] * 5)  # 0 = resistant
+    monkeypatch.setattr(esv, "load_labelled", lambda bnab: (A, subtypes, labels))
+    rows = esv.permutation_control("fake", n_perm=5, seed=0)
+    assert {r["method"] for r in rows} == {"pooled_fisher", "pooled_fisher_global",
+                                          "cmh_subtype", "cmh_subtype_global"}
+    for r in rows:
+        assert 0 < r["p_perm"] <= 1
+        assert r["null_max"] >= r["null_mean"] >= 0
+
+
 # ---------------------------------------------------------------- Entry point
 def test_cli_every_track_has_a_subcommand():
     parser = cli.build_parser()

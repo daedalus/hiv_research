@@ -19,6 +19,18 @@ Living task list for the hiv_research project. Update on every work session.
       (library primitives today; no track needs them yet).
 
 ## Done
+- [x] **Corrected Track 1d permutation control.** `significant_columns()`
+      extracted from `experimental_escape` (outputs verified identical);
+      `--permutations N` runs the within-subtype label null and writes
+      `outputs/escape_permutation.csv`. VRC01: CMH methods <= 2 null columns in
+      25 permutations vs 19-36 observed; pooled sits ~3.6 sd above the subtype
+      null. HYPOTHESES row 41; blocker 14 resolved.
+- [x] **Rare-variant mechanism re-derived (negative).** The corrected de-noised
+      columns are hypervariable (median modal frequency 0.62-0.69 vs 0.91) and
+      show no residual conservation deficit once variability is matched.
+      HYPOTHESES row 42; the row-12 mechanism does not transfer.
+- [x] **FI entropy code committed.** `tools/fi_clade_entropy.py` reproduces
+      HYPOTHESES row 38 (14/33 above the median, sign test p 0.49).
 - [x] **Track 5: HIV-host fusion detection.** JAFFA 2.5 installed with a bundled
       JDK 17 (bpipe 0.9.13 cannot run on Java 21), hg38+GENCODE49 reference
       rebuilt from UCSC/EBI (figshare is WAF-blocked), HIV-1 HXB2 splicome added
