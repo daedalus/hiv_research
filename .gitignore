@@ -2,4 +2,6 @@ __pycache__/
 *.pyc
 .venv/
 outputs/*.png
-data/*.pdb
+tools/*.jar
+specs/*_TTrace_*
+specs/states/

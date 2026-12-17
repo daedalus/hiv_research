@@ -26,9 +26,14 @@ data/
   trials_2026.csv       # curated 2026 HVTN/IAVI/ACTG pipeline trials
 docs/
   research_brief.md     # literature synthesis: state of the field + open problems
+specs/
+  Coverage.tla          # TLA+ specification of the bnAb coverage/durability logic
+  CoveragePanel*.tla    # concrete panels model-checked by TLC
+  run_tlc.sh            # downloads tla2tools.jar if needed and model-checks
 outputs/                # generated CSVs, figures, dashboard
 tests/
   test_units.py         # fast, network-free unit tests
+  test_spec_consistency.py  # differential test: Python vs. TLA+ spec semantics
 ```
 
 ## Usage
@@ -78,6 +83,28 @@ from CSV. Diversity across epitope classes wins, as the field expects.
 **Track 4 - Trial dashboard.** Curates the 2026 HVTN/IAVI/ACTG pipeline into a
 queryable table and produces a markdown briefing plus charts. Counts are
 representative of the bnAb-induction pipeline, not a complete registry.
+
+## Formal verification (TLA+)
+
+The discrete logic of `src/bnab_coverage.py` is specified in `specs/Coverage.tla`
+and model-checked with TLC against concrete panels. Four properties are checked
+over *all* antibody combinations:
+
+- **P1** coverage is monotone when antibodies are added
+- **P2** resilient coverage is monotone when antibodies are added
+- **P3** resilient strains are always covered
+- **P4** a strain is resilient iff it is hit by at least two distinct epitope classes
+
+P4 is the identity that justifies the durability metric
+(`durability = |Resilient| / |S|`). `tests/test_spec_consistency.py` then bridges
+spec and code: across 200 random panels and every combination it checks that the
+Python implementation computes exactly the spec's quantities, and re-checks
+P1-P4. This differential test already caught one real edge-case bug (the empty
+combination crashed), which is now fixed.
+
+TLA+ verifies the combinatorial logic only. The ODE numerics (Track 2) and the
+statistical/biological claims are outside what TLC can check and remain
+illustrative.
 
 ## Honest limitations
 

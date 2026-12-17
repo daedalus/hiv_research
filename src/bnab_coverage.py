@@ -101,6 +101,10 @@ def load_matrix(path: str) -> Panel:
 
 def evaluate_combo(panel: Panel, combo, thresh=THRESHOLD) -> dict:
     combo = list(combo)
+    if not combo:
+        # matches the TLA+ spec: Hit({}) = {}, Resilient({}) = {}
+        return {"combo": "", "k": 0, "coverage": 0.0, "covered": 0,
+                "escape_resilience": 1.0, "durability_score": 0.0}
     ic = panel.ic50[combo]                 # (k, n_strains)
     best = ic.min(axis=0)                  # per-strain best potency
     covered = best < thresh
