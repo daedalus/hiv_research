@@ -83,6 +83,42 @@ def load_or_fetch_env(n: int) -> list[tuple[str, str]]:
     return uniq
 
 
+# Near-identical sequences come from the same individual or transmission
+# cluster; identical-sequence dedup keeps them, so conservation can be
+# dominated by repeated sampling. 99% identity is the collapse threshold.
+DEDUP_IDENTITY = 0.99
+
+
+def _map_identity(a: dict[int, str], b: dict[int, str]) -> float:
+    """Identity over the reference positions both mappings cover."""
+    common = a.keys() & b.keys()
+    if not common:
+        return 0.0
+    return sum(a[p] == b[p] for p in common) / len(common)
+
+
+def dedup_by_identity(ref: str, seqs: list[str],
+                      cut: float = DEDUP_IDENTITY) -> list[str]:
+    """Greedy one-representative-per-cluster dedup at an identity threshold.
+
+    Each sequence is mapped onto the reference once; two sequences are then
+    compared only on positions both cover. The first sequence of a cluster is
+    its representative, so the result is order-dependent (documented, and the
+    sensitivity check compares conservation, not the choice of representative).
+    """
+    from .align import make_aligner, map_to_reference
+
+    aligner = make_aligner()
+    kept_maps: list[dict[int, str]] = []
+    kept: list[str] = []
+    for s in seqs:
+        m = map_to_reference(aligner, ref, s)
+        if all(_map_identity(m, k) < cut for k in kept_maps):
+            kept_maps.append(m)
+            kept.append(s)
+    return kept
+
+
 @dataclass
 class PositionStat:
     hxb2_pos: int  # 1-based

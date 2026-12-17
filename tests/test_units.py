@@ -16,7 +16,7 @@ from src import main as cli
 from src import reservoir_model as rm
 from src import stratified_model as sm
 from src import vulnerability_model as vm
-from src.lib import align, dms, env, modeling, stats
+from src.lib import align, dms, env, modeling, stats, structure
 
 
 # ---------------------------------------------------------------- Track 1
@@ -93,7 +93,8 @@ def test_run_scenario_accepts_perturbed_params():
 
 def test_sweep_shape_and_baseline_control():
     rows = rm.sensitivity_sweep()
-    assert len(rows) == len(rm.SWEEP_PARAMS) * len(rm.SWEEP_FOLDS) * len(rm.SCENARIOS)
+    n_params = len(rm.SWEEP_PARAMS) + len(rm.INTERVENTION_PARAMS)
+    assert len(rows) == n_params * len(rm.SWEEP_FOLDS) * len(rm.SCENARIOS)
     # the fold-1.0 rows must reproduce the plain run exactly (control on itself)
     for row in (r for r in rows if r["fold"] == 1.0):
         sc = next(s for s in rm.SCENARIOS if s.name == row["scenario"])
@@ -103,9 +104,44 @@ def test_sweep_shape_and_baseline_control():
         assert row["rebound_day"] == pytest.approx(ref["rebound_day_after_ATI"])
 
 
+def test_intervention_sweep_scales_the_scenarios_own_knob():
+    rows = {(r["parameter"], r["fold"], r["scenario"]): r
+            for r in rm.sensitivity_sweep()}
+    # 4x excision must reduce the CRISPR reservoir more than the baseline
+    base = rm.run_scenario(next(s for s in rm.SCENARIOS if s.name == "CRISPR excision"))
+    hi = rows[("edit", 4.0, "CRISPR excision")]
+    assert hi["log10_reduction"] >= base["reservoir_log10_reduction_vs_ART"]
+    # a knob the scenario does not use changes nothing (ADCC has no lock)
+    art = rm.run_scenario(rm.SCENARIOS[0])
+    locked = rows[("lock", 4.0, "ART only")]
+    assert locked["log10_reduction"] == pytest.approx(
+        art["reservoir_log10_reduction_vs_ART"])
+
+
+def test_extinction_scale_collapses_at_body_size():
+    rows = rm.extinction_scale_table(scales=(1.0, 1000.0), n_rep=20, seed=0)
+    by = {(r["scenario"], r["scale"]): r["p_extinct"] for r in rows}
+    # shock-and-kill cures a few cells with near certainty...
+    assert by[("Shock-and-kill", 1.0)] > 0.5
+    # ...but not a body-scale reservoir: the number is a scale artifact
+    assert by[("Shock-and-kill", 1000.0)] < by[("Shock-and-kill", 1.0)]
+    assert by[("Shock-and-kill", 1000.0)] < 0.1
+
+
+def test_adcc_mechanism_is_conditional_on_art():
+    rows = {(r["art_block"], r["scenario"]): r["reservoir_after_cure"]
+            for r in rm.adcc_mechanism_check()}
+    # with ART off, killing I removes the source of new L
+    assert rows[(0.0, "Antibody (ADCC)")] < rows[(0.0, "ART only")]
+    # under suppressive ART, L has no infection source: no difference
+    assert rows[(rm.ART_BLOCK, "Antibody (ADCC)")] == pytest.approx(
+        rows[(rm.ART_BLOCK, "ART only")], rel=1e-3)
+
+
 def test_rank_stability_baseline_is_identity():
     stability = rm.rank_stability(rm.sensitivity_sweep())
-    assert len(stability) == len(rm.SWEEP_PARAMS) * len(rm.SWEEP_FOLDS)
+    n_params = len(rm.SWEEP_PARAMS) + len(rm.INTERVENTION_PARAMS)
+    assert len(stability) == n_params * len(rm.SWEEP_FOLDS)
     # control against itself: the baseline fold ranks identically -> rho = 1
     for row in (r for r in stability if r["fold"] == 1.0):
         assert row["spearman"] == pytest.approx(1.0)
@@ -273,6 +309,21 @@ def test_build_profiles_shape():
     assert (M[0] == M[1]).all()
 
 
+def test_dedup_by_identity_collapses_near_duplicates():
+    rng = np.random.default_rng(0)
+    ref = "".join(rng.choice(list("ACDEFGHIKLMNPQRSTVWY"), 300))
+    s1 = ref
+    # one point mutation: same individual/cluster, must collapse
+    s2 = ref[:100] + ("A" if ref[100] != "A" else "C") + ref[101:]
+    # a completely different sequence stays
+    s3 = "".join(rng.choice(list("ACDEFGHIKLMNPQRSTVWY"), 300))
+    kept = env.dedup_by_identity(ref, [s1, s2, s3])
+    assert kept == [s1, s3]
+    # adversarial: empty input and a single sequence
+    assert env.dedup_by_identity(ref, []) == []
+    assert env.dedup_by_identity(ref, [s3]) == [s3]
+
+
 # ---------------------------------------------------------------- Track 1c
 def test_auc_perfect_and_reversed():
     y = np.array([1, 1, 0, 0])
@@ -286,6 +337,56 @@ def test_env_chain_map_accepts_env_and_rejects_other():
     assert m is not None and len(m) == len(ref)
     other = "W" * 200
     assert align.env_chain_map(ref, other) is None
+
+
+def test_chain_molecules_parses_wrapped_compnd(tmp_path):
+    # COMPND is wrapped over lines and split by MOL_ID; chains are comma lists
+    p = tmp_path / "x.pdb"
+    p.write_text(
+        "HEADER    VIRAL PROTEIN\n"
+        "COMPND    MOL_ID: 1;\n"
+        "COMPND   2 MOLECULE: ENVELOPE GLYCOPROTEIN GP160;\n"
+        "COMPND   3 CHAIN: G, A;\n"
+        "COMPND   6 MOL_ID: 2;\n"
+        "COMPND   7 MOLECULE: ANTIGEN BINDING FRAGMENT OF HEAVY CHAIN: ANTIBODY VRC01;\n"
+        "COMPND   8 CHAIN: H, B;\n"
+        "COMPND  13 MOL_ID: 3;\n"
+        "COMPND  14 MOLECULE: CD4 RECEPTOR;\n"
+        "COMPND  15 CHAIN: R;\n"
+        "ATOM      1  CA  ALA A   1\n")
+    names = structure.chain_molecules(str(p))
+    assert names["A"] == "ENVELOPE GLYCOPROTEIN GP160"
+    assert names["B"].startswith("ANTIGEN BINDING FRAGMENT")
+    assert names["R"] == "CD4 RECEPTOR"
+    assert structure.is_antibody_chain(names["B"])
+    assert not structure.is_antibody_chain(names["A"])
+    assert not structure.is_antibody_chain(names["R"])
+
+
+def test_antibody_partners_excludes_receptor_and_short_chains():
+    chains = {"A": ("E" * 100, []), "H": ("Q" * 80, []),
+              "R": ("W" * 90, []), "P": ("S" * 5, [])}
+    env_chains = {"A": {0: 0}}
+    molecules = {"A": "ENVELOPE GP160", "H": "FAB HEAVY CHAIN",
+                 "R": "CD4 RECEPTOR", "P": "PEPTIDE"}
+    # H is the only antibody; R is a receptor, P is too short, A is Env
+    assert structure.antibody_partners(chains, env_chains, molecules) == ["H"]
+
+
+def test_antibody_partners_falls_back_without_compnd():
+    chains = {"A": ("E" * 100, []), "H": ("Q" * 80, []), "P": ("S" * 5, [])}
+    # no annotations: every long non-Env chain, as before (documented fallback)
+    assert structure.antibody_partners(chains, {"A": {0: 0}}, {}) == ["H"]
+
+
+def test_env_chains_vetoes_annotated_antibody():
+    ref = "MKTAYIAKQRQISFVKSHFSRQDILDLWIYHTQGYFPQ" * 5  # 200 aa
+    # an antibody chain aligns to the reference just like Env would...
+    chains = {"A": (ref, []), "H": (ref, [])}
+    molecules = {"A": "ENVELOPE GP160", "H": "FAB HEAVY CHAIN"}
+    out = structure.env_chains(chains, ref, molecules)
+    # ...but the COMPND annotation vetoes it
+    assert set(out) == {"A"}
 
 
 # ---------------------------------------------------------------- Track 1d
@@ -308,6 +409,30 @@ def test_evaluate_perfect_ranking():
     uni = pd.DataFrame({"hxb2_pos": [1, 2, 3, 4], "score": [0.9, 0.8, 0.2, 0.1]})
     assert esv.evaluate(uni, {1, 2}, "score") == 1.0
     assert esv.evaluate(uni, {3, 4}, "score") == 0.0
+
+
+def test_regression_escape_direction():
+    # bNAb-ReP label 1 = neutralization sensitive, so escape variants must be
+    # enriched in resistant strains; the opposite direction is not escape.
+    resistant = np.array([True] * 10 + [False] * 10)
+    codes = np.zeros(20, dtype=int)
+    col = np.array(["A"] * 10 + ["B"] * 10)  # A only in resistant, B only in sensitive
+    out = esv.variant_tests(col, resistant, codes, groups=1)
+    by_rd = {round(rd, 6): sign for _, _, rd, sign in out}
+    assert by_rd[1.0] == 1     # A marks resistance -> escape direction
+    assert by_rd[-1.0] == -1   # B marks sensitivity -> never called escape
+    # adversarial: one label everywhere means no contrast, no tests
+    assert esv.variant_tests(col, np.ones(20, bool), codes, groups=1) == []
+    assert esv.variant_tests(col, np.zeros(20, bool), codes, groups=1) == []
+
+
+def test_matched_hits_counts_every_draw():
+    # two positives whose only control is the same contact position must count
+    # two hits per replicate; a set of control positions would count one.
+    cand = {10: np.array([99]), 11: np.array([99])}
+    hits = esv.matched_hits(cand, {99}, n_perm=50, rng=np.random.default_rng(0))
+    assert hits.shape == (50,)
+    assert np.all(hits == 2)
 
 
 # ---------------------------------------------------------------- Track 1e
@@ -417,6 +542,67 @@ def test_feature_matrix_columns():
     X = vm.feature_matrix(U)
     assert X.shape == (2, 2)
     assert np.allclose(X[:, 0], [0.1, 0.5])
+
+
+def _toy_dms(n=120, n_ab=5, seed=0):
+    import pandas as pd
+    rng = np.random.default_rng(seed)
+    positions = np.arange(1, n + 1)
+    U = pd.DataFrame({"rel_sasa": rng.uniform(size=n),
+                      "median_effect": rng.normal(size=n)}, index=positions)
+    esc = pd.DataFrame({f"ab{i}": rng.normal(size=n) for i in range(n_ab)},
+                       index=positions)
+    return U, esc
+
+
+def test_frozen_model_ignores_test_labels():
+    import pandas as pd
+    U, esc = _toy_dms()
+    model = vm.fit_frozen(U, esc)
+    before = {k: np.copy(v) for k, v in model.items()}
+    a = vm.score_frozen(model, U, esc)
+    rng = np.random.default_rng(1)
+    shuffled = pd.DataFrame(
+        {c: rng.permutation(esc[c].to_numpy()) for c in esc.columns},
+        index=esc.index)
+    b = vm.score_frozen(model, U, shuffled)
+    # the frozen weights are untouched by the test data
+    assert all(np.array_equal(before[k], model[k]) for k in before)
+    # and shuffled test labels score at chance
+    assert abs(b["mean_auc"] - 0.5) < 0.2
+    assert a["mean_auc"] != b["mean_auc"]
+
+
+def test_frozen_scoring_is_per_antibody():
+    U, esc = _toy_dms()
+    model = vm.fit_frozen(U, esc)
+    full = vm.score_frozen(model, U, esc)
+    single = vm.score_frozen(model, U, esc[["ab0"]])
+    # one antibody's AUC cannot depend on which other antibodies are scored
+    assert full["per_antibody"]["ab0"] == pytest.approx(single["per_antibody"]["ab0"])
+
+
+def test_frozen_transfer_follows_a_shared_rule():
+    import pandas as pd
+    rng = np.random.default_rng(2)
+    n = 200
+    pos = np.arange(1, n + 1)
+    U = pd.DataFrame({"rel_sasa": rng.uniform(size=n),
+                      "median_effect": rng.normal(size=n)}, index=pos)
+    # escape is driven by exposure in both strains: transfer must beat chance
+    esc_train = pd.DataFrame({f"ab{i}": U["rel_sasa"] + rng.normal(0, 0.5, n)
+                              for i in range(5)}, index=pos)
+    esc_test = pd.DataFrame({f"tb{i}": U["rel_sasa"] + rng.normal(0, 0.5, n)
+                             for i in range(4)}, index=pos)
+    model = vm.fit_frozen(U, esc_train)
+    out = vm.score_frozen(model, U, esc_test)
+    assert out["mean_auc"] > 0.6
+    assert out["n_above_chance"] == len(out["per_antibody"])
+    # falsification: a test strain with the opposite rule must score below chance
+    esc_flip = pd.DataFrame({f"tb{i}": -U["rel_sasa"] + rng.normal(0, 0.5, n)
+                             for i in range(4)}, index=pos)
+    flipped = vm.score_frozen(model, U, esc_flip)
+    assert flipped["mean_auc"] < 0.4
 
 
 # ---------------------------------------------------------------- CMH

@@ -63,3 +63,48 @@ against the exposure-only baseline.
   draws, 4 categories, seed 1); peaked rows give 1e-6, flat rows 1e4.
 - Reservoir screening: constant response gives zero effects (control);
   the ranked parameter set is exactly `SWEEP_PARAMS`.
+
+- 2026-12-17 - docs/RESULTS.md Track 1d ledger (escape de-noising, 3NGB contacts) - caught: label convention unverified (1 may mean sensitive, not resistant); positive calls ignore association direction; pooled contact count 14/172 includes one position outside the fair universe (13/172, p 0.56); "CD4bs 9% -> 32%" mixes exact-label and substring counting. Independently reproduced: all AUCs, the contact hypergeometric given the sets, the exposure-matched null 2.59 +/- 1.50. Rows 36-40 had no committed code at HEAD ba678d5.
+
+## 2026-12-17 - Track 1d escape direction, global family, and track-1c chain classification
+
+### Change
+- `src/escape_validation.py`: bNAb-ReP labels are 1 = neutralization
+  sensitive (its README: higher classifier output = sensitivity), so escape
+  variants are those enriched in resistant strains (label 0). The variant test
+  is now `variant_tests()`; only resistance-directed variants (risk
+  difference > 0, CMH sign > 0) can be called. BH is also applied over the
+  whole residue-variant family (`*_global`), because the column minimum is a
+  selection. 3NGB contact overlap and the exposure-matched permutation are now
+  committed (`contact_enrichment`, `structural_check`, `escape_structure.csv`).
+- `src/lib/structure.py`: PDB COMPND molecule names classify chains; antibody
+  chains are vetoed as Env (a Fab heavy chain aligned to HxB2 passed the old
+  identity threshold) and are the only contact partners.
+
+### Formula under test
+- Escape: for residue v in column c, the 2x2 table is
+  (v & resistant, v & sensitive, not-v & resistant, not-v & sensitive);
+  rd = a/k - cc/(n-k). CMH conditions each table on subtype; sign > 0 means
+  the variant marks resistance.
+- Global family: q = BH({p_i}) over every tested variant, then column c is a
+  hit if any of its variants has q < 0.01 (and rd >= 0.25 for the pooled test).
+
+### Before
+`res = labels.astype(bool)` treated label 1 as resistant; the column minimum
+p was BH-corrected only across columns; sign was discarded. VRC01: 253 pooled
+columns / 235 HxB2 positions; CMH 42 columns / 41 positions; 3NGB CMH 10/27
+(4.9-fold, p 7.2e-6).
+
+### After
+- 137 tests pass, including `test_regression_escape_direction` (a variant that
+  marks sensitivity has rd -1 and CMH sign -1; one label everywhere returns no
+  tests).
+- VRC01 pooled 239 columns / 223 positions; CMH 36/35 columnwise, 19/19 global;
+  VRC34.01 pooled 30, CMH 0. 3NGB: CMH 6/21 (3.0-fold, p 0.010, matched
+  p 0.011), global 5/11 (4.8-fold, p 0.0019, matched p 0.0013), pooled
+  14/164 (0.90-fold, p 0.74).
+- Track 1c with antibody-only partners: 3 structures with Env + Fab, 53
+  contact positions; combined AUC 0.615 (exposure 0.681), precision 0.107 vs
+  base rate 0.087 - the negative conclusion is unchanged.
+- Track 1g frozen BF520 -> TRO.11 transfer: 0.190 [0.069, 0.324], 0/5, versus
+  within-strain TRO.11 0.814 - the cross-strain claim is withdrawn.

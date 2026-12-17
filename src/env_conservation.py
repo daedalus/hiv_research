@@ -21,7 +21,7 @@ from collections import defaultdict
 
 import numpy as np
 
-from .lib import env, paths, plotting
+from .lib import env, paths, plotting, stats as stats_mod
 
 
 def summarize(stats: list[env.PositionStat]) -> dict[str, dict[str, float]]:
@@ -44,12 +44,18 @@ def summarize(stats: list[env.PositionStat]) -> dict[str, dict[str, float]]:
     return out
 
 
-def write_csv(stats: list[env.PositionStat], path: str) -> None:
+def write_csv(stats: list[env.PositionStat], path: str,
+              dedup: list[env.PositionStat] | None = None) -> None:
+    """Per-position conservation; ``dedup`` adds the clustered-dedup column."""
     with open(path, "w") as fh:
-        fh.write("hxb2_pos,hxb2_aa,region,coverage,frac_identical,entropy\n")
-        for s in stats:
-            fh.write(f"{s.hxb2_pos},{s.hxb2_aa},{s.region},{s.coverage},"
-                     f"{s.frac_identical:.4f},{s.entropy:.4f}\n")
+        extra = ",frac_identical_dedup" if dedup else ""
+        fh.write(f"hxb2_pos,hxb2_aa,region,coverage,frac_identical,entropy{extra}\n")
+        for i, s in enumerate(stats):
+            cols = (f"{s.hxb2_pos},{s.hxb2_aa},{s.region},{s.coverage},"
+                    f"{s.frac_identical:.4f},{s.entropy:.4f}")
+            if dedup:
+                cols += f",{dedup[i].frac_identical:.4f}"
+            fh.write(cols + "\n")
 
 
 def plot(stats: list[env.PositionStat], path: str, n_seq: int) -> None:
@@ -86,7 +92,20 @@ def run(n: int = 150, offline: bool = False) -> None:
     t0 = time.time()
     stats = env.compute_conservation(ref, seqs)
     print(f"Done in {time.time()-t0:.1f}s")
-    write_csv(stats, os.path.join(paths.OUT, "env_conservation.csv"))
+    # Sampling control: identical-sequence dedup keeps near-duplicates from the
+    # same individual/cluster, so recompute conservation with one representative
+    # per 99%-identity cluster and compare.
+    dedup_seqs = env.dedup_by_identity(ref, seqs)
+    stats_dd = env.compute_conservation(ref, dedup_seqs)
+    fi = np.array([s.frac_identical for s in stats])
+    fd = np.array([s.frac_identical for s in stats_dd])
+    ok = ~np.isnan(fi) & ~np.isnan(fd)
+    rho = stats_mod.spearman(fi[ok], fd[ok])
+    max_delta = float(np.max(np.abs(fi[ok] - fd[ok])))
+    print(f"Clustered dedup at {env.DEDUP_IDENTITY:.0%} identity: "
+          f"{len(seqs)} -> {len(dedup_seqs)} sequences; "
+          f"Spearman {rho:.3f}, max |delta frac_identical| {max_delta:.3f}")
+    write_csv(stats, os.path.join(paths.OUT, "env_conservation.csv"), dedup=stats_dd)
     plot(stats, os.path.join(paths.OUT, "env_conservation.png"), len(seqs))
 
     summ = summarize(stats)

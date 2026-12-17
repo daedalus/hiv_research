@@ -22,7 +22,8 @@ Usage:
 Outputs:
     outputs/reservoir_summary.csv, outputs/reservoir_timeseries.csv,
     outputs/reservoir_sensitivity.csv, outputs/reservoir_rank_stability.csv,
-    outputs/reservoir_extinction.csv, outputs/reservoir_model.png,
+    outputs/reservoir_extinction.csv, outputs/reservoir_extinction_scale.csv,
+    outputs/reservoir_mechanism.csv, outputs/reservoir_model.png,
     outputs/reservoir_sensitivity.png, outputs/reservoir_extinction.png
 """
 from __future__ import annotations
@@ -49,6 +50,10 @@ ATI_DAYS = 730.0
 # HTLV-1 proviral load by 59.39% over its 24-week double-blind period
 # (Sato et al., J Neurol 2024). Exponential killing calibrated to that:
 # k = -ln(1 - 0.5939) / 168 days ~ 5.4e-3/day.
+# This is an illustrative analogy, not a measured HIV ADCC rate: the drug is
+# anti-CCR4 acting on HTLV-1-infected cells, so its effect on HIV productively
+# infected cells is a stand-in. The structural conclusion below (I-killing
+# cannot drain L under fully suppressive ART) does not depend on the value.
 AB_KILL_WINDOW_DAYS = 168.0
 AB_KILL_FRACTION = 0.5939
 AB_KILL = -math.log(1.0 - AB_KILL_FRACTION) / AB_KILL_WINDOW_DAYS
@@ -56,11 +61,18 @@ AB_KILL = -math.log(1.0 - AB_KILL_FRACTION) / AB_KILL_WINDOW_DAYS
 # Reservoir-governing parameters the sensitivity sweep perturbs, and the
 # multiplicative folds applied to each (1.0 = baseline control run).
 SWEEP_PARAMS = ("deltaL", "r", "alpha")
+# Intervention knobs swept by scaling each scenario's own value: the ranking
+# of strategies must not hinge on the assumed intervention strength.
+INTERVENTION_PARAMS = ("lra", "kill_boost", "edit", "ab_kill", "lock")
 SWEEP_FOLDS = (0.25, 1.0, 4.0)
 
 # Stochastic layer defaults: replicates per scenario and the RNG seed.
 EXTINCTION_REPS = 200
 EXTINCTION_SEED = 0
+# The ODE is per mL. A body-scale reservoir is VOLUME_ML times the ODE count,
+# so the P(extinct) at scale 1 describes one millilitre, not a person.
+VOLUME_ML = 5000.0
+EXTINCTION_SCALES = (1.0, 100.0, 1000.0, VOLUME_ML)
 
 
 @dataclass
@@ -126,7 +138,9 @@ SCENARIOS = [
 ]
 
 
-def run_scenario(sc: Scenario, base: Params | None = None) -> dict:
+def run_scenario(sc: Scenario, base: Params | None = None,
+                 intervention_scale: dict[str, float] | None = None,
+                 art_block: float = ART_BLOCK) -> dict:
     # base lets the sensitivity sweep perturb parameters; None = baseline
     P = base if base is not None else Params()
     # Phase A: untreated infection from a small inoculum to set point
@@ -136,13 +150,18 @@ def run_scenario(sc: Scenario, base: Params | None = None) -> dict:
     setpoint = dict(zip(NAMES, y))
 
     # Phase B: suppressive ART for 2 years
-    P_art = replace(P, art=ART_BLOCK)
+    P_art = replace(P, art=art_block)
     _, Y = integrate(y, P_art, 365, 365 + 730, n=300)
     y = Y[:, -1]
     reservoir_on_art = y[1]
 
-    # Phase C: ART + cure intervention for 2 years
+    # Phase C: ART + cure intervention for 2 years. intervention_scale
+    # multiplies the scenario's own knob values (sensitivity sweep).
     P_cure = replace(P_art, **sc.intervention)
+    if intervention_scale:
+        P_cure = replace(P_cure, **{
+            k: getattr(P_cure, k) * f
+            for k, f in intervention_scale.items() if k in sc.intervention})
     tC, YC = integrate(y, P_cure, 1095, 1095 + CURE_DAYS, n=400)
     y = YC[:, -1]
     y_after_cure = y
@@ -184,12 +203,15 @@ def _write_csv(name: str, keys: list[str], rows: list[dict]) -> None:
 
 # --------------------------------------------------- parameter sensitivity
 def sensitivity_sweep(scenarios: list[Scenario] | None = None,
-                      params: tuple[str, ...] = SWEEP_PARAMS,
+                      params: tuple[str, ...] = SWEEP_PARAMS + INTERVENTION_PARAMS,
                       folds: tuple[float, ...] = SWEEP_FOLDS) -> list[dict]:
     """Run every scenario under each (parameter, fold); one row per run.
 
-    The fold-1.0 runs are computed once and reused, so a full sweep costs
-    ``len(folds) - 1`` extra scenario sets per parameter over the baseline.
+    Base parameters perturb ``Params``; intervention knobs scale each
+    scenario's own value, so a strategy's ranking cannot be an artifact of
+    the assumed intervention strength. The fold-1.0 runs are computed once
+    and reused, so a full sweep costs ``len(folds) - 1`` extra scenario sets
+    per parameter over the baseline.
     """
     scenarios = SCENARIOS if scenarios is None else scenarios
     baseline = {sc.name: run_scenario(sc) for sc in scenarios}
@@ -199,6 +221,9 @@ def sensitivity_sweep(scenarios: list[Scenario] | None = None,
         for fold in folds:
             if fold == 1.0:
                 results = baseline
+            elif name in INTERVENTION_PARAMS:
+                results = {sc.name: run_scenario(sc, intervention_scale={name: fold})
+                           for sc in scenarios}
             else:
                 P = replace(Params(), **{name: base_val * fold})
                 results = {sc.name: run_scenario(sc, base=P) for sc in scenarios}
@@ -387,6 +412,48 @@ def extinction_table(n_rep: int = EXTINCTION_REPS,
     return rows
 
 
+def extinction_scale_table(scales=EXTINCTION_SCALES,
+                           n_rep: int = 50,
+                           seed: int = EXTINCTION_SEED) -> list[dict]:
+    """P(extinct) as the reservoir is rescaled from 1 mL to body size.
+
+    The ODE is per mL, so the default SSA starts from ~10-30 latent cells - a
+    millilitre's worth. Scaling the starting counts shows that the reported
+    extinction probabilities are a property of the assumed reservoir size,
+    not a cure prediction: only interventions with a per-cell mechanism keep
+    their probability when the reservoir grows.
+    """
+    rows = []
+    for sc in (SCENARIOS[0], SCENARIOS[1], SCENARIOS[3]):  # ART, S&K, CRISPR
+        r = run_scenario(sc)
+        T0, L0, I0 = r["_y_after_cure"][:3]
+        for scale in scales:
+            out = stochastic_extinction(r["_P_cure"], (T0, L0 * scale, I0 * scale),
+                                        CURE_DAYS, n_rep=n_rep, seed=seed)
+            rows.append({"scenario": sc.name, "scale": scale,
+                         "p_extinct": out["p_extinct"], "ci_lo": out["ci_lo"],
+                         "ci_hi": out["ci_hi"]})
+    return rows
+
+
+def adcc_mechanism_check() -> list[dict]:
+    """The ADCC null is conditional on suppressive ART, not vacuous.
+
+    Under ART, L has no infection source, so killing I cannot change it. With
+    ART off, faster I death reduces de novo infection and therefore L - the
+    same knob does move the reservoir when the mechanism it targets is live.
+    """
+    rows = []
+    for art in (0.0, ART_BLOCK):
+        base = run_scenario(Scenario("ART only", "", {}), art_block=art)
+        ab = run_scenario(Scenario("Antibody (ADCC)", "",
+                                   {"ab_kill": AB_KILL}), art_block=art)
+        for name, r in (("ART only", base), ("Antibody (ADCC)", ab)):
+            rows.append({"art_block": art, "scenario": name,
+                         "reservoir_after_cure": r["reservoir_after_cure"]})
+    return rows
+
+
 def _plot_sensitivity(plt, sweep_rows: list[dict], stability: list[dict]) -> None:
     """One panel per swept parameter: reduction vs fold, line per scenario."""
     params = list(SWEEP_PARAMS)
@@ -472,6 +539,17 @@ def run(reps: int = EXTINCTION_REPS, seed: int = EXTINCTION_SEED) -> None:
                ["scenario", "mean_reservoir_after_cure", "p_extinct", "ci_lo",
                 "ci_hi", "mean_latent_end", "median_extinction_day"], ext_rows)
 
+    # scale check: the SSA starts from a millilitre's reservoir, so show how
+    # P(extinct) collapses when the same model is run at body scale
+    scale_rows = extinction_scale_table(n_rep=min(reps, 50), seed=seed)
+    _write_csv("reservoir_extinction_scale.csv",
+               ["scenario", "scale", "p_extinct", "ci_lo", "ci_hi"], scale_rows)
+
+    # ADCC mechanism: under ART the null is structural; without ART it moves
+    mech_rows = adcc_mechanism_check()
+    _write_csv("reservoir_mechanism.csv",
+               ["art_block", "scenario", "reservoir_after_cure"], mech_rows)
+
     # plot
     plt = plotting.pyplot()
 
@@ -519,3 +597,12 @@ def run(reps: int = EXTINCTION_REPS, seed: int = EXTINCTION_SEED) -> None:
         print(f"{r['scenario']:18s} {r['mean_reservoir_after_cure']:14.3g} "
               f"{r['p_extinct']:10.2f} [{r['ci_lo']:.2f},{r['ci_hi']:.2f}] "
               f"{r['median_extinction_day']:9.1f}")
+
+    print(f"\n{'scenario':18s} {'scale':>8s} {'P(extinct)':>10s} {'95% CI':>13s}")
+    for r in scale_rows:
+        print(f"{r['scenario']:18s} {r['scale']:8.0f} {r['p_extinct']:10.2f} "
+              f"[{r['ci_lo']:.2f},{r['ci_hi']:.2f}]")
+    print("\nADCC mechanism (reservoir after cure):")
+    for r in mech_rows:
+        print(f"  art {r['art_block']:.3f}  {r['scenario']:18s} "
+              f"{r['reservoir_after_cure']:.4g}")

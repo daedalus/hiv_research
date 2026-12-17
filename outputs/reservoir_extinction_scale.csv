@@ -1,0 +1,13 @@
+scenario,scale,p_extinct,ci_lo,ci_hi
+ART only,1,0.04,0,0.1
+ART only,100,0,0,0
+ART only,1000,0,0,0
+ART only,5000,0,0,0
+Shock-and-kill,1,1,1,1
+Shock-and-kill,100,0.78,0.66,0.88
+Shock-and-kill,1000,0.04,0,0.1
+Shock-and-kill,5000,0,0,0
+CRISPR excision,1,1,1,1
+CRISPR excision,100,1,1,1
+CRISPR excision,1000,1,1,1
+CRISPR excision,5000,1,1,1

@@ -24,6 +24,13 @@ MAX_ASA = {
 CONTACT_CUT = 5.0      # A between Env atoms and partner atoms counts as a contact
 MIN_PARTNER_LEN = 40   # shorter chains are peptides/ligands, not antibody partners
 
+# A "partner" must be an antibody chain, not any co-crystallised protein:
+# an Env-CD4 complex would otherwise contaminate the antibody-epitope ground
+# truth. The PDB COMPND annotation names the molecule of every chain.
+ANTIBODY_KEYWORDS = ("antibody", "immunoglobulin", "fab", "fv", "scfv",
+                     "single-chain", "nanobody", "vhh", "heavy chain",
+                     "light chain", "kappa", "lambda")
+
 
 def fetch_pdb(pdb_id: str, dest_dir: str) -> str | None:
     """Download a PDB entry once; return the path or None if unavailable."""
@@ -59,6 +66,68 @@ def chain_data(model) -> dict[str, tuple[str, list]]:
     return out
 
 
+def chain_molecules(path: str) -> dict[str, str]:
+    """chain id -> molecule name from the PDB COMPND records.
+
+    COMPND blocks look like ``MOL_ID: 2; MOLECULE: ...; CHAIN: H, B;`` and are
+    wrapped over many lines, so the records are joined before parsing.
+    """
+    import re
+
+    records = []
+    with open(path) as fh:
+        for line in fh:
+            if line.startswith("COMPND"):
+                records.append(line[10:].strip())
+            elif records:
+                break
+    names: dict[str, str] = {}
+    for block in " ".join(records).split("MOL_ID:"):
+        # KEY: value; fields, in order; a molecule name can itself contain
+        # "CHAIN:" text, so the last CHAIN field is the real chain list
+        fields = dict(re.findall(r"([A-Z_]+):\s*(.*?);", block))
+        if "MOLECULE" not in fields or "CHAIN" not in fields:
+            continue
+        for cid in fields["CHAIN"].split(","):
+            names[cid.strip()] = fields["MOLECULE"].strip()
+    return names
+
+
+def is_antibody_chain(molecule: str) -> bool:
+    """True when a COMPND molecule name describes an antibody (Fab, nanobody...)."""
+    m = molecule.lower()
+    return any(key in m for key in ANTIBODY_KEYWORDS)
+
+
+def antibody_partners(chains: dict, env_chains: dict,
+                      molecules: dict[str, str]) -> list[str]:
+    """Non-Env chains that are antibodies.
+
+    Without COMPND annotations the old behaviour (every long non-Env chain) is
+    kept, since a headerless file gives no way to tell a Fab from a receptor.
+    """
+    return [cid for cid in chains
+            if cid not in env_chains and len(chains[cid][0]) >= MIN_PARTNER_LEN
+            and (is_antibody_chain(molecules[cid]) if cid in molecules else True)]
+
+
+def env_chains(chains: dict, ref: str, molecules: dict[str, str]) -> dict[str, dict]:
+    """chain id -> HxB2 mapping for chains that are Env, not antibody.
+
+    Alignment alone is too permissive: a 224-aa Fab heavy chain aligns to
+    HxB2 over its whole length and passes the identity threshold. A chain the
+    PDB annotates as antibody is therefore vetoed before the alignment test.
+    """
+    out = {}
+    for cid, (seq, _) in chains.items():
+        if is_antibody_chain(molecules.get(cid, "")):
+            continue
+        m = align.env_chain_map(ref, seq)
+        if m is not None:
+            out[cid] = m
+    return out
+
+
 def contacts_for_structure(path: str, ref: str) -> tuple[str, set[int], list[str]]:
     """Return (pdb_id, set of HxB2 contact positions, partner chain ids)."""
     from Bio.PDB import PDBParser
@@ -68,14 +137,10 @@ def contacts_for_structure(path: str, ref: str) -> tuple[str, set[int], list[str
     structure = PDBParser(QUIET=True).get_structure(pdb_id, path)
     model = structure[0]
     chains = chain_data(model)
+    molecules = chain_molecules(path)
 
-    env = {}
-    for cid, (seq, _) in chains.items():
-        m = align.env_chain_map(ref, seq)
-        if m is not None:
-            env[cid] = m
-    partners = [cid for cid in chains
-                if cid not in env and len(chains[cid][0]) >= MIN_PARTNER_LEN]
+    env = env_chains(chains, ref, molecules)
+    partners = antibody_partners(chains, env, molecules)
     if not env or not partners:
         return pdb_id, set(), []
 

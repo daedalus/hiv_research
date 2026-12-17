@@ -10,8 +10,10 @@ structure-derived exposure value and a conservation value:
   - precision / recall of the thresholded shortlist
   - ROC AUC of each individual signal and of the combined score
 
-Caveat: partner chains include any co-crystallised protein (Fab, CD4, ...), so
-this validates "protein-interface residues", not bnAb contacts specifically.
+Caveat: only chains annotated as antibody (COMPND molecule names: Fab,
+immunoglobulin, nanobody...) count as partners, so a co-crystallised receptor
+like CD4 is not mistaken for an antibody footprint. Entries without COMPND
+annotations fall back to every long non-Env chain and are labelled as such.
 
 Usage:
     python -m src.main validate_epitopes --n-structures 16

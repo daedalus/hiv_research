@@ -106,45 +106,51 @@ shortlist is positions that are both cross-cluster conserved and antibody-
 accessible - the most defensible immunogen anchors this code can produce.
 
 **Track 1c - Validation (and an honest negative).** Pulls real Env-antibody
-complexes from the PDB, identifies Env chains by alignment, extracts residues
-within 5 A of a co-crystallised partner, maps them to HxB2, and scores the
-shortlist against them. The contact mapping is sound (16/17 canonical CD4bs
-landmarks recovered), but the *validation fails*: the combined score recovers
-known interface positions at only AUC ~0.56, and the shortlist's precision
-(~0.28) is no better than the base rate (~0.27). Antibody footprints are not
-concentrated at conserved sites - they also engage variable loops. The lesson:
-conserved+exposed is a plausible immunogen heuristic but is not evidence of
-antibody vulnerability, and should be validated against neutralization-escape
-data rather than all contacts before being trusted.
+complexes from the PDB, identifies Env chains by alignment (vetoed by the PDB
+COMPND annotation, so a Fab heavy chain is never mistaken for Env), extracts
+residues within 5 A of an antibody chain (co-crystallised receptors and other
+proteins are excluded), maps them to HxB2, and scores the shortlist against
+them. Of the 16 queried entries only 3 contain both Env and a Fab in the same
+file (53 contact positions). The *validation fails*: the combined score
+recovers known interface positions at AUC 0.615 (exposure alone 0.681), and
+the shortlist's precision (0.107) is barely above the base rate (0.087);
+conservation adds nothing among exposed positions (AUC 0.533). Antibody
+footprints are not concentrated at conserved sites - they also engage variable
+loops. The lesson: conserved+exposed is a plausible immunogen heuristic but is
+not evidence of antibody vulnerability, and should be validated against
+neutralization-escape data rather than all contacts before being trusted.
 
 **Track 1d - Functional-epitope validation (an honest negative, de-noised).**
 Uses the bNAb-ReP repository: for the two bnAbs with experimental IC50 labels
 (VRC01, VRC34.01) it calls escape positions by Fisher exact test + BH
 correction, and repeats the call with a Cochran-Mantel-Haenszel test
 stratified by the subtype in each strain header (strains are not independent
-samples). The de-noising matters: 229 of VRC01's 253 significant columns and
-47 of VRC34.01's 48 are clade-discriminating and vanish within subtype
-(controls: random strata keep 266 columns, within-subtype permuted labels give
-0). For all 33 bnAbs it uses the repository's feature-importance table as a
-model-derived proxy for functional sites. Result: functional escape positions
-are *anti-enriched* for conservation - mean AUC 0.26 for fraction identical,
-0.33 for cluster robustness, 0.40 for the combined score (chance is 0.5);
-solvent accessibility alone is ~0.55. The de-noised VRC01 set is smaller but
-more coherent: exposure AUC rises 0.53 -> 0.61 while conservation stays
-anti-predictive (0.31 -> 0.29, bootstrap CI excluding 0.5). The de-noised set
-also moves toward VRC01's real epitope: CD4-binding-site positions rise from 9%
-to 32%, and gp41 (not bound by VRC01) falls from 42% to 12%. Against VRC01's
-own 3NGB Fab contacts, the de-noised set is 4.9-fold enriched (10/27 vs 2.04
-expected, hypergeometric p 7e-6; exposure-matched permutation p 1e-4) while
-the pooled set is not (fold 1.08,
-p 0.42) - the Track 1c-vs-1d tension was clade contamination, not a
-contradiction. In other words, the
-conserved+exposed heuristic points *away* from where neutralization is
-actually lost, and that anti-correlation is not explained by clade structure.
-Two readings are possible and not yet distinguished: (a) conserved sites are
-not functional epitopes, or (b) conserved sites are escape-constrained, which
-would make them attractive targets rather than bad ones. Higher-quality
-escape maps are needed to tell them apart.
+samples). Escape means the variant marks *resistance* - bNAb-ReP's label 1 is
+sensitivity - so the direction is filtered, and because the min p over a
+column's residue variants is itself a selection, both tests are also
+corrected over the whole residue-level family (`*_global`). The de-noising
+matters: 203 of VRC01's 239 significant columns and all 30 of VRC34.01's
+pooled columns are clade-discriminating and vanish within subtype (220 of
+239 under the global family; controls from the earlier direction-agnostic
+procedure: random strata keep 266 columns, within-subtype permuted labels
+give 0). For all 33 bnAbs it uses the repository's feature-importance table
+as a model-derived proxy for functional sites. Result: functional escape
+positions are *anti-enriched* for conservation - mean AUC 0.26 for fraction
+identical, 0.33 for cluster robustness, 0.40 for the combined score (chance
+is 0.5); solvent accessibility alone is ~0.55. The de-noised VRC01 set stays
+anti-conserved (AUC 0.28 columnwise, 0.33 global family, vs 0.30 pooled) and
+its exposure AUC is 0.60 columnwise but 0.50 global. Against VRC01's own
+3NGB Fab contacts the de-noised set is enriched (6/21 vs 2.00 expected,
+3.0-fold, hypergeometric p 0.010, exposure-matched permutation p 0.011;
+global family 5/11 vs 1.05, 4.8-fold, p 0.0019, matched p 0.0013) while the
+pooled set is not (0.90-fold, p 0.74) - the Track 1c-vs-1d tension was clade
+contamination, not a contradiction. In other words, the conserved+exposed
+heuristic points *away* from where neutralization is actually lost, and that
+anti-correlation is not explained by clade structure. Two readings are
+possible and not yet distinguished: (a) conserved sites are not functional
+epitopes, or (b) conserved sites are escape-constrained, which would make
+them attractive targets rather than bad ones. Higher-quality escape maps are
+needed to tell them apart.
 
 **Track 1e - DMS validation (a decomposition, not a rescue).** Uses BF520 Env
 deep mutational scanning: per-position functional effects on entry and averaged
@@ -170,15 +176,17 @@ sign test needs 7/7 to reach 0.05, so the power column is the honest ceiling.
 **Track 1g - A defensible score, cross-checked.** Rebuilds the score as
 exposure + mutation tolerance with nested leave-one-antibody-out CV (L2 chosen
 on inner folds) and bootstrap CIs. BF520: mean AUC 0.606 [0.562, 0.655], 7/7
-antibodies. The independent TRO.11 strain: 0.814 [0.682, 0.936], 5/5 - the
-signal transfers, so it is a general mutational-property effect, not a BF520
-artifact. The same score gets AUC 0.425 against crystal contacts, confirming
-that structural contacts and functional escape are different targets. Caveats:
-TRO.11 escape is a cruder single-mutant average and its antibodies are mostly
-V3-directed, so the two strains are not equally diverse. Each strain also
-reports a paired Wilcoxon of the nested score against exposure alone and the
-sign-test power at a 75% win rate: a null there is a bounded null, not a bare
-one.
+antibodies. TRO.11 within-strain CV: 0.814 [0.682, 0.936], 5/5 - but that
+retrains on TRO.11's own labels, so it is reproducibility, not transfer. The
+genuine transfer test (fit on BF520, freeze weights and standardisation,
+score TRO.11) gives 0.190 [0.069, 0.324], 0/5 above chance: the score does
+*not* transfer across strains, and the earlier "the signal transfers" claim
+is withdrawn. The score gets AUC 0.531 against crystal contacts. Caveats:
+TRO.11 escape is a cruder single-mutant average, its antibodies are mostly
+V3-directed, and both strains' labels come from the same DMS platform, so
+even a positive transfer would be DMS-specific. Each strain also reports a
+paired Wilcoxon of the nested score against exposure alone and the sign-test
+power at a 75% win rate: a null there is a bounded null, not a bare one.
 
 **Track 2 - Reservoir model.** A four-compartment deterministic model
 (target CD4 T cells, latent, productively infected, free virus) run through
@@ -189,35 +197,43 @@ parameters are literature-typical orders of magnitude, not a patient fit. Its
 value is controlled comparison.
 
 The **antibody (ADCC) scenario** is calibrated to the mogamulizumab phase 3
-trial in HAM/TSP (-59.39% HTLV-1 proviral load over 24 weeks). In the HIV
-model it does not reduce the latent reservoir vs ART alone (log10 reduction
-0.48 for both, P(extinct) 0.01 for both): the implied kill rate (~5.4e-3/day)
-is far below the natural death of productively infected cells (~1/day), and
-under ART the reservoir is set by its own slow decay and reactivation, not
-de novo infection. Killing productively infected cells does not substitute
-for a cure directed at the latent reservoir.
+trial in HAM/TSP (-59.39% HTLV-1 proviral load over 24 weeks). That is an
+illustrative analogy, not a measured HIV ADCC rate: mogamulizumab is
+anti-CCR4 acting on HTLV-1-infected cells. In the HIV model it does not
+reduce the latent reservoir vs ART alone (log10 reduction 0.48 for both,
+P(extinct) 0.015 for both): the implied kill rate (~5.4e-3/day) is far below
+the natural death of productively infected cells (~1/day), and under ART the
+reservoir is set by its own slow decay and reactivation, not de novo
+infection. The mechanism check shows this is structural, not a wiring gap:
+with ART off, the same knob lowers the post-cure reservoir (253.8 -> 229.8);
+under ART both runs give 11.29. Killing productively infected cells does not
+substitute for a cure directed at the latent reservoir.
 
-Two robustness layers sit on the same model:
+Robustness layers on the same model:
 
 - A **sensitivity sweep** over the reservoir parameters (`deltaL`, `r`,
-  `alpha` at 0.25x/4x). The ranking is stable (minimum Spearman 0.94 at 4x
-  alpha, where ART-only and the ADCC scenario - which the model makes
-  equivalent - swap by a tie); the ordering of the effective strategies is
-  unchanged, so the comparison is not a parameter accident.
-- A **folded Plackett-Burman screen** of the same parameters: 8 runs instead of
-  the full grid rank their main effects on mean log10 reduction, reported in
-  `outputs/reservoir_screening.csv`. Screening only - it ranks knobs, it does
-  not locate an optimum.
+  `alpha` at 0.25x/4x) and over every intervention knob (`lra`, `kill_boost`,
+  `edit`, `ab_kill`, `lock`, each scaled on the scenario's own value). The
+  ranking is stable to the reservoir parameters (minimum Spearman 0.94 at 4x
+  alpha, a tie swap between ART-only and the ADCC scenario) and less stable to
+  the assumed intervention strength (minimum 0.83 at 0.25x edit and 4x LRA),
+  so the comparison is not a parameter accident but is not strength-invariant
+  either.
+- A **folded Plackett-Burman screen** of the reservoir parameters: 8 runs
+  instead of the full grid rank their main effects on mean log10 reduction,
+  reported in `outputs/reservoir_screening.csv`. Screening only - it ranks
+  knobs, it does not locate an optimum.
 - A **stochastic cell-level layer** (exact SSA, free virus in quasi-steady
   state, initial counts Poisson-drawn from the ODE means). It shows what the
   mean-field model cannot: with a few latent cells, cure is a coin flip.
-  P(reservoir extinct after 2 years of cure) is 0.01 for ART-only and for
-  ADCC, 0.99 for shock-and-kill, 0.00 for block-and-lock and 1.00 for
-  excision/combination.
-  The SSA mean tracks the reduced ODE within 1%, but extinction is near-binary
-  in the mean reservoir, so the deterministic ranking hides the discreteness.
-  The layer is a qualitative approximation, not a calibrated prediction:
-  reservoir sizes are not fitted to measured IUPM.
+  P(reservoir extinct after 2 years of cure) is 0.015 for ART-only and for
+  ADCC, 0.995 for shock-and-kill, 0.00 for block-and-lock and 1.00 for
+  excision/combination. The SSA mean tracks the reduced ODE within 1%.
+  These are per-mL numbers: rescaling the starting reservoir to 100x, 1000x
+  and body size (5000x) drops shock-and-kill to 0.78, 0.04 and 0.00 while
+  CRISPR stays at 1.00 (excision acts per cell). Extinction is near-binary in
+  the mean reservoir, but the probabilities are properties of the assumed
+  reservoir size, not cure predictions.
 
 **Track 3 - bnAb coverage.** Models a strain panel where strains carry epitope
 classes and antibodies neutralise only if their target is present. Ranks bnAb
@@ -245,7 +261,11 @@ over *all* antibody combinations:
 - **P4** a strain is resilient iff it is hit by at least two distinct epitope classes
 
 P4 is the identity that justifies the durability metric
-(`durability = |Resilient| / |S|`). `tests/test_spec_consistency.py` then bridges
+(`durability = |Resilient| / |S|`). P1-P4 are structural sanity properties -
+monotonicity, a subset relation and the definitional identity behind the
+metric - not deep theorems: TLC's value is an executable specification, and
+the real assurance is the differential test below.
+`tests/test_spec_consistency.py` then bridges
 spec and code: across 200 random panels and every combination it checks that the
 Python implementation computes exactly the spec's quantities, and re-checks
 P1-P4. This differential test already caught one real edge-case bug (the empty
@@ -269,7 +289,21 @@ model-checks its invariants with TLC.
 ## Honest limitations
 
 - The reservoir model and bnAb panel are illustrative; they are not calibrated
-  to clinical data and should not be read as predictions.
+  to clinical data and should not be read as predictions. The stochastic layer
+  runs on a millilitre's reservoir: at body scale its extinction probabilities
+  collapse (only per-cell mechanisms survive), so they are not cure estimates.
 - Track 1 regions are coarse residue ranges, not precise contact maps.
+- Exposure comes from one closed trimer (4NCO): 17 of the 24 MPER positions
+  survive in the fair universe (11 exposed); 660-661 and 679-683 have no SASA,
+  so MPER conclusions are partial, not absent.
+- Sampling: identical- and 99%-identity dedup leave conservation unchanged
+  (Spearman 1.000), but the NCBI headers carry no subtype, subject or
+  transmission-cluster metadata, so subtype balance and repeated sampling
+  cannot be controlled here; LANL-style curated data would be needed.
+- `HYPOTHESES.csv` mixes experimental rows with literature lookups (the `kind`
+  column). Literature conclusions are as reported by their sources, not tested
+  in this repo, and the ledger is exploratory: ~40 sequential hypotheses with
+  no family-wise control, so "proved" means a controlled test holds, not a
+  corrected discovery.
 - Wet-lab validation, animal models and clinical trials are the real bottleneck;
   nothing here substitutes for them.

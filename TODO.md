@@ -13,6 +13,16 @@ Living task list for the hiv_research project. Update on every work session.
       (library primitives today; no track needs them yet).
 
 ## Done
+- [x] **External review fixes (ChatGPT + Claude, 2026-12-17).** Track 1d: global
+      residue family, direction filter (label 1 = sensitivity), committed 3NGB
+      overlap and exposure-matched permutation. Track 1c: COMPND chain
+      classification (antibody chains are not Env and are the only partners).
+      Track 1g: frozen BF520 -> TRO.11 transfer (0.190, claim withdrawn).
+      Track 2: intervention-knob sweep (min Spearman 0.83), extinction scale
+      check, ADCC mechanism check. Track 1: 99%-identity dedup sensitivity
+      (Spearman 1.000). HYPOTHESES.csv `kind` column; doc drift corrected
+      (min Spearman 0.94, P(extinct) 0.015, MPER coverage, stale blockers).
+      TLA+ P1-P4 restated as sanity properties in the README.
 - [x] **`docs/RESULTS.md`.** Claims ledger: status vocabulary, the Track 1d
       de-noising claims with controls and limits, one line per earlier track,
       reproduction commands.
@@ -44,21 +54,23 @@ Living task list for the hiv_research project. Update on every work session.
       `Makefile` (`make test|lint|tlc`), GitHub Actions CI running `pytest`
       on push/PR.
 - [x] **3NGB cross-check of the de-noised set.** VRC01's own Fab contacts
-      (52 Env positions, 46 in the fair universe): CMH set 10/27 contacts
-      (4.9-fold, p 7e-6; exposure-matched p 1e-4) vs pooled 14/172
-      (1.08-fold, p 0.42). HYPOTHESES.csv rows 39-40.
+      (corrected classification: 58 in the fair universe): CMH columnwise
+      6/21 (3.0-fold, p 0.010; exposure-matched p 0.011), global family 5/11
+      (4.8-fold, p 0.0019) vs pooled 14/164 (0.90-fold, p 0.74).
+      HYPOTHESES.csv rows 38-39.
 - [x] **Formal verification consolidated under `formal/`.** TLA+ spec, panels
       and `run_tlc.sh` moved from `specs/`; `tla2tools.jar` and TLC `states/`
       now live there too (gitignored). TLC model-checks clean; all
       references (README, AGENTS.md, test docstring, .gitignore) updated.
 - [x] **Track 1d clade-aware escape calling.** `src/escape_validation.py` now
-      reports both pooled Fisher and Cochran-Mantel-Haenszel within subtype
-      (`stats.cmh_test`); subtype parsed from the bNAb-ReP headers. 229/253
-      (VRC01) and 47/48 (VRC34.01) pooled positives are clade-discriminating.
-      Controls: random strata keep 266 columns, within-subtype permuted labels
-      give 0. De-noised VRC01 set: exposure AUC 0.53 -> 0.61, conservation
-      stays anti-predictive (0.31 -> 0.29, CI excluding 0.5). See
-      HYPOTHESES.csv rows 36-37 and ROAD_BLOCKERS resolved item.
+      reports pooled Fisher, CMH within subtype (`stats.cmh_test`) and the
+      selection-aware global families; subtype parsed from the bNAb-ReP
+      headers; direction-filtered (label 1 = sensitivity, so only variants
+      marking resistance count). VRC01 239 -> 36 columns columnwise / 19
+      global; VRC34.01 30 -> 0. Controls (direction-agnostic procedure): random
+      strata keep 266 columns, within-subtype permuted labels give 0.
+      Conservation stays anti-predictive (0.30 pooled -> 0.28/0.33). See
+      HYPOTHESES.csv row 36 and ROAD_BLOCKERS resolved item.
 - [x] **Proxy clade check (negative).** Top feature-importance columns are
       not subtype-diagnostic (14/33 above the median, sign test p 0.49;
       random control 0.50 +/- 0.11): the proxy's anti-correlation with
@@ -90,12 +102,15 @@ Living task list for the hiv_research project. Update on every work session.
       effectiveness, safety: reactogenicity, anaphylaxis, myocarditis,
       pregnancy), each claim sourced.
 - [x] **Track 2: sensitivity sweep + stochastic extinction.** Ranking of cure
-      strategies is fully robust (min Spearman 1.00 under 4-fold changes of
-      deltaL, r, alpha). Cell-level SSA (V in quasi-steady state) shows
-      extinction is near-binary in the mean reservoir: P(extinct) 0.01 for
-      ART-only vs 0.99-1.00 for shock-and-kill/excision/combination, 0.00 for
-      block-and-lock; SSA mean matches the reduced ODE within 1%. See
-      HYPOTHESES.csv rows 13-14.
+      strategies is robust to reservoir parameters (min Spearman 0.94 at 4x
+      alpha, a tie swap; corrected from an earlier 1.00 note) and less so to
+      intervention strength (min 0.83; knobs scaled on each scenario's own
+      value). Cell-level SSA (V in quasi-steady state) shows extinction is
+      near-binary in the mean reservoir: P(extinct) 0.015 for ART-only vs
+      0.995-1.00 for shock-and-kill/excision/combination, 0.00 for
+      block-and-lock; SSA mean matches the reduced ODE within 1%. The numbers
+      are per-mL: at body scale shock-and-kill drops to 0.00 while CRISPR stays
+      1.00. See HYPOTHESES.csv rows 12-13.
 - [x] **Field facts doc.** `docs/field_facts_2026.md`: sourced 2025-2026 facts on
       the global epidemic, lenacapavir PrEP, vaccine/germline-targeting and
       bNAb pipelines, RIO and cure cases, treatment pipeline, funding.
@@ -112,8 +127,11 @@ Living task list for the hiv_research project. Update on every work session.
       (modal freq 0.93, matched diff -0.08), clade control inconclusive.
       See HYPOTHESES.csv rows 7-12 and ROAD_BLOCKERS.md.
 - [x] **Track 1g: validated score.** exposure+tolerance, nested LOAOCV: BF520
-      0.606 [0.562,0.655] (7/7), TRO.11 0.814 [0.682,0.936] (5/5), contacts 0.425.
-      Cross-strain transfer supported, so the score is not only DMS-label-specific.
+      0.606 [0.562,0.655] (7/7), TRO.11 within-strain 0.814 [0.682,0.936] (5/5),
+      contacts 0.531. Corrected 2026-12-17: the TRO.11 row retrains on TRO.11's
+      own labels; the frozen BF520->TRO.11 transfer is 0.190 [0.069,0.324]
+      (0/5), so cross-strain transfer is NOT supported. The score is
+      DMS-specific.
 - [x] **Ground-truth reconciliation (hypothesis loop).** Contacts, functional
       escape and DMS escape are mutually independent (hypergeometric p 0.43-1.00,
       folds 0.90-1.04; control A-vs-A p<1e-146). "Vulnerable" is construct-specific,
@@ -127,7 +145,7 @@ Living task list for the hiv_research project. Update on every work session.
       (0.54), exposure->tolerance (0.42), product cancels.
 - [x] Track 1: Env conservation on real NCBI sequences.
 - [x] Track 1b: cross-cluster robustness + 4NCO surface exposure.
-- [x] Track 1c: contact validation - **negative** (AUC 0.56, precision = base rate).
+- [x] Track 1c: contact validation - **negative** (AUC 0.615 combined, exposure 0.681; precision 0.107 vs base rate 0.087), antibody-only partners after the chain-classification fix.
 - [x] Track 1d: functional escape validation - **negative/anti-correlated**
       (mean AUC 0.26-0.40).
 - [x] Track 2: latent-reservoir cure-strategy ODE model.
