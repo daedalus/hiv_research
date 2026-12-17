@@ -57,7 +57,7 @@ tests/
 ## Usage
 
 ```bash
-pip install numpy scipy pandas matplotlib biopython tabulate pytest
+pip install -r requirements.txt
 
 python -m src.main --help                  # list every track
 python -m src.main env_conservation --n 120   # needs internet for NCBI (once)
@@ -70,7 +70,7 @@ python -m src.main vulnerability_model
 python -m src.main reservoir_model
 python -m src.main bnab_coverage
 python -m src.main trial_pipeline
-pytest -q
+pytest -q                                 # or: make test (CI runs the same)
 ```
 
 ## What each track actually does
@@ -119,7 +119,11 @@ solvent accessibility alone is ~0.55. The de-noised VRC01 set is smaller but
 more coherent: exposure AUC rises 0.53 -> 0.61 while conservation stays
 anti-predictive (0.31 -> 0.29, bootstrap CI excluding 0.5). The de-noised set
 also moves toward VRC01's real epitope: CD4-binding-site positions rise from 9%
-to 32%, and gp41 (not bound by VRC01) falls from 42% to 12%. In other words, the
+to 32%, and gp41 (not bound by VRC01) falls from 42% to 12%. Against VRC01's
+own 3NGB Fab contacts, the de-noised set is 5.4-fold enriched (11/27 vs 2.04
+expected, hypergeometric p 7e-7) while the pooled set is not (fold 1.08,
+p 0.42) - the Track 1c-vs-1d tension was clade contamination, not a
+contradiction. In other words, the
 conserved+exposed heuristic points *away* from where neutralization is
 actually lost, and that anti-correlation is not explained by clade structure.
 Two readings are possible and not yet distinguished: (a) conserved sites are

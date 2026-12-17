@@ -7,10 +7,16 @@ Living task list for the hiv_research project. Update on every work session.
 
 ## Queued
 - [ ] Feed the real bnAb panel into Track 3 coverage optimisation.
-- [ ] Reproducibility: `requirements.txt`, `Makefile`, CI running `pytest`.
 - [ ] `docs/RESULTS.md` synthesising all findings to date.
 
 ## Done
+- [x] **Reproducibility.** `requirements.txt` (pinned tested set),
+      `Makefile` (`make test|lint|tlc`), GitHub Actions CI running `pytest`
+      on push/PR.
+- [x] **3NGB cross-check of the de-noised set.** VRC01's own Fab contacts
+      (52 Env positions, 46 in the fair universe): CMH set 11/27 contacts
+      (5.4-fold, p 7e-7) vs pooled 14/172 (1.08-fold, p 0.42). HYPOTHESES.csv
+      row 39.
 - [x] **Formal verification consolidated under `formal/`.** TLA+ spec, panels
       and `run_tlc.sh` moved from `specs/`; `tla2tools.jar` and TLC `states/`
       now live there too (gitignored). Both panels model-check clean; all
