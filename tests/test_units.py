@@ -127,3 +127,21 @@ def test_build_profiles_shape():
     M = ev.build_profiles(ref, [ref, ref])
     assert M.shape == (2, len(ref))
     assert (M[0] == M[1]).all()
+
+
+# ---------------------------------------------------------------- Track 1c
+from src import validate_epitopes as ve
+
+
+def test_auc_perfect_and_reversed():
+    y = np.array([1, 1, 0, 0])
+    assert ve.auc(np.array([3.0, 2.0, 1.0, 0.0]), y) == 1.0
+    assert ve.auc(np.array([0.0, 1.0, 2.0, 3.0]), y) == 0.0
+
+
+def test_env_chain_map_accepts_env_and_rejects_other():
+    ref = "MKTAYIAKQRQISFVKSHFSRQDILDLWIYHTQGYFPQ" * 5  # 200 aa
+    m = ve.env_chain_map(ref, ref)
+    assert m is not None and len(m) == len(ref)
+    other = "W" * 200
+    assert ve.env_chain_map(ref, other) is None

@@ -17,6 +17,7 @@ No result here is a clinical claim.
 src/
   env_conservation.py   # Track 1: conserved-site analysis of HIV-1 Env
   env_vulnerability.py  # Track 1b: cross-cluster robustness + surface exposure
+  validate_epitopes.py  # Track 1c: validate shortlist against PDB Env-antibody contacts
   reservoir_model.py    # Track 2: latent-reservoir ODE model of cure strategies
   bnab_coverage.py      # Track 3: bnAb combination coverage & escape resilience
   trial_pipeline.py     # Track 4: 2026 trial-pipeline dashboard
@@ -43,6 +44,7 @@ pip install numpy scipy pandas matplotlib biopython tabulate pytest
 
 python -m src.env_conservation --n 120   # needs internet for NCBI (once)
 python -m src.env_vulnerability --n 150   # needs internet for NCBI + PDB (once)
+python -m src.validate_epitopes --n-structures 16   # needs internet for RCSB (once)
 python -m src.reservoir_model
 python -m src.bnab_coverage
 python -m src.trial_pipeline
@@ -66,6 +68,18 @@ conserved". In parallel, relative solvent accessibility is computed on the real
 4NCO BG505 SOSIP Env trimer (Fab chains removed) and mapped onto HxB2. The
 shortlist is positions that are both cross-cluster conserved and antibody-
 accessible - the most defensible immunogen anchors this code can produce.
+
+**Track 1c - Validation (and an honest negative).** Pulls real Env-antibody
+complexes from the PDB, identifies Env chains by alignment, extracts residues
+within 5 A of a co-crystallised partner, maps them to HxB2, and scores the
+shortlist against them. The contact mapping is sound (16/17 canonical CD4bs
+landmarks recovered), but the *validation fails*: the combined score recovers
+known interface positions at only AUC ~0.56, and the shortlist's precision
+(~0.28) is no better than the base rate (~0.27). Antibody footprints are not
+concentrated at conserved sites - they also engage variable loops. The lesson:
+conserved+exposed is a plausible immunogen heuristic but is not evidence of
+antibody vulnerability, and should be validated against neutralization-escape
+data rather than all contacts before being trusted.
 
 **Track 2 - Reservoir model.** A four-compartment deterministic model
 (target CD4 T cells, latent, productively infected, free virus) run through
