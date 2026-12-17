@@ -19,6 +19,20 @@ Living task list for the hiv_research project. Update on every work session.
       (library primitives today; no track needs them yet).
 
 ## Done
+- [x] **Claims audit vs outputs and registry (2026-12-18).** Every README numeric
+      claim re-checked against `outputs/` (Tracks 1c/1d/1e/1f/1g/2/5 all match);
+      the mogamulizumab calibration (-59.39% HTLV-1 proviral load, 24 weeks)
+      verified against the phase 3 paper (Sato et al., J Neurol 2024: -59.39 +/-
+      29.91 vs +2.32 +/- 36.31 placebo); the trial-registry corrections
+      re-verified against the ClinicalTrials.gov API (HVTN 300, ACTG 5422,
+      HVTN 807, HVTN 319, HVTN 312, HVTN 206/HPTN 114); `trial_pipeline`
+      regenerates the committed dashboard bit-for-bit from the corrected CSV.
+- [x] **HYPOTHESES.csv ledger integrity.** Rows 53-54 (rare-variant mechanism
+      re-derivation, CMH calibration) were malformed: 4 columns, `kind` missing
+      - appended `experiment`. New regression test
+      `tests/test_hypotheses_ledger.py` validates header, 5 non-empty columns,
+      `kind` and `conclusion` vocabularies. README/RESULTS hypothesis counts
+      corrected from the stale "~40" to 36 experimental rows (58 total).
 - [x] **Road blocker 8 resolved: outputs/ untracked.** `git rm -r --cached
       outputs/` + `outputs/` in `.gitignore` (subsumes `outputs/*.png`);
       AGENTS.md layout updated. Runs no longer leave the tree dirty.

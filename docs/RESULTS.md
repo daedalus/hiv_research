@@ -12,7 +12,8 @@ readings), **illustrative** (model-dependent, not a measurement).
 Multiplicity caveat: the hypotheses were tested sequentially, each conditioned
 on the previous outcome, with no family-wise or FDR control across the ledger.
 "Proved" means a controlled test held, not a corrected discovery; the chance
-that some claim reached p < 0.05 across ~40 tries is not controlled. Literature
+that some claim reached p < 0.05 across the 36 sequential experimental tries
+(58 ledger rows) is not controlled. Literature
 rows in `HYPOTHESES.csv` (`kind=literature`) are lookups, not tests run here.
 
 ## Track 1d - clade-aware escape calling (2026-12-17)

@@ -320,9 +320,10 @@ model-checks its invariants with TLC.
   cannot be controlled here; LANL-style curated data would be needed.
 - `HYPOTHESES.csv` mixes experimental rows with literature lookups (the `kind`
   column). Literature conclusions are as reported by their sources, not tested
-  in this repo, and the ledger is exploratory: ~40 sequential hypotheses with
-  no family-wise control, so "proved" means a controlled test holds, not a
-  corrected discovery.
+  in this repo, and the ledger is exploratory: 36 sequential experimental
+  hypotheses (58 rows; the rest are literature lookups) with no family-wise
+  control, so "proved" means a controlled test holds, not a corrected
+  discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they
   show the HIV-aware reference works, not that viral-host fusions are common in
   infected cells. The JAFFA install lives outside the repo; its `aligns` flag
