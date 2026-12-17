@@ -14,6 +14,13 @@ Living task list for the hiv_research project. Update on every work session.
 - [ ] `docs/RESULTS.md` synthesising all findings to date.
 
 ## Done
+- [x] **Track 1d anti-correlation debug loop.** No code/alignment/label-order bug:
+      mapping is 1-based and monotonic, labels are paired with sequences
+      (identity gap z +21/+11), positive sets are antibody-specific (Jaccard
+      z 0.3). Anti-correlation is expected: positives are variation-selected.
+      VRC34 explained by entropy matching (AUC 0.55); VRC01 is rare-variant-driven
+      (modal freq 0.93, matched diff -0.08), clade control inconclusive.
+      See HYPOTHESES.csv rows 7-12 and ROAD_BLOCKERS.md.
 - [x] **Track 1g: validated score.** exposure+tolerance, nested LOAOCV: BF520
       0.606 [0.562,0.655] (7/7), TRO.11 0.814 [0.682,0.936] (5/5), contacts 0.425.
       Cross-strain transfer supported, so the score is not only DMS-label-specific.

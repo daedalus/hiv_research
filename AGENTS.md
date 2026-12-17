@@ -18,6 +18,7 @@ number.
 | `README.md` | Changing what a track does, its claims, or the honest limitations. |
 | `docs/research_brief.md` | Grounding a new analysis in the literature. |
 | `TODO.md` | Picking up, closing, or reprioritising work. |
+| `ROAD_BLOCKERS.md` | Before starting queued work, or when a task stalls on missing data or inconclusive evidence. |
 | `specs/Coverage.tla` + `specs/run_tlc.sh` | Touching the bnAb coverage/durability logic or its invariants P1-P4. |
 
 ## Hard Rules
@@ -100,6 +101,7 @@ number.
 51. Keep docs brief, current and succinct; update `README.md` for anything user-visible.
 52. **Evidence over assumptions. Verification over confidence.**
 53. Run the affected tests while iterating; the suite is small, so run `pytest -q` before committing.
+54. Always maintain `ROAD_BLOCKERS.md`: record every blocker (missing data, inconclusive evidence, external dependency) with what it blocks and what would unblock it; update it every session and move resolved items to the resolved list.
 
 ## Workflow: finish a task
 
