@@ -6,8 +6,11 @@ Living task list for the hiv_research project. Update on every work session.
 - (none)
 
 ## Queued
+- [ ] Replace the vulnerability score with `exposure + mutation tolerance`
+      (LOOCV AUC 0.606 vs 0.530 for the additive conservation model and 0.498
+      for the product). Conservation adds nothing (delta -0.005).
 - [ ] Reconcile the ground truths: contacts (AUC 0.56), functional escape (0.40),
-      DMS escape (0.50), and the best model (0.53, exposure-driven).
+      DMS escape (0.50), and the exposure+tolerance model (0.61).
 - [ ] Phylogenetic-aware escape calling for Track 1d (permutation within clades
       or a phylogenetic mixed model) to de-noise the experimental positives.
 - [ ] Reconcile the two ground truths: crystal contacts (AUC ~0.56) vs functional
