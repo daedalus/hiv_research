@@ -98,6 +98,63 @@ def truth_pairs(truth: list[dict[str, str]], tx_to_gene: dict[str, str]) -> set[
     return pairs
 
 
+def gene_loci(tab_path: str) -> dict[str, tuple[str, int, int]]:
+    """Map gene symbol -> merged genomic interval (chrom, min start, max end)."""
+    loci: dict[str, tuple[str, int, int]] = {}
+    with open(tab_path) as fh:
+        header = fh.readline().rstrip("\n").split("\t")
+        col = {name: i for i, name in enumerate(header)}
+        need = max(col["name2"], col["chrom"], col["txStart"], col["txEnd"])
+        for line in fh:
+            fields = line.rstrip("\n").split("\t")
+            if len(fields) <= need:
+                continue
+            gene = fields[col["name2"]]
+            chrom = fields[col["chrom"]]
+            start, end = int(fields[col["txStart"]]), int(fields[col["txEnd"]])
+            if gene in loci:
+                _, s0, e0 = loci[gene]
+                start, end = min(s0, start), max(e0, end)
+            loci[gene] = (chrom, start, end)
+    return loci
+
+
+def same_locus(gene1: str, gene2: str, loci: dict[str, tuple[str, int, int]]) -> bool:
+    """True when the two symbols name overlapping loci (e.g. CCR5 / CCR5AS).
+
+    Unknown genes only match themselves: absence of annotation must not be
+    read as evidence of a shared locus.
+    """
+    if gene1 == gene2:
+        return True
+    a, b = loci.get(gene1), loci.get(gene2)
+    if a is None or b is None:
+        return False
+    return a[0] == b[0] and a[1] <= b[2] and b[1] <= a[2]
+
+
+def _pair_matches(expected: tuple[str, str], call: tuple[str, str],
+                  loci: dict[str, tuple[str, int, int]]) -> bool:
+    e1, e2 = expected
+    c1, c2 = call
+    return ((same_locus(e1, c1, loci) and same_locus(e2, c2, loci)) or
+            (same_locus(e1, c2, loci) and same_locus(e2, c1, loci)))
+
+
+def match_pairs(called: set[tuple[str, str]], expected: set[tuple[str, str]],
+                loci: dict[str, tuple[str, int, int]]) -> tuple[int, int, int]:
+    """Locus-level (tp, fp, fn): each expected pair consumes one matching call."""
+    remaining = set(called)
+    tp = 0
+    for exp in sorted(expected):
+        for call in sorted(remaining):
+            if _pair_matches(exp, call, loci):
+                tp += 1
+                remaining.discard(call)
+                break
+    return tp, len(remaining), len(expected) - tp
+
+
 def validate(called: set[tuple[str, str]], expected: set[tuple[str, str]]) -> dict[str, float | int | None]:
     """Sensitivity/precision of calls against the truth set.
 
@@ -116,7 +173,7 @@ def validate(called: set[tuple[str, str]], expected: set[tuple[str, str]]) -> di
     }
 
 
-def run(summary: str, truth: str, tab: str) -> None:
+def run(summary: str, truth: str, tab: str, out: str = OUTPUT_PATH) -> None:
     """Validate JAFFA calls against simulated truth and write the report."""
     for path in (summary, truth, tab):
         if not os.path.exists(path):
@@ -126,9 +183,20 @@ def run(summary: str, truth: str, tab: str) -> None:
     expected = truth_pairs(parse_truth(truth), transcript_genes(tab))
     stats = validate(called, expected)
 
+    # symbol-level matching punishes antisense assignments (CCR5 vs CCR5AS)
+    tp, fp, fn = match_pairs(called, expected, gene_loci(tab))
+    stats.update({
+        "locus_true_positives": tp,
+        "locus_false_positives": fp,
+        "locus_false_negatives": fn,
+        "locus_sensitivity": tp / (tp + fn) if (tp + fn) else None,
+        "locus_precision": tp / (tp + fp) if (tp + fp) else None,
+    })
+
     viral_calls = {p for p in called if p[0] in VIRAL_GENES or p[1] in VIRAL_GENES}
-    os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
-    with open(OUTPUT_PATH, "w", newline="") as fh:
+    if os.path.dirname(out):
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, "w", newline="") as fh:
         writer = csv.writer(fh)
         writer.writerow(["metric", "value"])
         for key, value in stats.items():
@@ -136,7 +204,7 @@ def run(summary: str, truth: str, tab: str) -> None:
         writer.writerow(["viral_calls", len(viral_calls)])
         writer.writerow(["expected_pairs", len(expected)])
         writer.writerow(["called_pairs", len(called)])
-    print(f"wrote {OUTPUT_PATH}: {stats}, viral calls {len(viral_calls)}")
+    print(f"wrote {out}: {stats}, viral calls {len(viral_calls)}")
 
 
 def main() -> None:
@@ -147,8 +215,10 @@ def main() -> None:
                         help="simulated fusion truth CSV")
     parser.add_argument("--tab", default="data/jaffa/hg38_gencode49.tab",
                         help="annotation .tab used by JAFFA")
+    parser.add_argument("--out", default=OUTPUT_PATH,
+                        help="report CSV path")
     args = parser.parse_args()
-    run(summary=args.summary, truth=args.truth, tab=args.tab)
+    run(summary=args.summary, truth=args.truth, tab=args.tab, out=args.out)
 
 
 if __name__ == "__main__":

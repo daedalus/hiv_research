@@ -71,6 +71,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="simulated fusion truth CSV")
     p.add_argument("--tab", default="data/jaffa/hg38_gencode49.tab",
                    help="annotation .tab used by JAFFA")
+    p.add_argument("--out", default="outputs/hiv_fusion_validation.csv",
+                   help="report CSV path")
     return ap
 
 

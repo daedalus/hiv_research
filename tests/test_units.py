@@ -784,3 +784,43 @@ def test_transcript_genes_reads_tab(tmp_path):
     path = tmp_path / "anno.tab"
     path.write_text("name\tname2\tchrom\nENST1\tCCR5\tchr3\nshort\n")
     assert hfd.transcript_genes(str(path)) == {"ENST1": "CCR5"}
+
+
+def test_same_locus_matches_overlapping_genes():
+    loci = {"CCR5": ("chr3", 100, 200), "CCR5AS": ("chr3", 150, 250),
+            "TPMT": ("chr6", 10, 20)}
+    assert hfd.same_locus("CCR5", "CCR5AS", loci)
+    assert hfd.same_locus("CCR5", "CCR5", loci)
+    assert not hfd.same_locus("CCR5", "TPMT", loci)
+
+
+def test_same_locus_unknown_gene_only_matches_itself():
+    assert not hfd.same_locus("UNKNOWN", "CCR5", {"CCR5": ("chr3", 100, 200)})
+    assert hfd.same_locus("HIV1", "HIV1", {})
+
+
+def test_match_pairs_locus_level_counts_antisense_as_tp():
+    loci = {"CCR5": ("chr3", 100, 200), "CCR5AS": ("chr3", 150, 250),
+            "HIV1": ("chrHIV", 0, 9000)}
+    assert hfd.match_pairs({("CCR5AS", "HIV1")}, {("CCR5", "HIV1")}, loci) == (1, 0, 0)
+
+
+def test_gene_loci_merges_transcripts(tmp_path):
+    path = tmp_path / "anno.tab"
+    path.write_text("name\tname2\tchrom\ttxStart\ttxEnd\n"
+                    "T1\tCCR5\tchr3\t100\t200\nT2\tCCR5\tchr3\t150\t300\n"
+                    "T3\tTPMT\tchr6\t5\t9\n")
+    assert hfd.gene_loci(str(path)) == {"CCR5": ("chr3", 100, 300),
+                                       "TPMT": ("chr6", 5, 9)}
+
+
+def test_run_writes_to_requested_path(tmp_path):
+    tab = tmp_path / "a.tab"
+    tab.write_text("name\tname2\tchrom\ttxStart\ttxEnd\nENST1\tCCR5\tchr3\t100\t200\n")
+    summ = tmp_path / "s.summary"
+    summ.write_text("transcript\tfusion_genes\nx\tCCR5::HIV1\n")
+    truth = tmp_path / "t.csv"
+    truth.write_text("host_transcript,hiv_transcript,fragments\nENST1,HIV1_gag,3\n")
+    out = tmp_path / "o.csv"
+    hfd.run(summary=str(summ), truth=str(truth), tab=str(tab), out=str(out))
+    assert out.exists()

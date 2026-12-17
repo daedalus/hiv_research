@@ -71,6 +71,8 @@ def main():
     ap.add_argument("--frag-sd", type=int, default=50)
     ap.add_argument("--error-rate", type=float, default=0.01)
     ap.add_argument("--fusions-per-event", type=int, default=8)
+    ap.add_argument("--no-fusions", action="store_true",
+                    help="background reads only (negative control)")
     ap.add_argument("--seed", type=int, default=7)
     args = ap.parse_args()
     rng = random.Random(args.seed)
@@ -110,15 +112,17 @@ def main():
         return n
 
     # ---- background reads ----
-    for _ in range(args.pairs):
-        tid, tseq = rng.choices(host_items, weights=host_weights, k=1)[0]
+    # One batched weighted draw: random.choices rebuilds its cumulative weight
+    # table per call, so drawing 100k transcripts one at a time is O(n*pairs).
+    drawn = rng.choices(host_items, weights=host_weights, k=args.pairs)
+    for tid, tseq in drawn:
         flen = max(2 * args.read_len, int(rng.gauss(args.frag_mean, args.frag_sd)))
         flen = min(flen, len(tseq))
         p = rng.randint(0, len(tseq) - flen)
         emit(tseq[p:p + flen])
 
     # ---- chimeric reads ----
-    for host_id, hiv_name in events:
+    for host_id, hiv_name in ([] if args.no_fusions else events):
         host_t = next(v for k, v in host.items() if k.split("|")[0] == host_id)
         hiv_t = hiv[[k for k in hiv if k.startswith(hiv_name + "|")][0]]
         # chimeric mRNA: 5' host part + 3' HIV part, junction in the middle
@@ -127,10 +131,14 @@ def main():
         chim = host_t[:j_host] + hiv_t[:j_hiv]
         junction = j_host
         made = 0
-        # spanning pairs: fragments straddling the junction
+        # spanning fragments: the junction is placed at a random offset inside
+        # the fragment so reads frequently straddle it (JAFFA assembles those;
+        # a junction exactly between the mates is filtered away as known reads)
         for _ in range(args.fusions_per_event):
             flen = max(2 * args.read_len, int(rng.gauss(args.frag_mean, args.frag_sd)))
-            p = max(0, min(junction - flen // 2, len(chim) - flen))
+            flen = min(flen, len(chim))
+            j = rng.randint(30, flen - 30)
+            p = max(0, min(junction - j, len(chim) - flen))
             emit(chim[p:p + flen])
             made += 1
         truth.append((host_id, hiv_name, made))

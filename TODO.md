@@ -6,9 +6,9 @@ Living task list for the hiv_research project. Update on every work session.
 - (none)
 
 ## Queued
-- [ ] Run the full JAFFA fastq pipeline on the simulated read set
-      (`tools/simulate_hiv_reads.py`, 1% sequencing errors) and validate calls
-      against `truth.csv` with Track 5.
+- [ ] Obtain real HIV-infected cell or patient RNA-seq (public GEO/ArrayExpress or
+      collaboration data) and run it through Track 5; calibrate the `aligns`
+      confidence criterion against real reads.
 - [ ] Investigate order-dependent flake in
       `test_permute_within_preserves_group_counts` (failed once in a full run,
       passes in isolation and on reruns).
@@ -31,6 +31,12 @@ Living task list for the hiv_research project. Update on every work session.
       HYPOTHESES row 42; the row-12 mechanism does not transfer.
 - [x] **FI entropy code committed.** `tools/fi_clade_entropy.py` reproduces
       HYPOTHESES row 38 (14/33 above the median, sign test p 0.49).
+- [x] **Track 5 simulated-read validation.** Full JAFFA fastq pipeline on 100k
+      simulated pairs (1% errors, 80 junction fragments): both HIV-host loci
+      recovered (locus sensitivity/precision 1.0, symbol-level 0.5), all
+      LowConfidence. Background-only negative control: 0 calls, 0 false
+      positives. Outputs: `outputs/hiv_fusion_validation.csv`,
+      `outputs/hiv_fusion_negative.csv`.
 - [x] **Track 5: HIV-host fusion detection.** JAFFA 2.5 installed with a bundled
       JDK 17 (bpipe 0.9.13 cannot run on Java 21), hg38+GENCODE49 reference
       rebuilt from UCSC/EBI (figshare is WAF-blocked), HIV-1 HXB2 splicome added

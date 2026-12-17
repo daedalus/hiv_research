@@ -257,9 +257,12 @@ a chrHIV contig) against a truth table of simulated HIV-host chimeras. The
 install and reference files are too heavy for git and live outside the repo;
 this module only parses the summary, normalises gene pairs order-independently
 and reports sensitivity/precision, so the comparison logic is testable without
-the pipeline. Synthetic CCR5::HIV1 and HIV1::TPMT chimeras are recovered, all at
-LowConfidence: the final-stage `aligns` flag needs the two corrected breakpoints
-to differ by exactly 1 bp and synthetic junctions give 0.
+the pipeline. On 100k simulated read pairs (1% sequencing errors) carrying four
+HIV-host junction events, JAFFA recovers both host loci: locus-level sensitivity
+and precision are 1.0 (symbol-level 0.5, because the CCR5-locus partner is
+reported as the antisense CCR5AS). Every call is LowConfidence: the final-stage
+`aligns` flag needs the two corrected breakpoints to differ by exactly 1 bp and
+these junctions give 0.
 
 ## Formal verification (TLA+)
 

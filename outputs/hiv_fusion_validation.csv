@@ -1,0 +1,14 @@
+metric,value
+true_positives,1
+false_positives,1
+false_negatives,1
+sensitivity,0.5
+precision,0.5
+locus_true_positives,2
+locus_false_positives,0
+locus_false_negatives,0
+locus_sensitivity,1.0
+locus_precision,1.0
+viral_calls,2
+expected_pairs,2
+called_pairs,2
