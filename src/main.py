@@ -27,6 +27,7 @@ HELP = {
     "reservoir_model": "Track 2: latent-reservoir ODE model of cure strategies",
     "bnab_coverage": "Track 3: bnAb combination coverage & escape resilience",
     "trial_pipeline": "Track 4: 2026 trial-pipeline dashboard",
+    "hiv_fusion_detect": "Track 5: HIV-host fusion calls vs simulated truth",
 }
 
 
@@ -53,12 +54,23 @@ def build_parser() -> argparse.ArgumentParser:
     parsers["escape_validation"].add_argument(
         "--top-n", type=int, default=20,
         help="top feature-importance positions per bnAb")
+    parsers["escape_validation"].add_argument(
+        "--permutations", type=int, default=0,
+        help="within-subtype label permutations for the null control (0 = off)")
 
     p = parsers["reservoir_model"]
     p.add_argument("--reps", type=int, default=200,
                    help="stochastic replicates per scenario")
     p.add_argument("--seed", type=int, default=0,
                    help="RNG seed for the stochastic layer")
+
+    p = parsers["hiv_fusion_detect"]
+    p.add_argument("--summary", default="data/jaffa/chimeras.summary",
+                   help="JAFFA sample summary table")
+    p.add_argument("--truth", default="data/jaffa/truth.csv",
+                   help="simulated fusion truth CSV")
+    p.add_argument("--tab", default="data/jaffa/hg38_gencode49.tab",
+                   help="annotation .tab used by JAFFA")
     return ap
 
 

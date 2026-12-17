@@ -12,6 +12,7 @@ from src import bnab_coverage as bc
 from src import env_conservation as ec
 from src import env_vulnerability as ev
 from src import escape_validation as esv
+from src import hiv_fusion_detect as hfd
 from src import main as cli
 from src import reservoir_model as rm
 from src import stratified_model as sm
@@ -661,6 +662,29 @@ def test_subtype_of_header():
     assert esv.subtype_of("01_AE.TH.90.CN0018") == "01_AE"
 
 
+# ---------------------------------------------------------------- Track 1d permutations
+def test_regression_protective_variant_not_called_escape():
+    # C marks only SENSITIVE strains (label 1): a protection signal, not escape.
+    # A and B are balanced. No method may call this column; without the
+    # direction filter the C variant would be significant.
+    col = np.array(list("C" * 8 + "A" * 8 + "B" * 8))
+    sensitive = np.array([True] * 8 + [True] * 4 + [False] * 4 + [True] * 4 + [False] * 4)
+    labels = np.where(sensitive, 1, 0)  # bNAb-ReP: 1 = sensitive, 0 = resistant
+    A = col.reshape(-1, 1)
+    subtypes = np.array(["X"] * 12 + ["Y"] * 12)
+    sig = esv.significant_columns(A, esv.resistant_mask(labels), subtypes)
+    assert not any(mask.any() for mask in sig.values())
+
+
+def test_permute_within_preserves_group_counts():
+    labels = np.array([0, 1, 1, 0, 0, 1, 0, 1])
+    groups = np.array(["A", "A", "A", "B", "B", "B", "C", "C"])
+    out = esv.permute_within(labels, groups, np.random.default_rng(0))
+    for g in np.unique(groups):
+        assert sorted(out[groups == g]) == sorted(labels[groups == g])
+    assert not np.array_equal(out, labels)  # this seed does not return identity
+
+
 # ---------------------------------------------------------------- Entry point
 def test_cli_every_track_has_a_subcommand():
     parser = cli.build_parser()
@@ -695,3 +719,54 @@ def test_cli_dispatch_forwards_options(monkeypatch):
     monkeypatch.setattr(ec, "run", lambda **kw: calls.update(kw))
     cli.main(["env_conservation", "--n", "5", "--offline"])
     assert calls == {"n": 5, "offline": True}
+
+
+# ---------------------------------------------------------------- Track 5
+def test_parse_summary_skips_malformed_rows(tmp_path):
+    path = tmp_path / "sample.summary"
+    path.write_text("transcript\tfusion_genes\tclassification\n"
+                    "t1\tCCR5::HIV1\tLowConfidence\n"
+                    "truncated\trow\n")
+    assert hfd.parse_summary(str(path)) == [
+        {"transcript": "t1", "fusion_genes": "CCR5::HIV1",
+         "classification": "LowConfidence"}]
+
+
+def test_normalize_pair_is_order_independent():
+    assert hfd.normalize_pair("CCR5", "HIV1") == hfd.normalize_pair("HIV1", "CCR5")
+
+
+def test_called_pairs_dedupes_and_skips_nonfusions():
+    rows = [{"fusion_genes": "CCR5::HIV1"}, {"fusion_genes": "HIV1::CCR5"},
+            {"fusion_genes": "single-gene"}]
+    assert hfd.called_pairs(rows) == {("CCR5", "HIV1")}
+
+
+def test_validate_counts_tp_fp_fn():
+    called = {("CCR5", "HIV1"), ("TPMT", "HIV1")}
+    expected = {("CCR5", "HIV1"), ("CD4", "HIV1")}
+    stats = hfd.validate(called, expected)
+    assert (stats["true_positives"], stats["false_positives"],
+            stats["false_negatives"]) == (1, 1, 1)
+    assert stats["sensitivity"] == pytest.approx(0.5)
+    assert stats["precision"] == pytest.approx(0.5)
+
+
+def test_validate_empty_control_has_no_sensitivity():
+    # falsification: an empty control run must not report 100% sensitivity
+    stats = hfd.validate(set(), set())
+    assert stats["sensitivity"] is None and stats["precision"] is None
+
+
+def test_truth_pairs_uses_transcript_to_gene_map():
+    truth = [{"host_transcript": "ENST1", "hiv_transcript": "HIV1_gag",
+              "fragments": "3"},
+             {"host_transcript": "ENST_UNKNOWN", "hiv_transcript": "HIV1_env",
+              "fragments": "1"}]
+    assert hfd.truth_pairs(truth, {"ENST1": "CCR5"}) == {("CCR5", "HIV1")}
+
+
+def test_transcript_genes_reads_tab(tmp_path):
+    path = tmp_path / "anno.tab"
+    path.write_text("name\tname2\tchrom\nENST1\tCCR5\tchr3\nshort\n")
+    assert hfd.transcript_genes(str(path)) == {"ENST1": "CCR5"}

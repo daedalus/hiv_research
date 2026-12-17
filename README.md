@@ -40,6 +40,7 @@ src/
   reservoir_model.py    # Track 2: latent-reservoir ODE model of cure strategies
   bnab_coverage.py      # Track 3: bnAb combination coverage & escape resilience
   trial_pipeline.py     # Track 4: 2026 trial-pipeline dashboard
+  hiv_fusion_detect.py  # Track 5: HIV-host fusion calls vs simulated truth
 data/
   env_sequences.fasta   # cached NCBI Env sequences (fetched on first run)
   hxb2_env.fasta        # HxB2 gp160 reference
@@ -84,6 +85,7 @@ python -m src.main vulnerability_model
 python -m src.main reservoir_model
 python -m src.main bnab_coverage
 python -m src.main trial_pipeline
+python -m src.main hiv_fusion_detect --summary <summary> --truth <truth.csv> --tab <annotation.tab>
 pytest -q                                 # or: make test (CI runs the same)
 ```
 
@@ -249,6 +251,16 @@ resistance (pessimistic worst case).
 queryable table and produces a markdown briefing plus charts. Counts are
 representative of the bnAb-induction pipeline, not a complete registry.
 
+**Track 5 - HIV-host fusion detection.** Validates JAFFA 2.5 fusion calls from
+an HIV-aware reference (hg38 + GENCODE49 plus HIV-1 HXB2 spliced transcripts on
+a chrHIV contig) against a truth table of simulated HIV-host chimeras. The
+install and reference files are too heavy for git and live outside the repo;
+this module only parses the summary, normalises gene pairs order-independently
+and reports sensitivity/precision, so the comparison logic is testable without
+the pipeline. Synthetic CCR5::HIV1 and HIV1::TPMT chimeras are recovered, all at
+LowConfidence: the final-stage `aligns` flag needs the two corrected breakpoints
+to differ by exactly 1 bp and synthetic junctions give 0.
+
 ## Formal verification (TLA+)
 
 The discrete logic of `src/bnab_coverage.py` is specified in `formal/Coverage.tla`
@@ -305,5 +317,10 @@ model-checks its invariants with TLC.
   in this repo, and the ledger is exploratory: ~40 sequential hypotheses with
   no family-wise control, so "proved" means a controlled test holds, not a
   corrected discovery.
+- Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they
+  show the HIV-aware reference works, not that viral-host fusions are common in
+  infected cells. The JAFFA install lives outside the repo; its `aligns` flag
+  (1 bp breakpoint concordance) is not reachable by clean synthetic junctions,
+  so confidence labels on real data remain unvalidated.
 - Wet-lab validation, animal models and clinical trials are the real bottleneck;
   nothing here substitutes for them.

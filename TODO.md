@@ -6,6 +6,12 @@ Living task list for the hiv_research project. Update on every work session.
 - (none)
 
 ## Queued
+- [ ] Run the full JAFFA fastq pipeline on the simulated read set
+      (`tools/simulate_hiv_reads.py`, 1% sequencing errors) and validate calls
+      against `truth.csv` with Track 5.
+- [ ] Investigate order-dependent flake in
+      `test_permute_within_preserves_group_counts` (failed once in a full run,
+      passes in isolation and on reruns).
 - [ ] Feed the real bnAb panel into Track 3 coverage optimisation.
 - [ ] Lean backend for the TLA+ fragment (`tla_lean.py` port): needs a Lean 4
       toolchain, and a check that `Coverage.tla` fits the emitted fragment.
@@ -13,6 +19,13 @@ Living task list for the hiv_research project. Update on every work session.
       (library primitives today; no track needs them yet).
 
 ## Done
+- [x] **Track 5: HIV-host fusion detection.** JAFFA 2.5 installed with a bundled
+      JDK 17 (bpipe 0.9.13 cannot run on Java 21), hg38+GENCODE49 reference
+      rebuilt from UCSC/EBI (figshare is WAF-blocked), HIV-1 HXB2 splicome added
+      on a chrHIV contig, and two JAFFA fasta-path bugs fixed (missing `.counts`
+      producer, annotation needing exon columns). `src/hiv_fusion_detect.py`
+      validates calls against simulated truth; synthetic CCR5::HIV1 and
+      HIV1::TPMT chimeras are recovered (LowConfidence).
 - [x] **Uncertainty budget for the Track 1d contact claim.** `docs/UNCERTAINTY.md`:
       OR intervals, exposure-matched p with SE, bootstrap AUC CIs, cutoff and
       family-correction sensitivity. Measured on a pinned HEAD copy after
