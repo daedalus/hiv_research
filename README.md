@@ -11,7 +11,7 @@ Everything here runs on real public data where data can be fetched (NCBI HIV-1
 Env sequences) or on explicitly-labelled illustrative models where it cannot.
 No result here is a clinical claim.
 
-Caveat: This is a software perspective led research co-authored with AI to excercise engineering and research skills, it may contain errors and or not acurate claims or data.
+Caveat: This is a software perspective led research co-authored with AI to exercise engineering and research skills; it may contain errors or inaccurate claims or data.
 
 ## Structure
 
