@@ -53,6 +53,12 @@ def build_parser() -> argparse.ArgumentParser:
     parsers["escape_validation"].add_argument(
         "--top-n", type=int, default=20,
         help="top feature-importance positions per bnAb")
+
+    p = parsers["reservoir_model"]
+    p.add_argument("--reps", type=int, default=200,
+                   help="stochastic replicates per scenario")
+    p.add_argument("--seed", type=int, default=0,
+                   help="RNG seed for the stochastic layer")
     return ap
 
 

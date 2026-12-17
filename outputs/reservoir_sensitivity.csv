@@ -1,0 +1,46 @@
+parameter,fold,scenario,log10_reduction,rebound_day
+deltaL,0.25,ART only,0.35666,96.277
+deltaL,0.25,Shock-and-kill,1.9418,182.8
+deltaL,0.25,Block-and-lock,0.04597,80.434
+deltaL,0.25,CRISPR excision,6.6863,438.73
+deltaL,0.25,Combination,5.1122,358.3
+deltaL,1,ART only,0.47555,110.9
+deltaL,1,Shock-and-kill,2.0607,197.43
+deltaL,1,Block-and-lock,0.16486,93.84
+deltaL,1,CRISPR excision,6.7909,453.36
+deltaL,1,Combination,5.2311,370.48
+deltaL,4,ART only,0.9511,166.96
+deltaL,4,Shock-and-kill,2.5363,253.49
+deltaL,4,Block-and-lock,0.64041,151.12
+deltaL,4,CRISPR excision,7.2718,498.45
+deltaL,4,Combination,5.6935,420.45
+r,0.25,ART only,0.23778,84.09
+r,0.25,Shock-and-kill,1.8229,169.4
+r,0.25,Block-and-lock,0.1601,79.215
+r,0.25,CRISPR excision,6.5787,428.98
+r,0.25,Combination,4.9933,344.89
+r,1,ART only,0.47555,110.9
+r,1,Shock-and-kill,2.0607,197.43
+r,1,Block-and-lock,0.16486,93.84
+r,1,CRISPR excision,6.7909,453.36
+r,1,Combination,5.2311,370.48
+r,4,ART only,1.4267,220.58
+r,4,Shock-and-kill,3.0119,308.33
+r,4,Block-and-lock,0.18388,154.77
+r,4,CRISPR excision,7.7675,472.85
+r,4,Combination,6.1745,470.42
+alpha,0.25,ART only,0.47555,143.81
+alpha,0.25,Shock-and-kill,2.0607,230.33
+alpha,0.25,Block-and-lock,0.16486,127.96
+alpha,0.25,CRISPR excision,6.7978,477.73
+alpha,0.25,Combination,5.2125,400.95
+alpha,1,ART only,0.47555,110.9
+alpha,1,Shock-and-kill,2.0607,197.43
+alpha,1,Block-and-lock,0.16486,93.84
+alpha,1,CRISPR excision,6.7909,453.36
+alpha,1,Combination,5.2311,370.48
+alpha,4,ART only,0.47555,80.434
+alpha,4,Shock-and-kill,2.0607,165.74
+alpha,4,Block-and-lock,0.16486,64.591
+alpha,4,CRISPR excision,6.8162,428.98
+alpha,4,Combination,5.231,342.45

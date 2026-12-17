@@ -9,11 +9,20 @@ Living task list for the hiv_research project. Update on every work session.
 - [ ] Phylogenetic-aware escape calling for Track 1d (permutation within clades
       or a phylogenetic mixed model) to de-noise the experimental positives.
 - [ ] Feed the real bnAb panel into Track 3 coverage optimisation.
-- [ ] Track 2: parameter sensitivity sweep + stochastic reservoir extinction.
 - [ ] Reproducibility: `requirements.txt`, `Makefile`, CI running `pytest`.
 - [ ] `docs/RESULTS.md` synthesising all findings to date.
 
 ## Done
+- [x] **Track 2: sensitivity sweep + stochastic extinction.** Ranking of cure
+      strategies is fully robust (min Spearman 1.00 under 4-fold changes of
+      deltaL, r, alpha). Cell-level SSA (V in quasi-steady state) shows
+      extinction is near-binary in the mean reservoir: P(extinct) 0.01 for
+      ART-only vs 0.99-1.00 for shock-and-kill/excision/combination, 0.00 for
+      block-and-lock; SSA mean matches the reduced ODE within 1%. See
+      HYPOTHESES.csv rows 13-14.
+- [x] **Field facts doc.** `docs/field_facts_2026.md`: sourced 2025-2026 facts on
+      the global epidemic, lenacapavir PrEP, vaccine/germline-targeting and
+      bNAb pipelines, RIO and cure cases, treatment pipeline, funding.
 - [x] **Project restructure: `src/lib/` + one entry point.** Shared helpers moved
       into `src/lib/` (paths, io, align, env, structure, stats, modeling, dms,
       plotting); tracks expose `run(...)` and the CLI lives only in

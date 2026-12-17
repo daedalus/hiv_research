@@ -16,6 +16,17 @@ def rank_auc(scores: np.ndarray, labels: np.ndarray) -> float:
     return float((ranks[pos].sum() - n_pos * (n_pos + 1) / 2) / (n_pos * n_neg))
 
 
+def spearman(a, b) -> float:
+    """Spearman rank correlation with ties averaged; nan if either side is constant.
+
+    Example: spearman([1, 2, 3], [3, 2, 1]) == -1.0
+    """
+    ra, rb = rankdata(a), rankdata(b)
+    if np.std(ra) == 0 or np.std(rb) == 0:
+        return float("nan")
+    return float(np.corrcoef(ra, rb)[0, 1])
+
+
 def bh_qvalues(p: np.ndarray) -> np.ndarray:
     """Benjamini-Hochberg q-values."""
     m = len(p)

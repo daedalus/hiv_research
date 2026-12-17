@@ -151,6 +151,22 @@ shock-and-kill, block-and-lock, CRISPR excision and combinations on reservoir
 reduction and rebound time. It is qualitative: parameters are literature-typical
 orders of magnitude, not a patient fit. Its value is controlled comparison.
 
+Two robustness layers sit on the same model:
+
+- A **sensitivity sweep** over the reservoir parameters (`deltaL`, `r`,
+  `alpha` at 0.25x/4x). The scenario ranking by reservoir reduction is
+  unchanged under every perturbation (Spearman 1.00), so the comparison is
+  not a parameter accident.
+- A **stochastic cell-level layer** (exact SSA, free virus in quasi-steady
+  state, initial counts Poisson-drawn from the ODE means). It shows what the
+  mean-field model cannot: with a few latent cells, cure is a coin flip.
+  P(reservoir extinct after 2 years of cure) is 0.01 for ART-only, 0.99 for
+  shock-and-kill, 0.00 for block-and-lock and 1.00 for excision/combination.
+  The SSA mean tracks the reduced ODE within 1%, but extinction is near-binary
+  in the mean reservoir, so the deterministic ranking hides the discreteness.
+  The layer is a qualitative approximation, not a calibrated prediction:
+  reservoir sizes are not fitted to measured IUPM.
+
 **Track 3 - bnAb coverage.** Models a strain panel where strains carry epitope
 classes and antibodies neutralise only if their target is present. Ranks bnAb
 combinations by coverage and by escape resilience (whether a covered strain is

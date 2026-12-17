@@ -72,6 +72,105 @@ def test_scenario_keys_and_monotone_reservoir():
     assert r["reservoir_after_cure"] <= base["reservoir_after_cure"] + 1e-9
 
 
+def test_spearman_bounds_ties_and_constant():
+    assert stats.spearman([1, 2, 3], [1, 2, 3]) == pytest.approx(1.0)
+    assert stats.spearman([1, 2, 3], [3, 2, 1]) == pytest.approx(-1.0)
+    # ties are averaged ranks, so a tied vector can still correlate
+    assert stats.spearman([1, 1, 2, 2], [1, 2, 3, 4]) == pytest.approx(0.894427, rel=1e-5)
+    # a constant vector has no ranking: report nan, not a fake number
+    assert np.isnan(stats.spearman([1, 1, 1], [1, 2, 3]))
+
+
+def test_run_scenario_accepts_perturbed_params():
+    # faster latent-cell death lowers the reservoir at the untreated set point
+    # (L* ~ alpha*inf/(deltaL + r)), so less reservoir survives the cure phase
+    high_decay = rm.Params(deltaL=rm.Params().deltaL * 4)
+    base = rm.run_scenario(rm.Scenario("x", "", {}))
+    fast = rm.run_scenario(rm.Scenario("x", "", {}), base=high_decay)
+    assert fast["reservoir_after_cure"] < base["reservoir_after_cure"]
+
+
+def test_sweep_shape_and_baseline_control():
+    rows = rm.sensitivity_sweep()
+    assert len(rows) == len(rm.SWEEP_PARAMS) * len(rm.SWEEP_FOLDS) * len(rm.SCENARIOS)
+    # the fold-1.0 rows must reproduce the plain run exactly (control on itself)
+    for row in (r for r in rows if r["fold"] == 1.0):
+        sc = next(s for s in rm.SCENARIOS if s.name == row["scenario"])
+        ref = rm.run_scenario(sc)
+        assert row["log10_reduction"] == pytest.approx(
+            ref["reservoir_log10_reduction_vs_ART"])
+        assert row["rebound_day"] == pytest.approx(ref["rebound_day_after_ATI"])
+
+
+def test_rank_stability_baseline_is_identity():
+    stability = rm.rank_stability(rm.sensitivity_sweep())
+    assert len(stability) == len(rm.SWEEP_PARAMS) * len(rm.SWEEP_FOLDS)
+    # control against itself: the baseline fold ranks identically -> rho = 1
+    for row in (r for r in stability if r["fold"] == 1.0):
+        assert row["spearman"] == pytest.approx(1.0)
+
+
+def test_rank_stability_sees_a_flip():
+    # synthetic: at fold 4 the two scenarios swap order -> rho = -1
+    rows = [{"parameter": "p", "fold": 1.0, "scenario": "a", "log10_reduction": 2.0},
+            {"parameter": "p", "fold": 1.0, "scenario": "b", "log10_reduction": 1.0},
+            {"parameter": "p", "fold": 4.0, "scenario": "a", "log10_reduction": 1.0},
+            {"parameter": "p", "fold": 4.0, "scenario": "b", "log10_reduction": 2.0}]
+    out = {(r["parameter"], r["fold"]): r["spearman"] for r in rm.rank_stability(rows)}
+    assert out[("p", 4.0)] == pytest.approx(-1.0)
+
+
+def test_extinction_zero_reservoir_is_certain():
+    out = rm.stochastic_extinction(rm.Params(art=rm.ART_BLOCK), (1e6, 0.0, 0.0),
+                                   days=100, n_rep=20, seed=0)
+    assert out["p_extinct"] == 1.0
+    # adversarial: no replicates is a caller bug, not an empty result
+    with pytest.raises(ValueError):
+        rm.stochastic_extinction(rm.Params(), (1e6, 1.0, 0.0), days=10, n_rep=0)
+
+
+def test_extinction_strong_edit_is_certain():
+    # excision so fast every latent cell dies long before the horizon
+    out = rm.stochastic_extinction(rm.Params(art=rm.ART_BLOCK, edit=1.0),
+                                   (1e6, 50.0, 0.0), days=100, n_rep=20, seed=0)
+    assert out["p_extinct"] == 1.0
+
+
+def test_extinction_without_loss_is_impossible():
+    # art fully blocks infection, no death/reactivation/editing -> nothing can die
+    P = rm.Params(art=1.0, deltaL=0.0, edit=0.0, r=0.0)
+    out = rm.stochastic_extinction(P, (1e6, 5.0, 0.0), days=50, n_rep=5, seed=0)
+    assert out["p_extinct"] == 0.0
+
+
+def test_extinction_seeded_reproducible_and_seed_dependent():
+    P = rm.Params(art=rm.ART_BLOCK)
+    a = rm.stochastic_extinction(P, (1e6, 30.0, 0.0), days=200, n_rep=50, seed=1)
+    b = rm.stochastic_extinction(P, (1e6, 30.0, 0.0), days=200, n_rep=50, seed=1)
+    c = rm.stochastic_extinction(P, (1e6, 30.0, 0.0), days=200, n_rep=50, seed=2)
+    # same seed -> identical result; nan-safe because the median can be nan
+    def same(x, y):
+        return (np.isnan(x) and np.isnan(y)) or x == y
+    assert all(same(a[k], b[k]) for k in a)
+    # different seed -> different stream
+    assert a["mean_latent_end"] != c["mean_latent_end"]
+
+
+def test_extinction_mean_matches_reduced_ode():
+    # control against itself: for this linear process the SSA mean follows the ODE
+    P = rm.Params(art=rm.ART_BLOCK)
+    out = rm.stochastic_extinction(P, (1e6, 30.0, 0.0), days=100, n_rep=400, seed=3)
+    _, Y = rm.integrate_reduced(np.array([1e6, 30.0, 0.0]), P, 0, 100, n=100)
+    assert np.isclose(out["mean_latent_end"], Y[1, -1], rtol=0.25)
+
+
+def test_extinction_table_covers_scenarios():
+    rows = rm.extinction_table(n_rep=20, seed=0)
+    assert {r["scenario"] for r in rows} == {sc.name for sc in rm.SCENARIOS}
+    for r in rows:
+        assert 0.0 <= r["p_extinct"] <= 1.0
+
+
 # ---------------------------------------------------------------- Track 3
 def _toy_panel():
     # 2 classes, 4 strains, 4 bnAbs

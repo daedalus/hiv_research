@@ -1,0 +1,10 @@
+parameter,fold,spearman
+alpha,0.25,1
+alpha,1,1
+alpha,4,1
+deltaL,0.25,1
+deltaL,1,1
+deltaL,4,1
+r,0.25,1
+r,1,1
+r,4,1
