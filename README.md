@@ -262,7 +262,10 @@ HIV-host junction events, JAFFA recovers both host loci: locus-level sensitivity
 and precision are 1.0 (symbol-level 0.5, because the CCR5-locus partner is
 reported as the antisense CCR5AS). Every call is LowConfidence: the final-stage
 `aligns` flag needs the two corrected breakpoints to differ by exactly 1 bp and
-these junctions give 0.
+these junctions give 0. An independent aligner (minimap2 split alignments on the
+same reads) confirms both junctions: 24 chimeric reads for CCR5-HIV1 and 18 for
+HIV1-TPMT (`outputs/hiv_fusion_independent.csv`). A background-only control
+yields zero calls and zero false positives.
 
 ## Formal verification (TLA+)
 

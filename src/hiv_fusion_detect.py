@@ -155,6 +155,55 @@ def match_pairs(called: set[tuple[str, str]], expected: set[tuple[str, str]],
     return tp, len(remaining), len(expected) - tp
 
 
+def parse_sam_segments(path: str) -> dict[str, set[str]]:
+    """Read name -> set of reference names (primary + SA supplementary hits).
+
+    Split alignments are how an independent aligner (minimap2) reports a
+    chimeric read, so this is the orthogonal view of a fusion.
+    """
+    segments: dict[str, set[str]] = {}
+    with open(path) as fh:
+        for line in fh:
+            if line.startswith("@"):
+                continue
+            fields = line.rstrip("\n").split("\t")
+            if len(fields) < 11 or fields[2] == "*":
+                continue
+            refs = segments.setdefault(fields[0], set())
+            refs.add(fields[2])
+            for field in fields[11:]:
+                if field.startswith("SA:Z:"):
+                    for entry in field[5:].split(";"):
+                        if entry:
+                            refs.add(entry.split(",")[0])
+    return segments
+
+
+def reference_genes(ref_names: set[str], tx_to_gene: dict[str, str]) -> set[str]:
+    """Gene symbols behind reference names; HIV contig transcripts count as HIV1."""
+    genes = set()
+    for ref in ref_names:
+        gene = tx_to_gene.get(ref.split("|")[0])
+        if gene is None and ref.startswith("HIV1_"):
+            gene = "HIV1"
+        if gene is not None:
+            genes.add(gene)
+    return genes
+
+
+def chimera_gene_pair_counts(segments: dict[str, set[str]],
+                             tx_to_gene: dict[str, str]) -> dict[tuple[str, str], int]:
+    """Reads per gene pair for reads whose segments hit two or more genes."""
+    counts: dict[tuple[str, str], int] = {}
+    for refs in segments.values():
+        genes = sorted(reference_genes(refs, tx_to_gene))
+        for i, g1 in enumerate(genes):
+            for g2 in genes[i + 1:]:
+                key = normalize_pair(g1, g2)
+                counts[key] = counts.get(key, 0) + 1
+    return counts
+
+
 def validate(called: set[tuple[str, str]], expected: set[tuple[str, str]]) -> dict[str, float | int | None]:
     """Sensitivity/precision of calls against the truth set.
 

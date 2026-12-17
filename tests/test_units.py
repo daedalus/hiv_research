@@ -824,3 +824,26 @@ def test_run_writes_to_requested_path(tmp_path):
     out = tmp_path / "o.csv"
     hfd.run(summary=str(summ), truth=str(truth), tab=str(tab), out=str(out))
     assert out.exists()
+
+
+def test_parse_sam_segments_collects_primary_and_sa(tmp_path):
+    sam = tmp_path / "a.sam"
+    sam.write_text("@HD\tVN:1.0\n"
+                   "r1\t0\tENST1|g1|\t1\t60\t50M\t*\t0\t0\tACGT\tIIII"
+                   "\tSA:Z:ENST2|g2|,100,+,50M,60,0;\n"
+                   "r2\t4\t*\t0\t0\t*\t*\t0\t0\tACGT\tIIII\n")
+    assert hfd.parse_sam_segments(str(sam)) == {
+        "r1": {"ENST1|g1|", "ENST2|g2|"}}
+
+
+def test_reference_genes_maps_hiv_and_host_names():
+    genes = hfd.reference_genes({"HIV1_gag|HIV1|", "ENST1|x|"}, {"ENST1": "CCR5"})
+    assert genes == {"HIV1", "CCR5"}
+
+
+def test_chimera_gene_pair_counts_only_multi_gene_reads():
+    segments = {"r1": {"ENST1|x|", "HIV1_gag|HIV1|"},
+                "r2": {"ENST1|x|", "HIV1_tat|HIV1|"},
+                "r3": {"ENST1|x|"}}
+    counts = hfd.chimera_gene_pair_counts(segments, {"ENST1": "CCR5"})
+    assert counts == {("CCR5", "HIV1"): 2}
