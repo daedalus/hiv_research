@@ -24,8 +24,10 @@ src/
     align.py            # pairwise-alignment mappings onto a reference
     env.py              # Env reference data, cached sequences, conservation
     structure.py        # PDB download, parsing, contacts, SASA
-    stats.py            # rank AUC, BH q-values, bootstrap CI
-    modeling.py         # standardisation, logistic regression, label helpers
+    stats.py            # rank AUC, exact paired tests, power bounds, BH q-values
+    validation.py       # feature attribution and ensemble comparison, controls first
+    design.py           # Hadamard / Plackett-Burman screening designs
+    modeling.py         # standardisation, logistic regression, BLUP, label helpers
     dms.py              # deep-mutational-scanning dataset helpers
     plotting.py         # headless matplotlib setup
   env_conservation.py   # Track 1: conserved-site analysis of HIV-1 Env
@@ -44,17 +46,25 @@ data/
   trials_2026.csv       # curated 2026 HVTN/IAVI/ACTG pipeline trials
 docs/
   research_brief.md     # literature synthesis: state of the field + open problems
+  VALIDATION_LOG.md     # before/after evidence for statistical changes
+  bug_classes.md        # recurring pipeline/statistics bug patterns
+  AB_LEDGER.md          # run-level A/B verdicts, append-only
 formal/
   Coverage.tla          # TLA+ specification of the bnAb coverage/durability logic
   CoveragePanel*.tla    # concrete panels model-checked by TLC
   Syscalls.tla          # system-call semantics for extracted process models
-  run_tlc.sh            # downloads tla2tools.jar if needed and model-checks
+  tla_recover.py        # AG EF recoverability over a TLC state graph (wedge finder)
+  run_tlc.sh            # pinned TLC version; downloads tla2tools.jar if needed
 tools/
   tla.py                # @tla.machine / @tla.entry markers
   tla_extract.py        # extracts a TLA+ model from a marked class and checks it with TLC
 outputs/                # generated CSVs, figures, dashboard
 tests/
   test_units.py         # fast, network-free unit tests
+  test_validation_toolkit.py  # exact tests, attribution, screening, Bayes estimators
+  test_tla_recover.py   # state-graph wedge finder
+  test_reservoir_screening.py  # Plackett-Burman over the reservoir parameters
+  test_ab_ledger.py     # the A/B ledger stays well formed
   test_spec_consistency.py  # differential test: Python vs. TLA+ spec semantics
 ```
 
@@ -151,6 +161,10 @@ is essentially exposure alone (0.527); the product is 0.498, stratified ranking
 0.484, and conservation alone is mildly anti-predictive (0.479). So exposure is
 the only real signal, conservation contributes nothing, and no formulation is
 strong. The heuristic is not rescued.
+The table also carries a sign-test p across antibodies, its BH q, the power at
+70% consistency, and a rank-additive ensemble whose factor signs are learned on
+the other antibodies (never on the one it scores). At 7 antibodies the exact
+sign test needs 7/7 to reach 0.05, so the power column is the honest ceiling.
 
 **Track 1g - A defensible score, cross-checked.** Rebuilds the score as
 exposure + mutation tolerance with nested leave-one-antibody-out CV (L2 chosen
@@ -160,7 +174,10 @@ signal transfers, so it is a general mutational-property effect, not a BF520
 artifact. The same score gets AUC 0.425 against crystal contacts, confirming
 that structural contacts and functional escape are different targets. Caveats:
 TRO.11 escape is a cruder single-mutant average and its antibodies are mostly
-V3-directed, so the two strains are not equally diverse.
+V3-directed, so the two strains are not equally diverse. Each strain also
+reports a paired Wilcoxon of the nested score against exposure alone and the
+sign-test power at a 75% win rate: a null there is a bounded null, not a bare
+one.
 
 **Track 2 - Reservoir model.** A four-compartment deterministic model
 (target CD4 T cells, latent, productively infected, free virus) run through
@@ -186,6 +203,10 @@ Two robustness layers sit on the same model:
   alpha, where ART-only and the ADCC scenario - which the model makes
   equivalent - swap by a tie); the ordering of the effective strategies is
   unchanged, so the comparison is not a parameter accident.
+- A **folded Plackett-Burman screen** of the same parameters: 8 runs instead of
+  the full grid rank their main effects on mean log10 reduction, reported in
+  `outputs/reservoir_screening.csv`. Screening only - it ranks knobs, it does
+  not locate an optimum.
 - A **stochastic cell-level layer** (exact SSA, free virus in quasi-steady
   state, initial counts Poisson-drawn from the ODE means). It shows what the
   mean-field model cannot: with a few latent cells, cure is a coin flip.
@@ -232,6 +253,12 @@ combination crashed), which is now fixed.
 TLA+ verifies the combinatorial logic only. The ODE numerics (Track 2) and the
 statistical/biological claims are outside what TLC can check and remain
 illustrative.
+
+`formal/run_tlc.sh` pins the TLC release (`TLA_VERSION`, default 1.8.0) so a
+model-check is reproducible. `formal/tla_recover.py` reads a TLC dot dump and
+checks AG EF: from every reachable state some path still reaches a goal state.
+A state with no such path (a wedge) is exactly the failure a bounded run hides,
+and the tool reports it with the shortest trace instead of a bare pass.
 
 The same jar also drives `tools/tla_extract.py`: mark a Python state machine with
 `@tla.machine`/`@tla.entry` from `tools/tla.py`, then

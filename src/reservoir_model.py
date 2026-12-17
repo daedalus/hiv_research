@@ -34,7 +34,7 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 from scipy.integrate import solve_ivp
 
-from .lib import paths, plotting, stats
+from .lib import design, paths, plotting, stats
 
 # initial condition vector order: [T, L, I, V]
 NAMES = ["T", "L", "I", "V"]
@@ -209,6 +209,28 @@ def sensitivity_sweep(scenarios: list[Scenario] | None = None,
                              "log10_reduction": r["reservoir_log10_reduction_vs_ART"],
                              "rebound_day": r["rebound_day_after_ATI"]})
     return rows
+
+
+def screen_parameters(scenarios: list[Scenario] | None = None,
+                      params: tuple[str, ...] = SWEEP_PARAMS,
+                      fold: float = SWEEP_FOLDS[-1]) -> list[tuple[str, float]]:
+    """Plackett-Burman ranking of the sweep parameters, 2*order runs not a grid.
+
+    Response is the mean log10 reservoir reduction across scenarios. The
+    folded design cancels two-factor aliasing; effects are in log10 units of
+    the response, so only their ranking and relative size are meaningful.
+    """
+    scenarios = SCENARIOS if scenarios is None else scenarios
+    base = Params()
+    factors = {name: (getattr(base, name) / fold, getattr(base, name) * fold)
+               for name in params}
+
+    def response(cfg: dict[str, float]) -> float:
+        P = replace(base, **cfg)
+        return float(np.mean([run_scenario(sc, base=P)["reservoir_log10_reduction_vs_ART"]
+                              for sc in scenarios]))
+
+    return design.screen(factors, response, fold=True)
 
 
 def rank_stability(rows: list[dict]) -> list[dict]:
@@ -438,6 +460,12 @@ def run(reps: int = EXTINCTION_REPS, seed: int = EXTINCTION_SEED) -> None:
     _write_csv("reservoir_rank_stability.csv", ["parameter", "fold", "spearman"],
                stability)
 
+    # screening: rank the parameters' main effects with a folded PB design
+    # (2 * Hadamard order runs) instead of the full one-at-a-time grid
+    screen = screen_parameters()
+    _write_csv("reservoir_screening.csv", ["parameter", "effect"],
+               [{"parameter": p, "effect": e} for p, e in screen])
+
     # stochastic extinction: how likely is the reservoir to die out by chance?
     ext_rows = extinction_table(n_rep=reps, seed=seed)
     _write_csv("reservoir_extinction.csv",
@@ -480,6 +508,10 @@ def run(reps: int = EXTINCTION_REPS, seed: int = EXTINCTION_SEED) -> None:
     print(f"\n{'parameter':10s} {'fold':>6s} {'rho':>6s}")
     for s in stability:
         print(f"{s['parameter']:10s} {s['fold']:6.2f} {s['spearman']:6.2f}")
+
+    print(f"\n{'screened parameter':20s} {'effect (log10)':>14s}")
+    for name, effect in screen:
+        print(f"{name:20s} {effect:14.3f}")
 
     print(f"\n{'scenario':18s} {'mean_res_after':>14s} {'P(extinct)':>10s} "
           f"{'95% CI':>13s} {'median_d':>9s}")

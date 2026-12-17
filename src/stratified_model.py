@@ -30,7 +30,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import rankdata
 
-from .lib import dms, env, modeling, paths, plotting, stats
+from .lib import dms, env, modeling, paths, plotting, stats, validation
 
 N_STRATA = 10
 
@@ -55,6 +55,28 @@ def exposure_residual(robust: np.ndarray, exposure: np.ndarray) -> np.ndarray:
     A = np.column_stack([np.ones_like(exposure), exposure])
     coef, *_ = np.linalg.lstsq(A, robust, rcond=None)
     return robust - A @ coef
+
+
+def additive_rank_aucs(static: dict[str, np.ndarray], per_ab: dict[str, list[float]],
+                       kept: list[tuple[np.ndarray, np.ndarray]]) -> list[float]:
+    """AUC of the sign-oriented rank sum, signs learned on the other antibodies.
+
+    Never fits a factor's direction on the antibody it scores. A factor with
+    an undefined mean AUC elsewhere gets sign 0 and contributes nothing.
+    """
+    pct = {name: validation.rank_percentiles(s) for name, s in static.items()}
+    auc_mat = np.array([per_ab[name] for name in static]).T  # antibodies x factors
+    out = []
+    for i, (mask, y) in enumerate(kept):
+        other = np.delete(auc_mat, i, axis=0)
+        signs = []
+        for j in range(len(static)):
+            mean_auc = np.nanmean(other[:, j])
+            signs.append(0 if np.isnan(mean_auc) else int(np.sign(mean_auc - 0.5)))
+        score = validation.combine_additive(
+            [pct[name][mask] for name in static], signs)
+        out.append(stats.rank_auc(score, y))
+    return out
 
 
 # ------------------------------------------------------------------ main
@@ -83,6 +105,7 @@ def run() -> None:
 
     rows = []
     per_ab = {name: [] for name in list(static) + ["logit_additive", "logit_interaction"]}
+    kept = []  # (mask, labels) per scored antibody, aligned with per_ab lists
     for ab in antibodies:
         series = U.index.to_series().map(esc[ab])
         series.index = U.index
@@ -111,14 +134,26 @@ def run() -> None:
             w = modeling.fit_logistic(Xtr_s, ytr)
             per_ab[name].append(stats.rank_auc(modeling.predict_logistic(w, Xte_s), y))
 
+        kept.append((mask, y))
+
+    # Additive rank-sum ensemble: each factor's direction is learned on the
+    # other antibodies, so it is never fitted on the antibody it scores.
+    per_ab["rank_additive"] = additive_rank_aucs(static, per_ab, kept)
+
     methods = list(per_ab)
     for name in methods:
         arr = np.array(per_ab[name])
+        n_above = int((arr > 0.5).sum())
         rows.append({"method": name, "mean_auc": np.nanmean(arr),
                      "median_auc": np.nanmedian(arr), "sd": np.nanstd(arr),
-                     "n_antibodies": len(arr),
-                     "n_above_chance": int((arr > 0.5).sum())})
+                     "n_antibodies": len(arr), "n_above_chance": n_above,
+                     # one-sided sign test over antibodies; they share positions,
+                     # so this is optimistic, not a family-wise claim
+                     "sign_p": stats.sign_test_p(n_above, len(arr)),
+                     # what this many antibodies could resolve at 70% consistency
+                     "power_0.7": stats.sign_test_power(0.7, len(arr))})
     res = pd.DataFrame(rows).sort_values("mean_auc", ascending=False)
+    res["q"] = stats.bh_qvalues(res["sign_p"].to_numpy())
     res.to_csv(os.path.join(paths.OUT, "stratified_model.csv"), index=False)
 
     print(f"Positions: {len(U)}; antibodies: {len(antibodies)}")
@@ -132,7 +167,10 @@ def run() -> None:
              f"Universe: {len(U)} HxB2 positions; {len(antibodies)} antibodies; chance AUC 0.5.", "",
              res.to_markdown(index=False), "",
              "All methods are at or near chance if mean_auc ~ 0.5. A method is only",
-             "credible if it beats 0.5 out of sample and across most antibodies.", ""]
+             "credible if it beats 0.5 out of sample and across most antibodies.",
+             "sign_p is a one-sided sign test over antibodies; they share positions,",
+             "so it is optimistic. power_0.7 is the largest per-antibody win rate",
+             "this many antibodies could resolve at 0.05.", ""]
     with open(os.path.join(paths.OUT, "stratified_report.md"), "w") as fh:
         fh.write("\n".join(lines))
 

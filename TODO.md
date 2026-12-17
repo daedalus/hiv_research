@@ -8,8 +8,30 @@ Living task list for the hiv_research project. Update on every work session.
 ## Queued
 - [ ] Feed the real bnAb panel into Track 3 coverage optimisation.
 - [ ] `docs/RESULTS.md` synthesising all findings to date.
+- [ ] Lean backend for the TLA+ fragment (`tla_lean.py` port): needs a Lean 4
+      toolchain, and a check that `Coverage.tla` fits the emitted fragment.
+- [ ] Consumers for the Beta-Binomial BLUP and Dirichlet-Multinomial alpha
+      (library primitives today; no track needs them yet).
 
 ## Done
+- [x] **Statistical validation toolkit.** `src/lib/stats.py` gains exact
+      McNemar, exact Wilcoxon signed-rank (normal approximation above 20),
+      permutation AUC p and sign-test power; `src/lib/validation.py` adds
+      feature attribution (rank AUC, permutation p, BH q) with rank and null
+      controls run first, plus product-vs-additive rank ensembles with
+      leave-one-group-out signs; `src/lib/design.py` adds Hadamard
+      constructions and Plackett-Burman screening; `src/lib/modeling.py` adds
+      the Beta-Binomial BLUP and `stats.dm_alpha` the Dirichlet-Multinomial
+      concentration. Wired into Track 1f (sign p, q, power, rank_additive),
+      Track 1g (paired Wilcoxon vs exposure, power bound) and Track 2
+      (`reservoir_screening.csv`). Tests: `tests/test_validation_toolkit.py`,
+      `tests/test_reservoir_screening.py`; evidence in `docs/VALIDATION_LOG.md`.
+- [x] **Formal tooling.** `formal/run_tlc.sh` pins TLC 1.8.0;
+      `formal/tla_recover.py` checks AG EF recoverability on a TLC dot dump and
+      reports wedges with the shortest trace. Tests: `tests/test_tla_recover.py`.
+- [x] **Validation process docs.** `docs/AB_LEDGER.md`
+      (`tests/test_ab_ledger.py`), `docs/VALIDATION_LOG.md`,
+      `docs/bug_classes.md`.
 - [x] **TLA+ model extractor.** `tools/tla_extract.py` (adapted from fuzzer-new)
       turns a class marked with `@tla.machine`/`@tla.entry` (`tools/tla.py`) into a
       TLA+ module and model-checks every invariant with TLC, using

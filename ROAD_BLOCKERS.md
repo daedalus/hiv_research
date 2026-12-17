@@ -19,6 +19,7 @@ evidence, external dependency - not just "hard work left".
 | 9 | No git remote is configured. | Pushing commits - the AGENTS.md workflow step `git push` cannot run; history is local only. | Add a remote: `git remote add origin <url>`. |
 | 10 | The exposure+tolerance score (AUC 0.61) was selected on DMS escape labels, and the ground truths are mutually independent (HYPOTHESES.csv H1-H2). | Claiming the score generalises as a vulnerability model. | An independent ground truth not statistically independent of DMS escape, or reframing the score as DMS-escape-specific. |
 | 11 | The stochastic extinction layer is not calibrated: latent reservoir sizes are Poisson draws from an ODE mean, not measured IUPM distributions, and free virus is kept in quasi-steady state. | Turning P(extinct) into a quantitative cure prediction rather than a qualitative discreteness demonstration. | Per-scenario reservoir size distributions from patient data (IUPM/IPDA) and a stochastic model with explicit virion dynamics. |
+| 12 | Biopython and tabulate are absent from the current interpreter, so 5 unit tests and the Track 1f/1g report writers fail with `ModuleNotFoundError`/`ImportError` (environment, not code). | Running the full suite and the tracks end to end here. | `pip install -r requirements.txt` inside a venv (the system Python is PEP 668 externally managed). |
 
 ## Resolved
 
