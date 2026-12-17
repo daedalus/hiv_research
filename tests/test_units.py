@@ -145,3 +145,28 @@ def test_env_chain_map_accepts_env_and_rejects_other():
     assert m is not None and len(m) == len(ref)
     other = "W" * 200
     assert ve.env_chain_map(ref, other) is None
+
+
+# ---------------------------------------------------------------- Track 1d
+from src import escape_validation as esv
+
+
+def test_parse_hxb2():
+    assert esv.parse_hxb2("459_G") == 459
+    assert esv.parse_hxb2("414A_I") == 414
+    assert esv.parse_hxb2("@") is None
+
+
+def test_bh_qvalues_bounds_and_monotone():
+    p = np.array([0.001, 0.01, 0.2, 0.9, 1.0])
+    q = esv.bh_qvalues(p)
+    assert np.all(q >= p - 1e-12)
+    assert np.all(q <= 1.0 + 1e-12)
+    assert (np.diff(q[np.argsort(p)]) >= -1e-12).all()
+
+
+def test_evaluate_perfect_ranking():
+    import pandas as pd
+    uni = pd.DataFrame({"hxb2_pos": [1, 2, 3, 4], "score": [0.9, 0.8, 0.2, 0.1]})
+    assert esv.evaluate(uni, {1, 2}, "score") == 1.0
+    assert esv.evaluate(uni, {3, 4}, "score") == 0.0

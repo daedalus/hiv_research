@@ -18,6 +18,7 @@ src/
   env_conservation.py   # Track 1: conserved-site analysis of HIV-1 Env
   env_vulnerability.py  # Track 1b: cross-cluster robustness + surface exposure
   validate_epitopes.py  # Track 1c: validate shortlist against PDB Env-antibody contacts
+  escape_validation.py  # Track 1d: validate against functional escape positions (bNAb-ReP)
   reservoir_model.py    # Track 2: latent-reservoir ODE model of cure strategies
   bnab_coverage.py      # Track 3: bnAb combination coverage & escape resilience
   trial_pipeline.py     # Track 4: 2026 trial-pipeline dashboard
@@ -45,6 +46,7 @@ pip install numpy scipy pandas matplotlib biopython tabulate pytest
 python -m src.env_conservation --n 120   # needs internet for NCBI (once)
 python -m src.env_vulnerability --n 150   # needs internet for NCBI + PDB (once)
 python -m src.validate_epitopes --n-structures 16   # needs internet for RCSB (once)
+python -m src.escape_validation --top-n 20   # clones bNAb-ReP from GitHub (once)
 python -m src.reservoir_model
 python -m src.bnab_coverage
 python -m src.trial_pipeline
@@ -80,6 +82,20 @@ concentrated at conserved sites - they also engage variable loops. The lesson:
 conserved+exposed is a plausible immunogen heuristic but is not evidence of
 antibody vulnerability, and should be validated against neutralization-escape
 data rather than all contacts before being trusted.
+
+**Track 1d - Functional-epitope validation (another honest negative).**
+Uses the bNAb-ReP repository: for the two bnAbs with experimental IC50 labels
+(VRC01, VRC34.01) it calls escape positions by Fisher exact test + BH
+correction, and for all 33 bnAbs it uses the repository's feature-importance
+table as a model-derived proxy for functional sites. Result: functional escape
+positions are *anti-enriched* for conservation - mean AUC 0.26 for fraction
+identical, 0.33 for cluster robustness, 0.40 for the combined score (chance is
+0.5); solvent accessibility alone is ~0.55. In other words, the conserved+
+exposed heuristic points *away* from where neutralization is actually lost.
+Two readings are possible and not yet distinguished: (a) conserved sites are
+not functional epitopes, or (b) conserved sites are escape-constrained, which
+would make them attractive targets rather than bad ones. Higher-quality
+escape maps are needed to tell them apart.
 
 **Track 2 - Reservoir model.** A four-compartment deterministic model
 (target CD4 T cells, latent, productively infected, free virus) run through
