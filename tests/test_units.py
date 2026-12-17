@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from scipy.stats import chi2, fisher_exact
 
 from src import bnab_coverage as bc
 from src import env_conservation as ec
@@ -416,6 +417,55 @@ def test_feature_matrix_columns():
     X = vm.feature_matrix(U)
     assert X.shape == (2, 2)
     assert np.allclose(X[:, 0], [0.1, 0.5])
+
+
+# ---------------------------------------------------------------- CMH
+def test_cmh_pure_confounding_is_null():
+    # every stratum has odds ratio 1, yet the pooled table is strongly
+    # associated because exposure and outcome prevalences differ across
+    # strata - exactly the clade-confounding story.
+    a = np.array([1, 81]); b = np.array([9, 9])
+    c = np.array([9, 9]); d = np.array([81, 1])
+    stat, p, _ = stats.cmh_test(a, b, c, d)
+    assert stat == 0.0 and p == 1.0
+    assert fisher_exact([[82, 18], [18, 82]])[1] < 1e-10
+
+
+def test_cmh_hand_formula_and_direction():
+    # two identical strata [[8,2],[2,8]]: per stratum delta = 8 - 10*10/20 = 3,
+    # variance = 10*10*10*10/(20^2*19) = 25/19, so stat = (2*3)^2 / (2*25/19)
+    a = np.array([8, 8]); b = np.array([2, 2])
+    c = np.array([2, 2]); d = np.array([8, 8])
+    stat, p, sign = stats.cmh_test(a, b, c, d)
+    expected = 36 / (2 * 25 / 19)
+    assert np.isclose(stat, expected)
+    assert np.isclose(p, chi2.sf(expected, 1))
+    assert sign == 1
+    # swapping cases and controls flips the direction, not the statistic
+    stat2, _, sign2 = stats.cmh_test(c, d, a, b)
+    assert np.isclose(stat2, stat) and sign2 == -1
+
+
+def test_cmh_degenerate_inputs():
+    assert stats.cmh_test([], [], [], [])[:2] == (0.0, 1.0)
+    # single-member strata carry no variance
+    stat, p, _ = stats.cmh_test(np.array([1]), np.array([0]),
+                               np.array([0]), np.array([0]))
+    assert stat == 0.0 and p == 1.0
+
+
+def test_cmh_batched_matches_scalar():
+    a = np.array([[8, 1], [8, 81]]); b = np.array([[2, 9], [2, 9]])
+    c = np.array([[2, 9], [2, 9]]); d = np.array([[8, 81], [8, 1]])
+    stat, p, sign = stats.cmh_test(a, b, c, d)
+    for j in range(2):
+        s, pp, sg = stats.cmh_test(a[:, j], b[:, j], c[:, j], d[:, j])
+        assert np.isclose(stat[j], s) and np.isclose(p[j], pp) and sign[j] == sg
+
+
+def test_subtype_of_header():
+    assert esv.subtype_of("C.IN.0013095_2_11.EF117267") == "C"
+    assert esv.subtype_of("01_AE.TH.90.CN0018") == "01_AE"
 
 
 # ---------------------------------------------------------------- Entry point

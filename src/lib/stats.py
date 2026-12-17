@@ -41,6 +41,37 @@ def bh_qvalues(p: np.ndarray) -> np.ndarray:
     return q
 
 
+def cmh_test(a, b, c, d):
+    """Cochran-Mantel-Haenszel test over strata (axis 0; extra axes batch).
+
+    a, b, c, d are the per-stratum 2x2 cells: (cases exposed), (cases
+    unexposed), (controls exposed), (controls unexposed). Returns
+    (chi2, p, sign); sign > 0 means cases carry the exposure more than
+    expected. Strata with a null odds ratio contribute nothing, so pure
+    confounding gives chi2 == 0.
+    Example: cmh_test([1, 81], [9, 9], [9, 9], [81, 1]) -> (0.0, 1.0, 0.0).
+    """
+    from scipy.stats import chi2 as chi2_dist
+
+    a, b, c, d = (np.asarray(x, dtype=float) for x in (a, b, c, d))
+    n = a + b + c + d
+    exposed, cases = a + b, a + c
+    safe_n = np.where(n > 0, n, 1.0)
+    expected = exposed * cases / safe_n
+    variance = np.where(
+        n > 1,
+        exposed * cases * (n - exposed) * (n - cases) / (safe_n ** 2 * np.maximum(n - 1, 1)),
+        0.0)
+    delta = (a - expected).sum(axis=0)
+    total_var = variance.sum(axis=0)
+    stat = np.where(total_var > 0, delta ** 2 / np.where(total_var > 0, total_var, 1.0), 0.0)
+    p = chi2_dist.sf(stat, 1)
+    sign = np.sign(delta)
+    if stat.ndim == 0:
+        return float(stat), float(p), float(sign)
+    return stat, p, sign
+
+
 def bootstrap_ci(values, n_boot: int = 2000, seed: int = 0) -> tuple[float, float]:
     """95% bootstrap CI of the mean (resampling the input values)."""
     vals = np.asarray([v for v in values if not np.isnan(v)], dtype=float)

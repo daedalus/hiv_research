@@ -9,8 +9,11 @@ Two sources, from the bNAb-ReP repository (RedaRawi et al., github.com/RedaRawi/
      (VRC01, VRC34.01), we parse the aligned Env sequences + binary
      neutralisation labels, run a per-column Fisher exact test of
      residue-vs-resistance, correct with Benjamini-Hochberg, and call
-     significant columns escape positions. Columns are mapped to HxB2 through
-     the repository's alignment->HXB2 table.
+     significant columns escape positions. The strains are not independent:
+     headers carry the HIV-1 subtype, so the same columns are also tested with
+     a Cochran-Mantel-Haenszel statistic stratified by subtype, which removes
+     columns whose association is only clade discrimination. Columns are
+     mapped to HxB2 through the repository's alignment->HXB2 table.
   2. MODEL-DERIVED (secondary, all 33 bnAbs): the repository's per-bnAb feature
      importance table gives HxB2 positions ranked by their contribution to a
      trained resistance classifier. Top-N positions are treated as functional
@@ -41,9 +44,19 @@ REPO_DIR = os.path.join(paths.DATA, "bNAb-ReP")
 
 EXPERIMENTAL = ["VRC01", "VRC34.01"]
 
+ALPHA = 0.01        # BH family-wise level for a column to count as escape
+MIN_VARIANT = 8     # a residue must occur at least this often (and this rarely)
+MIN_MARGIN = 3     # minimum margin in the pooled 2x2 table
+MIN_EFFECT = 0.25  # |risk difference| for a pooled column to count as escape
+
 
 def ensure_repo() -> str:
     return io.ensure_git_repo(REPO_URL, REPO_DIR)
+
+
+def subtype_of(header: str) -> str:
+    """HIV-1 subtype from the bNAb-ReP/LANL header: 'C.IN...' -> 'C'."""
+    return header.split(".")[0]
 
 
 def parse_hxb2(no: str) -> int | None:
@@ -59,8 +72,13 @@ def load_feature_importance(bnab: str) -> pd.DataFrame:
     return df.dropna(subset=["hxb2_pos"])
 
 
-def experimental_escape(bnab: str, alpha: float = 0.01) -> tuple[set[int], int]:
-    """Significant escape positions (HxB2) from labelled alignment + IC50 labels."""
+def experimental_escape(bnab: str, alpha: float = ALPHA) -> dict[str, tuple[set[int], int]]:
+    """Escape positions (HxB2) per method from the labelled alignment.
+
+    Returns {"pooled_fisher": (positions, n_columns), "cmh_subtype": (...)}.
+    Pooled Fisher treats strains as independent; CMH conditions each column
+    on subtype and keeps only associations that survive within clades.
+    """
     from Bio import SeqIO
     from scipy.stats import fisher_exact
 
@@ -68,50 +86,81 @@ def experimental_escape(bnab: str, alpha: float = 0.01) -> tuple[set[int], int]:
                             f"{bnab}_IC50_50_alignment.fasta")
     lab_path = os.path.join(REPO_DIR, "training", "example",
                             f"{bnab}_IC50_50_neutralization.txt")
-    aln = [str(r.seq) for r in SeqIO.parse(aln_path, "fasta")]
+    records = list(SeqIO.parse(aln_path, "fasta"))
+    subtypes = np.array([subtype_of(r.id) for r in records])
+    A = np.array([list(str(r.seq)) for r in records])  # (n, L)
     labels = np.array([int(x) for x in open(lab_path).read().split()])
-    assert len(aln) == len(labels), (len(aln), len(labels))
-    A = np.array([list(s) for s in aln])  # (n, L)
+    assert len(A) == len(labels), (len(A), len(labels))
     n, L = A.shape
 
-    col_p = np.ones(L)
-    col_effect = np.zeros(L)
+    res = labels.astype(bool)
+    codes = np.unique(subtypes, return_inverse=True)[1]
+    groups = int(codes.max()) + 1
+    p_pool = np.ones(L)
+    p_cmh = np.ones(L)
+    effect = np.zeros(L)
+
     for c in range(L):
         col = A[:, c]
         vals, counts = np.unique(col, return_counts=True)
-        best = 1.0
-        best_eff = 0.0
         for v, cnt in zip(vals, counts):
-            if v == "-" or cnt < 8 or cnt > n - 8:
+            if v == "-" or cnt < MIN_VARIANT or cnt > n - MIN_VARIANT:
                 continue
             present = col == v
-            a = int(((labels == 1) & present).sum())
-            b = int(((labels == 0) & present).sum())
-            cc = int(((labels == 1) & ~present).sum())
-            d = int(((labels == 0) & ~present).sum())
-            if min(a + b, cc + d) < 3:
+            k = int(present.sum())
+            a = int((present & res).sum())
+            b, cc = k - a, int(res.sum()) - a
+            d = n - k - cc
+            if min(k, n - k) < MIN_MARGIN:
                 continue
-            risk_res = a / max(a + b, 1)
-            risk_other = cc / max(cc + d, 1)
-            eff = abs(risk_res - risk_other)
-            _, p = fisher_exact([[a, b], [cc, d]])
-            if p < best:
-                best, best_eff = p, eff
-        col_p[c] = best
-        col_effect[c] = best_eff
+            # pooled Fisher: treats every strain as an independent sample
+            p = fisher_exact([[a, b], [cc, d]])[1]
+            if p < p_pool[c]:
+                p_pool[c] = p
+                effect[c] = abs(a / k - cc / (n - k))
+            # CMH within subtype: a clade-discriminating column loses its
+            # association once each subtype is compared with itself
+            ak = np.bincount(codes[present & res], minlength=groups)
+            bk = np.bincount(codes[present & ~res], minlength=groups)
+            ck = np.bincount(codes[~present & res], minlength=groups)
+            dk = np.bincount(codes[~present & ~res], minlength=groups)
+            p_cmh[c] = min(p_cmh[c], stats.cmh_test(ak, bk, ck, dk)[1])
 
-    q = stats.bh_qvalues(col_p)
-    sig_cols = set(np.where((q < alpha) & (col_effect >= 0.25))[0])
+    q_pool = stats.bh_qvalues(p_pool)
+    q_cmh = stats.bh_qvalues(p_cmh)
+    significant = {
+        "pooled_fisher": (q_pool < alpha) & (effect >= MIN_EFFECT),
+        "cmh_subtype": q_cmh < alpha,
+    }
 
     fi = load_feature_importance(bnab)
     col2hxb2 = dict(zip(fi["aln_idx"] - 1, fi["hxb2_pos"].astype(int)))
-    positions = {col2hxb2[c] for c in sig_cols if c in col2hxb2}
-    return positions, len(sig_cols)
+    out = {}
+    for method, cols in significant.items():
+        idx = np.where(cols)[0]
+        out[method] = ({col2hxb2[c] for c in idx if c in col2hxb2}, len(idx))
+    return out
 
 
 def evaluate(uni: pd.DataFrame, positives: set[int], signal: str) -> float:
     labels = uni["hxb2_pos"].isin(positives).to_numpy().astype(int)
     return stats.rank_auc(uni[signal].to_numpy(), labels)
+
+
+def _experimental_rows(uni: pd.DataFrame, signals: list[str]) -> list[dict]:
+    """AUC rows for both escape-calling methods on the two labelled bnAbs."""
+    rows = []
+    print("\nExperimental escape (pooled Fisher vs CMH within subtype):")
+    for bnab in EXPERIMENTAL:
+        for method, (pos, n_sig) in experimental_escape(bnab).items():
+            aucs = {s: evaluate(uni, pos, s) for s in signals}
+            rows.append({"source": "experimental", "bnab": bnab, "method": method,
+                         "n_pos": len(pos), "n_sig_cols": n_sig,
+                         **{f"auc_{s}": aucs[s] for s in signals}})
+            print(f"  {bnab:8s} {method:13s} {len(pos):3d} HxB2 positions ({n_sig} sig columns) "
+                  f"| AUC score={aucs['score']:.3f} robust={aucs['cluster_robustness']:.3f} "
+                  f"sasa={aucs['rel_sasa']:.3f} ident={aucs['frac_identical']:.3f}")
+    return rows
 
 
 def run(top_n: int = 20) -> None:
@@ -125,17 +174,7 @@ def run(top_n: int = 20) -> None:
     rows = []
 
     # ---- 1. experimental escape (2 bnAbs) ----
-    exp_results = {}
-    print("\nExperimental escape (Fisher + BH):")
-    for bnab in EXPERIMENTAL:
-        pos, n_sig = experimental_escape(bnab)
-        exp_results[bnab] = pos
-        aucs = {s: evaluate(uni, pos, s) for s in signals}
-        rows.append({"source": "experimental", "bnab": bnab, "n_pos": len(pos),
-                     "n_sig_cols": n_sig, **{f"auc_{s}": aucs[s] for s in signals}})
-        print(f"  {bnab:8s} {len(pos):3d} HxB2 escape positions ({n_sig} sig columns) "
-              f"| AUC score={aucs['score']:.3f} robust={aucs['cluster_robustness']:.3f} "
-              f"sasa={aucs['rel_sasa']:.3f} ident={aucs['frac_identical']:.3f}")
+    rows += _experimental_rows(uni, signals)
 
     # ---- 2. feature-importance proxy (33 bnAbs) ----
     print(f"\nFeature-importance proxy (top {top_n} positions per bnAb):")
@@ -152,6 +191,7 @@ def run(top_n: int = 20) -> None:
         for s in signals:
             proxy_aucs[s].append(aucs[s])
         rows.append({"source": "feature_importance_proxy", "bnab": bnab,
+                     "method": "top_n_proxy",
                      "n_pos": len(pos), "n_sig_cols": len(fi),
                      **{f"auc_{s}": aucs[s] for s in signals}})
     for s in signals:
@@ -168,7 +208,7 @@ def run(top_n: int = 20) -> None:
              "## Experimental escape positions (two labelled bnAbs)", ""]
     for r in rows:
         if r["source"] == "experimental":
-            lines.append(f"### {r['bnab']} ({r['n_pos']} positions, "
+            lines.append(f"### {r['bnab']} - {r['method']} ({r['n_pos']} positions, "
                          f"{r['n_sig_cols']} significant alignment columns)")
             for s in signals:
                 lines.append(f"- AUC {s}: {r['auc_'+s]:.3f}")

@@ -6,13 +6,19 @@ Living task list for the hiv_research project. Update on every work session.
 - (none)
 
 ## Queued
-- [ ] Phylogenetic-aware escape calling for Track 1d (permutation within clades
-      or a phylogenetic mixed model) to de-noise the experimental positives.
 - [ ] Feed the real bnAb panel into Track 3 coverage optimisation.
 - [ ] Reproducibility: `requirements.txt`, `Makefile`, CI running `pytest`.
 - [ ] `docs/RESULTS.md` synthesising all findings to date.
 
 ## Done
+- [x] **Track 1d clade-aware escape calling.** `src/escape_validation.py` now
+      reports both pooled Fisher and Cochran-Mantel-Haenszel within subtype
+      (`stats.cmh_test`); subtype parsed from the bNAb-ReP headers. 229/253
+      (VRC01) and 47/48 (VRC34.01) pooled positives are clade-discriminating.
+      Controls: random strata keep 266 columns, within-subtype permuted labels
+      give 0. De-noised VRC01 set: exposure AUC 0.53 -> 0.61, conservation
+      stays anti-predictive (0.31 -> 0.29, CI excluding 0.5). See
+      HYPOTHESES.csv rows 36-37 and ROAD_BLOCKERS resolved item.
 - [x] **Track 3: resistance-weighted coverage.** `src/bnab_coverage.py` gains
       `resistance_bounds()`: per-bnAb resistance fractions bracket expected
       coverage between independent (optimistic) and fully shared (pessimistic)

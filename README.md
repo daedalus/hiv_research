@@ -103,15 +103,23 @@ conserved+exposed is a plausible immunogen heuristic but is not evidence of
 antibody vulnerability, and should be validated against neutralization-escape
 data rather than all contacts before being trusted.
 
-**Track 1d - Functional-epitope validation (another honest negative).**
+**Track 1d - Functional-epitope validation (an honest negative, de-noised).**
 Uses the bNAb-ReP repository: for the two bnAbs with experimental IC50 labels
 (VRC01, VRC34.01) it calls escape positions by Fisher exact test + BH
-correction, and for all 33 bnAbs it uses the repository's feature-importance
-table as a model-derived proxy for functional sites. Result: functional escape
-positions are *anti-enriched* for conservation - mean AUC 0.26 for fraction
-identical, 0.33 for cluster robustness, 0.40 for the combined score (chance is
-0.5); solvent accessibility alone is ~0.55. In other words, the conserved+
-exposed heuristic points *away* from where neutralization is actually lost.
+correction, and repeats the call with a Cochran-Mantel-Haenszel test
+stratified by the subtype in each strain header (strains are not independent
+samples). The de-noising matters: 229 of VRC01's 253 significant columns and
+47 of VRC34.01's 48 are clade-discriminating and vanish within subtype
+(controls: random strata keep 266 columns, within-subtype permuted labels give
+0). For all 33 bnAbs it uses the repository's feature-importance table as a
+model-derived proxy for functional sites. Result: functional escape positions
+are *anti-enriched* for conservation - mean AUC 0.26 for fraction identical,
+0.33 for cluster robustness, 0.40 for the combined score (chance is 0.5);
+solvent accessibility alone is ~0.55. The de-noised VRC01 set is smaller but
+more coherent: exposure AUC rises 0.53 -> 0.61 while conservation stays
+anti-predictive (0.31 -> 0.29, bootstrap CI excluding 0.5). In other words, the
+conserved+exposed heuristic points *away* from where neutralization is
+actually lost, and that anti-correlation is not explained by clade structure.
 Two readings are possible and not yet distinguished: (a) conserved sites are
 not functional epitopes, or (b) conserved sites are escape-constrained, which
 would make them attractive targets rather than bad ones. Higher-quality
