@@ -7,13 +7,15 @@ Living task list for the hiv_research project. Update on every work session.
 
 ## Queued
 - [ ] Feed the real bnAb panel into Track 3 coverage optimisation.
-- [ ] `docs/RESULTS.md` synthesising all findings to date.
 - [ ] Lean backend for the TLA+ fragment (`tla_lean.py` port): needs a Lean 4
       toolchain, and a check that `Coverage.tla` fits the emitted fragment.
 - [ ] Consumers for the Beta-Binomial BLUP and Dirichlet-Multinomial alpha
       (library primitives today; no track needs them yet).
 
 ## Done
+- [x] **`docs/RESULTS.md`.** Claims ledger: status vocabulary, the Track 1d
+      de-noising claims with controls and limits, one line per earlier track,
+      reproduction commands.
 - [x] **Statistical validation toolkit.** `src/lib/stats.py` gains exact
       McNemar, exact Wilcoxon signed-rank (normal approximation above 20),
       permutation AUC p and sign-test power; `src/lib/validation.py` adds
