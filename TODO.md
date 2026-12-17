@@ -13,6 +13,10 @@ Living task list for the hiv_research project. Update on every work session.
       (library primitives today; no track needs them yet).
 
 ## Done
+- [x] **Uncertainty budget for the Track 1d contact claim.** `docs/UNCERTAINTY.md`:
+      OR intervals, exposure-matched p with SE, bootstrap AUC CIs, cutoff and
+      family-correction sensitivity. Measured on a pinned HEAD copy after
+      reproducing the committed outputs bit-for-bit.
 - [x] **Track 1d null and label pin (follow-up).** `matched_hits` counts every
       exposure-matched draw (duplicates no longer collapse; CMH matched p
       0.011 -> 0.014), `resistant_mask` pins bNAb-ReP's 1 = sensitivity with a

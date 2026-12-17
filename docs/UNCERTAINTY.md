@@ -1,0 +1,61 @@
+# Uncertainty budget - Track 1d contact validation
+
+Measured 2026-12-17 against HEAD `19b0c31` in a pinned copy of the repo (the
+shared working tree was mid-edit by another agent). Before measuring, the
+committed `outputs/escape_structure.csv` and `outputs/escape_validation.csv`
+were reproduced bit-for-bit from that code, so these numbers describe the
+committed state. They supersede the pre-fix numbers quoted earlier in the
+session (contacts 46 -> 58 after the chain-classification fix; family-wise
+correction over residue variants narrows the de-noised sets).
+
+## Contact enrichment - 3NGB VRC01 Fab contacts
+
+58 contact positions in the 610-position fair universe (9.5% base rate).
+Odds ratio with Woolf 95% CI; hypergeometric p; exposure-matched permutation
+p (rel_sasa +/-0.05, 10000 draws) with its binomial standard error.
+
+| positive set | n in universe | contact hits | OR [95% CI] | hypergeom p | matched p |
+|---|---|---|---|---|---|
+| pooled_fisher | 164 | 14 | 0.85 [0.45, 1.60] | 0.739 | 0.725 +/- 0.004 |
+| cmh_subtype (columnwise) | 21 | 6 | 4.13 [1.54, 11.10] | 0.0100 | 0.0138 +/- 0.0012 |
+| cmh_subtype_global | 11 | 5 | 8.58 [2.53, 29.08] | 0.0019 | 0.0013 +/- 0.0004 |
+
+Every interval for the de-noised sets excludes OR 1; the pooled set shows no
+enrichment (point estimate below 1).
+
+## AUC on the fair universe (bootstrap 95% CI, 2000 resamples, seed 0)
+
+| positive set | rel_sasa | frac_identical |
+|---|---|---|
+| pooled_fisher | 0.521 [0.469, 0.572] | 0.300 [0.261, 0.340] |
+| cmh_subtype | 0.604 [0.473, 0.731] | 0.280 [0.205, 0.352] |
+| cmh_subtype_global | 0.501 [0.319, 0.685] | 0.330 [0.217, 0.435] |
+
+## Sensitivity to analysis choices
+
+Contact cutoff (structure.CONTACT_CUT), fold and hypergeometric p:
+
+| cutoff | pooled | cmh_subtype | cmh_subtype_global |
+|---|---|---|---|
+| 4 A | 0.78 (p 0.86) | 3.38 (p 0.012) | 5.16 (p 0.0049) |
+| 5 A | 0.90 (p 0.74) | 3.00 (p 0.010) | 4.78 (p 0.0019) |
+| 6 A | 1.03 (p 0.48) | 3.63 (p 0.0003) | 5.39 (p 0.0001) |
+
+- Family correction: columnwise min-p vs family over all residue variants
+  moves the de-noised p by about 5x (0.010 vs 0.0019).
+- Clade granularity: the subtype residual (z 4.4) is gone at 90%-identity
+  clades (z -0.4), where the permutation is powerless by construction
+  (HYPOTHESES row 36).
+
+## Reading
+
+- Contact enrichment: supported, but modest and small-n. Both de-noised
+  variants keep OR > 1 with CIs excluding 1 under every cutoff.
+- Exposure AUC: **not established** - every CI includes 0.5.
+- Conservation anti-correlation: **robust** - every CI lies below 0.5.
+- Multiplicity: HYPOTHESES.csv now holds ~45 tested hypotheses; the
+  global-family contact p (0.0019) times 45 is about 0.09. The result is
+  provisional, not confirmed: it has R0-R1 evidence and no independent
+  replication (R2-R3).
+- Not quantified here: one crystal structure (gp120 core), two labelled
+  bnAbs, and a positive-set selection that was data-driven.
