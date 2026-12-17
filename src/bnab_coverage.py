@@ -18,6 +18,11 @@ For combinations of size k we report:
     single epitope would *not* leave the strain uncovered (1 - fragile/covered)
   - durability_score = coverage * escape_resilience
 
+resistance_bounds() adds resistance-aware coverage: given the fraction of
+circulating strains resistant to each bnAb, it brackets expected coverage
+between independent resistance (optimistic) and fully shared resistance
+(pessimistic, worst case).
+
 Usage:
     python -m src.main bnab_coverage
 Outputs:
@@ -129,6 +134,54 @@ def evaluate_combo(panel: Panel, combo, thresh=THRESHOLD) -> dict:
         "escape_resilience": resilience,
         "durability_score": (n_cov / n) * resilience,
     }
+
+
+def resistance_bounds(panel: Panel, combo, resistance, weights=None,
+                      thresh=THRESHOLD) -> dict:
+    """Coverage when circulating strains may resist each bnAb in the combo.
+
+    ``resistance[i]`` is the fraction of circulating strains resistant to
+    bnAb i (e.g. CAPRISA 012C: 0.71 for CAP256V2LS, 0.59 for VRC07-523LS,
+    0.41 observed for both). Only bnAbs that neutralise a strain can fail on
+    it, so per strain the failing set is the neutralisers in the combo. Two
+    joint assumptions bracket the failure probability:
+      - optimistic: resistance is independent across bnAbs,
+            P(fail | s) = prod(f_i)
+      - pessimistic: resistance is fully shared (worst case),
+            P(fail | s) = max(f_i)
+    Coverage is the strain-weighted mean; ``weights=None`` is uniform, so
+    zero resistance reproduces ``evaluate_combo(...)["coverage"]``.
+    """
+    combo = list(combo)
+    f = np.asarray(resistance, dtype=float)
+    if f.shape != (len(panel.bnabs),):
+        raise ValueError("resistance must give one fraction per bnAb")
+    if ((f < 0) | (f > 1)).any():
+        raise ValueError("resistance fractions must be in [0, 1]")
+    w = (np.ones(len(panel.strains)) if weights is None
+         else np.asarray(weights, dtype=float))
+    if w.shape != (len(panel.strains),):
+        raise ValueError("weights must give one value per strain")
+    if (w < 0).any() or w.sum() <= 0:
+        raise ValueError("weights must be non-negative with a positive sum")
+
+    out = {"combo": "+".join(panel.bnabs[i] for i in combo), "k": len(combo),
+           "coverage_sensitive": 0.0, "coverage_optimistic": 0.0,
+           "coverage_pessimistic": 0.0}
+    if not combo:
+        return out
+
+    hit = panel.ic50[combo] < thresh           # (k, n_strains)
+    frac = np.where(hit, f[combo, None], 1.0)  # non-neutralisers never fail
+    wsum = w.sum()
+    out["coverage_sensitive"] = float((w * hit.any(axis=0)).sum() / wsum)
+    out["coverage_optimistic"] = float(
+        (w * (1.0 - frac.prod(axis=0))).sum() / wsum)
+    # worst case: one shared resistance covers every neutraliser on a strain
+    shared = np.where(hit, f[combo, None], 0.0).max(axis=0)
+    pes = np.where(hit.any(axis=0), 1.0 - shared, 0.0)
+    out["coverage_pessimistic"] = float((w * pes).sum() / wsum)
+    return out
 
 
 def rank_all(panel: Panel, k: int, top: int = 10) -> list[dict]:

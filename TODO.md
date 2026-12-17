@@ -13,6 +13,12 @@ Living task list for the hiv_research project. Update on every work session.
 - [ ] `docs/RESULTS.md` synthesising all findings to date.
 
 ## Done
+- [x] **Track 3: resistance-weighted coverage.** `src/bnab_coverage.py` gains
+      `resistance_bounds()`: per-bnAb resistance fractions bracket expected
+      coverage between independent (optimistic) and fully shared (pessimistic)
+      assumptions; strain weights supported; zero resistance reproduces
+      `evaluate_combo`. Tests in `tests/test_bnab_resistance.py` (15). TLA+
+      spec unchanged (pure helper; Hit/Resilient logic untouched).
 - [x] **Track 2: ADCC scenario.** Antibody killing of productively infected
       cells calibrated to the mogamulizumab HAM/TSP trial (-59.39% proviral
       load over 24 weeks). Result: no reservoir effect vs ART alone (log10
