@@ -20,6 +20,7 @@ src/
   validate_epitopes.py  # Track 1c: validate shortlist against PDB Env-antibody contacts
   escape_validation.py  # Track 1d: validate against functional escape positions (bNAb-ReP)
   dms_validation.py     # Track 1e: DMS mutation tolerance + antibody escape
+  stratified_model.py   # Track 1f: can any conservation/exposure combination predict escape?
   reservoir_model.py    # Track 2: latent-reservoir ODE model of cure strategies
   bnab_coverage.py      # Track 3: bnAb combination coverage & escape resilience
   trial_pipeline.py     # Track 4: 2026 trial-pipeline dashboard
@@ -49,6 +50,7 @@ python -m src.env_vulnerability --n 150   # needs internet for NCBI + PDB (once)
 python -m src.validate_epitopes --n-structures 16   # needs internet for RCSB (once)
 python -m src.escape_validation --top-n 20   # clones bNAb-ReP from GitHub (once)
 python -m src.dms_validation   # clones BF520 DMS repos from GitHub (once)
+python -m src.stratified_model
 python -m src.reservoir_model
 python -m src.bnab_coverage
 python -m src.trial_pipeline
@@ -107,6 +109,14 @@ escape-hot positions. The decomposition explains why: conservation alone mildly
 predicts mutation intolerance (AUC 0.54) while exposure predicts the opposite
 (0.42 - buried residues are the intolerant ones), so the product cancels both
 signals. The fix is a stratified model, not a tuned product.
+
+**Track 1f - Does any combination do better?** Compares label-free combinations
+and leave-one-antibody-out logistic models on the same DMS escape labels. The
+best is the additive model (mean AUC 0.530, 7/7 antibodies above chance), but it
+is essentially exposure alone (0.527); the product is 0.498, stratified ranking
+0.484, and conservation alone is mildly anti-predictive (0.479). So exposure is
+the only real signal, conservation contributes nothing, and no formulation is
+strong. The heuristic is not rescued.
 
 **Track 2 - Reservoir model.** A four-compartment deterministic model
 (target CD4 T cells, latent, productively infected, free virus) run through

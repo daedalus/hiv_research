@@ -6,10 +6,8 @@ Living task list for the hiv_research project. Update on every work session.
 - (none)
 
 ## Queued
-- [ ] Replace the conservation x exposure product with a stratified model:
-      DMS showed conservation predicts mutation intolerance (AUC 0.54) while
-      exposure predicts the opposite (0.42), so the product cancels. Try a
-      joint/rank model and re-run all validations.
+- [ ] Reconcile the ground truths: contacts (AUC 0.56), functional escape (0.40),
+      DMS escape (0.50), and the best model (0.53, exposure-driven).
 - [ ] Phylogenetic-aware escape calling for Track 1d (permutation within clades
       or a phylogenetic mixed model) to de-noise the experimental positives.
 - [ ] Reconcile the two ground truths: crystal contacts (AUC ~0.56) vs functional
@@ -20,6 +18,9 @@ Living task list for the hiv_research project. Update on every work session.
 - [ ] `docs/RESULTS.md` synthesising all findings to date.
 
 ## Done
+- [x] **Track 1f: combination models.** Best is additive logistic (mean AUC 0.530,
+      7/7 antibodies) but it is exposure alone (0.527); product 0.498, stratified
+      rank 0.484, conservation 0.479. Heuristic not rescued.
 - [x] **Track 1e: DMS validation.** Neither hypothesis rescued: intolerant-position
       AUC 0.50, escape-hot AUC 0.50. Decomposition: conservation->intolerance
       (0.54), exposure->tolerance (0.42), product cancels.

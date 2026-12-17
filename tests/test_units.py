@@ -185,3 +185,60 @@ def test_numbering_parses_insertion_codes(tmp_path):
                   "region": ["gp120", "gp120", "gp41"]}).to_csv(p, index=False)
     out = dv.numbering(str(p), "reference_site")
     assert list(out["hxb2_pos"]) == [4, 4, 10]
+
+
+# ---------------------------------------------------------------- Track 1f
+from src import stratified_model as sm
+
+
+def test_rank_auc_perfect_reversed_ties():
+    assert sm.rank_auc(np.array([3, 2, 1, 0]), np.array([1, 1, 0, 0])) == 1.0
+    assert sm.rank_auc(np.array([0, 1, 2, 3]), np.array([1, 1, 0, 0])) == 0.0
+    assert sm.rank_auc(np.ones(4), np.array([1, 1, 0, 0])) == 0.5
+
+
+def test_stratified_rank_orders_within_stratum():
+    exposure = np.array([0, 0, 0, 0, 10, 10, 10, 10])
+    robust = np.array([1, 2, 3, 4, 1, 2, 3, 4.0])
+    s = sm.stratified_rank(robust, exposure, n_strata=2)
+    assert (np.diff(s[:4]) > 0).all()
+    assert (np.diff(s[4:]) > 0).all()
+    assert s[3] > s[4]  # best of low-exposure stratum beats worst of high
+
+
+def test_exposure_residual_orthogonal():
+    rng = np.random.default_rng(0)
+    x = rng.normal(size=100)
+    r = rng.normal(size=100)
+    res = sm.exposure_residual(r, x)
+    assert abs(np.dot(res, x - x.mean())) < 1e-8
+
+
+def test_fit_logistic_separable():
+    X = np.array([[-2.0], [-1.0], [1.0], [2.0]])
+    y = np.array([0, 0, 1, 1])
+    w = sm.fit_logistic(X, y, l2=0.1)
+    p = sm.predict_logistic(w, X)
+    assert (p[:2] < 0.5).all() and (p[2:] > 0.5).all()
+
+
+def test_fit_logistic_no_oracle_on_random_labels():
+    rng = np.random.default_rng(1)
+    X = rng.normal(size=(60, 2))
+    y = rng.integers(0, 2, 60)
+    p = sm.predict_logistic(sm.fit_logistic(X, y), X)
+    assert ((p > 0.5) == y).mean() < 0.9
+
+
+def test_antibody_labels_top_quartile():
+    import pandas as pd
+    s = pd.Series([1, 2, 3, 4, 5, 6, 7, 8.0])
+    mask, y = sm.antibody_labels(s)
+    assert mask.all()
+    assert list(y) == [0] * 6 + [1] * 2
+
+
+def test_regression_constant_exposure_stratum():
+    # all-equal exposure makes qcut collapse to one bin; must stay finite
+    s = sm.stratified_rank(np.arange(6.0), np.zeros(6))
+    assert np.all(np.isfinite(s))
