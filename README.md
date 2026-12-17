@@ -11,6 +11,8 @@ Everything here runs on real public data where data can be fetched (NCBI HIV-1
 Env sequences) or on explicitly-labelled illustrative models where it cannot.
 No result here is a clinical claim.
 
+Caveat: This is a software perspective led research co-authored with AI to excercise engineering and research skills, it may contain errors and or not acurate claims or data.
+
 ## Structure
 
 ```
@@ -21,6 +23,7 @@ src/
   escape_validation.py  # Track 1d: validate against functional escape positions (bNAb-ReP)
   dms_validation.py     # Track 1e: DMS mutation tolerance + antibody escape
   stratified_model.py   # Track 1f: can any conservation/exposure combination predict escape?
+  vulnerability_model.py # Track 1g: exposure+tolerance score, nested CV, cross-strain
   reservoir_model.py    # Track 2: latent-reservoir ODE model of cure strategies
   bnab_coverage.py      # Track 3: bnAb combination coverage & escape resilience
   trial_pipeline.py     # Track 4: 2026 trial-pipeline dashboard
@@ -51,6 +54,7 @@ python -m src.validate_epitopes --n-structures 16   # needs internet for RCSB (o
 python -m src.escape_validation --top-n 20   # clones bNAb-ReP from GitHub (once)
 python -m src.dms_validation   # clones BF520 DMS repos from GitHub (once)
 python -m src.stratified_model
+python -m src.vulnerability_model
 python -m src.reservoir_model
 python -m src.bnab_coverage
 python -m src.trial_pipeline
@@ -117,6 +121,16 @@ is essentially exposure alone (0.527); the product is 0.498, stratified ranking
 0.484, and conservation alone is mildly anti-predictive (0.479). So exposure is
 the only real signal, conservation contributes nothing, and no formulation is
 strong. The heuristic is not rescued.
+
+**Track 1g - A defensible score, cross-checked.** Rebuilds the score as
+exposure + mutation tolerance with nested leave-one-antibody-out CV (L2 chosen
+on inner folds) and bootstrap CIs. BF520: mean AUC 0.606 [0.562, 0.655], 7/7
+antibodies. The independent TRO.11 strain: 0.814 [0.682, 0.936], 5/5 - the
+signal transfers, so it is a general mutational-property effect, not a BF520
+artifact. The same score gets AUC 0.425 against crystal contacts, confirming
+that structural contacts and functional escape are different targets. Caveats:
+TRO.11 escape is a cruder single-mutant average and its antibodies are mostly
+V3-directed, so the two strains are not equally diverse.
 
 **Track 2 - Reservoir model.** A four-compartment deterministic model
 (target CD4 T cells, latent, productively infected, free virus) run through

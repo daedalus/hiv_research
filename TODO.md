@@ -6,9 +6,6 @@ Living task list for the hiv_research project. Update on every work session.
 - (none)
 
 ## Queued
-- [ ] Replace the vulnerability score with `exposure + mutation tolerance`
-      (LOOCV AUC 0.606 vs 0.530 for the additive conservation model and 0.498
-      for the product). Conservation adds nothing (delta -0.005).
 - [ ] Phylogenetic-aware escape calling for Track 1d (permutation within clades
       or a phylogenetic mixed model) to de-noise the experimental positives.
 - [ ] Feed the real bnAb panel into Track 3 coverage optimisation.
@@ -17,6 +14,9 @@ Living task list for the hiv_research project. Update on every work session.
 - [ ] `docs/RESULTS.md` synthesising all findings to date.
 
 ## Done
+- [x] **Track 1g: validated score.** exposure+tolerance, nested LOAOCV: BF520
+      0.606 [0.562,0.655] (7/7), TRO.11 0.814 [0.682,0.936] (5/5), contacts 0.425.
+      Cross-strain transfer supported, so the score is not only DMS-label-specific.
 - [x] **Ground-truth reconciliation (hypothesis loop).** Contacts, functional
       escape and DMS escape are mutually independent (hypergeometric p 0.43-1.00,
       folds 0.90-1.04; control A-vs-A p<1e-146). "Vulnerable" is construct-specific,

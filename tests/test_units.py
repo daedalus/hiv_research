@@ -242,3 +242,49 @@ def test_regression_constant_exposure_stratum():
     # all-equal exposure makes qcut collapse to one bin; must stay finite
     s = sm.stratified_rank(np.arange(6.0), np.zeros(6))
     assert np.all(np.isfinite(s))
+
+
+# ---------------------------------------------------------------- Track 1g
+from src import vulnerability_model as vm
+
+
+def test_parse_positions_variants():
+    assert vm.parse_positions("V245L,G123A") == [245, 123]
+    assert vm.parse_positions("V245L") == [245]
+    assert vm.parse_positions("") == []
+    assert vm.parse_positions("nan") == []
+
+
+def test_antibody_from_path():
+    p = "x/B-231011-rescue_6_ultra-10-1074-2/B-231011-rescue_6_ultra-10-1074-10.0-2_prob_escape.csv"
+    assert vm.antibody_from_path(p) == "10-1074"
+    p2 = "x/B-241206-rescue_8-PGT128-1/B-241206-rescue_8-PGT128-9.0-1_prob_escape.csv"
+    assert vm.antibody_from_path(p2) == "PGT128"
+
+
+def test_bootstrap_ci_degenerate_and_empty():
+    lo, hi = vm.bootstrap_ci([0.7, 0.7, 0.7])
+    assert np.isclose(lo, 0.7) and np.isclose(hi, 0.7)
+    lo, hi = vm.bootstrap_ci([])
+    assert np.isnan(lo) and np.isnan(hi)
+
+
+def test_bootstrap_ci_brackets_mean():
+    rng = np.random.default_rng(3)
+    vals = rng.uniform(0.4, 0.9, size=20)
+    lo, hi = vm.bootstrap_ci(vals, n_boot=500, seed=3)
+    assert lo <= vals.mean() <= hi
+    assert lo < hi
+
+
+def test_bootstrap_ci_ignores_nan():
+    lo, hi = vm.bootstrap_ci([0.5, np.nan, 0.5, 0.5])
+    assert lo == hi == 0.5
+
+
+def test_feature_matrix_columns():
+    import pandas as pd
+    U = pd.DataFrame({"rel_sasa": [0.1, 0.5], "median_effect": [-2.0, 0.5]})
+    X = vm.feature_matrix(U)
+    assert X.shape == (2, 2)
+    assert np.allclose(X[:, 0], [0.1, 0.5])
