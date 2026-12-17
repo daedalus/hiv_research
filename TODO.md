@@ -44,9 +44,9 @@ Living task list for the hiv_research project. Update on every work session.
       `Makefile` (`make test|lint|tlc`), GitHub Actions CI running `pytest`
       on push/PR.
 - [x] **3NGB cross-check of the de-noised set.** VRC01's own Fab contacts
-      (52 Env positions, 46 in the fair universe): CMH set 11/27 contacts
-      (5.4-fold, p 7e-7) vs pooled 14/172 (1.08-fold, p 0.42). HYPOTHESES.csv
-      row 39.
+      (52 Env positions, 46 in the fair universe): CMH set 10/27 contacts
+      (4.9-fold, p 7e-6; exposure-matched p 1e-4) vs pooled 14/172
+      (1.08-fold, p 0.42). HYPOTHESES.csv rows 39-40.
 - [x] **Formal verification consolidated under `formal/`.** TLA+ spec, panels
       and `run_tlc.sh` moved from `specs/`; `tla2tools.jar` and TLC `states/`
       now live there too (gitignored). TLC model-checks clean; all
