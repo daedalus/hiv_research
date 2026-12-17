@@ -13,6 +13,11 @@ Living task list for the hiv_research project. Update on every work session.
       (library primitives today; no track needs them yet).
 
 ## Done
+- [x] **Track 1d null and label pin (follow-up).** `matched_hits` counts every
+      exposure-matched draw (duplicates no longer collapse; CMH matched p
+      0.011 -> 0.014), `resistant_mask` pins bNAb-ReP's 1 = sensitivity with a
+      regression test, and the claims ledger/README point at the right
+      HYPOTHESES rows without implying the CMH set is a subset.
 - [x] **External review fixes (ChatGPT + Claude, 2026-12-17).** Track 1d: global
       residue family, direction filter (label 1 = sensitivity), committed 3NGB
       overlap and exposure-matched permutation. Track 1c: COMPND chain

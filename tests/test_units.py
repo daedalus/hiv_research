@@ -411,6 +411,13 @@ def test_evaluate_perfect_ranking():
     assert esv.evaluate(uni, {3, 4}, "score") == 0.0
 
 
+def test_resistant_mask_pins_label_encoding():
+    # bNAb-ReP IC50_50 labels: 1 = neutralized (sensitive), 0 = resistant.
+    # Cross-checked against CATNAP VRC01 IC50s: 589/591 strains agree when 1
+    # is read as sensitive at the 50 ug/ml threshold.
+    assert list(esv.resistant_mask(np.array([1, 0, 1, 0]))) == [False, True, False, True]
+
+
 def test_regression_escape_direction():
     # bNAb-ReP label 1 = neutralization sensitive, so escape variants must be
     # enriched in resistant strains; the opposite direction is not escape.

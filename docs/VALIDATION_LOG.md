@@ -108,3 +108,15 @@ columns / 235 HxB2 positions; CMH 42 columns / 41 positions; 3NGB CMH 10/27
   base rate 0.087 - the negative conclusion is unchanged.
 - Track 1g frozen BF520 -> TRO.11 transfer: 0.190 [0.069, 0.324], 0/5, versus
   within-strain TRO.11 0.814 - the cross-strain claim is withdrawn.
+
+- 2026-12-17 - exposure-matched null in `escape_validation.contact_enrichment` -
+  before: the control positions were collected into a set per replicate, so two
+  positives drawing the same control counted once and the null was biased low;
+  after: `matched_hits` counts every draw (VRC01 CMH matched p 0.011 -> 0.014,
+  global 0.0013 unchanged, pooled 0.55 -> 0.73). Falsification test
+  `test_matched_hits_counts_every_draw` forces both positives onto one shared
+  control and asserts two hits per replicate.
+- 2026-12-17 - bNAb-ReP label encoding - `resistant_mask` pins 1 = sensitive,
+  0 = resistant, cross-checked against CATNAP VRC01 IC50s (589/591 agree when 1
+  is sensitive, 2/591 when 1 is resistant); regression test
+  `test_resistant_mask_pins_label_encoding`.

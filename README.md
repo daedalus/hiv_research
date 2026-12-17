@@ -129,11 +129,11 @@ samples). Escape means the variant marks *resistance* - bNAb-ReP's label 1 is
 sensitivity - so the direction is filtered, and because the min p over a
 column's residue variants is itself a selection, both tests are also
 corrected over the whole residue-level family (`*_global`). The de-noising
-matters: 203 of VRC01's 239 significant columns and all 30 of VRC34.01's
-pooled columns are clade-discriminating and vanish within subtype (220 of
-239 under the global family; controls from the earlier direction-agnostic
-procedure: random strata keep 266 columns, within-subtype permuted labels
-give 0). For all 33 bnAbs it uses the repository's feature-importance table
+matters: within subtype only 36 of VRC01's 239 pooled columns survive (19
+under the selection-aware family; 22 and 13 of those are also pooled-
+significant, so the de-noised set is not a subset) and none of VRC34.01's 30
+survive (controls from the earlier direction-agnostic procedure: random
+strata keep 266 columns, within-subtype permuted labels give 0). For all 33 bnAbs it uses the repository's feature-importance table
 as a model-derived proxy for functional sites. Result: functional escape
 positions are *anti-enriched* for conservation - mean AUC 0.26 for fraction
 identical, 0.33 for cluster robustness, 0.40 for the combined score (chance
@@ -141,7 +141,7 @@ is 0.5); solvent accessibility alone is ~0.55. The de-noised VRC01 set stays
 anti-conserved (AUC 0.28 columnwise, 0.33 global family, vs 0.30 pooled) and
 its exposure AUC is 0.60 columnwise but 0.50 global. Against VRC01's own
 3NGB Fab contacts the de-noised set is enriched (6/21 vs 2.00 expected,
-3.0-fold, hypergeometric p 0.010, exposure-matched permutation p 0.011;
+3.0-fold, hypergeometric p 0.010, exposure-matched permutation p 0.014;
 global family 5/11 vs 1.05, 4.8-fold, p 0.0019, matched p 0.0013) while the
 pooled set is not (0.90-fold, p 0.74) - the Track 1c-vs-1d tension was clade
 contamination, not a contradiction. In other words, the conserved+exposed

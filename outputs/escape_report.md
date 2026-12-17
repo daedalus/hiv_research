@@ -71,9 +71,9 @@ Fair universe: 610 HxB2 positions with exposure + conservation.
 
 | method | hits/fair | expected | fold | hypergeometric p | exposure-matched p |
 |---|---|---|---|---|---|
-| pooled_fisher | 14/164 | 15.59 | 0.90 | 7.4e-01 | 5.5e-01 |
-| pooled_fisher_global | 14/163 | 15.50 | 0.90 | 7.3e-01 | 5.3e-01 |
-| cmh_subtype | 6/21 | 2.00 | 3.00 | 1.0e-02 | 1.1e-02 |
+| pooled_fisher | 14/164 | 15.59 | 0.90 | 7.4e-01 | 7.3e-01 |
+| pooled_fisher_global | 14/163 | 15.50 | 0.90 | 7.3e-01 | 7.0e-01 |
+| cmh_subtype | 6/21 | 2.00 | 3.00 | 1.0e-02 | 1.4e-02 |
 | cmh_subtype_global | 5/11 | 1.05 | 4.78 | 1.9e-03 | 1.3e-03 |
 
 AUC 0.5 = no better than chance. The proxy is model-derived, not raw experimental data.

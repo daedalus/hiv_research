@@ -54,10 +54,21 @@ ALPHA = 0.01        # BH family-wise level for a column to count as escape
 MIN_VARIANT = 8     # a residue must occur at least this often (and this rarely)
 MIN_MARGIN = 3     # minimum margin in the pooled 2x2 table
 MIN_EFFECT = 0.25  # signed risk difference (variant marks resistance) to count
+RESISTANT_LABEL = 0  # bNAb-ReP IC50_50 labels: 1 = sensitive, 0 = resistant
 
 
 def ensure_repo() -> str:
     return io.ensure_git_repo(REPO_URL, REPO_DIR)
+
+
+def resistant_mask(labels: np.ndarray) -> np.ndarray:
+    """True where the strain resists neutralization (bNAb-ReP label 0).
+
+    The IC50_50 label files encode 1 = neutralized (IC50 <= 50 ug/ml) and
+    0 = resistant. Checked against CATNAP VRC01 IC50s: 589/591 strains agree
+    when 1 is read as sensitive, 2/591 when 1 is read as resistant.
+    """
+    return np.asarray(labels) == RESISTANT_LABEL
 
 
 def subtype_of(header: str) -> str:
@@ -147,7 +158,7 @@ def experimental_escape(bnab: str, alpha: float = ALPHA) -> dict[str, tuple[set[
     # classifier output = sensitivity), 0 = resistant. Escape variants are the
     # ones enriched in RESISTANT strains, so direction matters: an association
     # with sensitivity is a protection signal, not escape.
-    resistant = labels == 0
+    resistant = resistant_mask(labels)
     codes = np.unique(subtypes, return_inverse=True)[1]
     groups = int(codes.max()) + 1
     p_pool = np.ones(L)
