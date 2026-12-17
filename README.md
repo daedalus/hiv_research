@@ -1,0 +1,78 @@
+# hiv_research — computational research on HIV vaccines and cure
+
+There is no cure for HIV and no protective vaccine yet, and neither will be
+solved by a chat. This repository is a small, honest computational toolkit that
+contributes to the parts of the problem that *can* be studied in code:
+identifying conserved vulnerable sites on Env, comparing cure strategies in a
+reservoir model, prioritising bnAb combinations, and mapping the 2026 trial
+landscape.
+
+Everything here runs on real public data where data can be fetched (NCBI HIV-1
+Env sequences) or on explicitly-labelled illustrative models where it cannot.
+No result here is a clinical claim.
+
+## Structure
+
+```
+src/
+  env_conservation.py   # Track 1: conserved-site analysis of HIV-1 Env
+  reservoir_model.py    # Track 2: latent-reservoir ODE model of cure strategies
+  bnab_coverage.py      # Track 3: bnAb combination coverage & escape resilience
+  trial_pipeline.py     # Track 4: 2026 trial-pipeline dashboard
+data/
+  env_sequences.fasta   # cached NCBI Env sequences (fetched on first run)
+  hxb2_env.fasta        # HxB2 gp160 reference
+  trials_2026.csv       # curated 2026 HVTN/IAVI/ACTG pipeline trials
+docs/
+  research_brief.md     # literature synthesis: state of the field + open problems
+outputs/                # generated CSVs, figures, dashboard
+tests/
+  test_units.py         # fast, network-free unit tests
+```
+
+## Usage
+
+```bash
+pip install numpy scipy pandas matplotlib biopython tabulate pytest
+
+python -m src.env_conservation --n 120   # needs internet for NCBI (once)
+python -m src.reservoir_model
+python -m src.bnab_coverage
+python -m src.trial_pipeline
+pytest -q
+```
+
+## What each track actually does
+
+**Track 1 - Env conservation.** Fetches HIV-1 Env proteins from NCBI, maps each
+onto the HxB2 reference by pairwise alignment (a reference-anchored alternative
+to a full MSA that tolerates hypervariable indels), and computes per-position
+identity and Shannon entropy. Known bnAb epitope regions are overlaid, so we can
+ask which vulnerable sites are *also* conserved. With n=120 the fusion peptide
+and MPER come out most conserved while V1/V2 and the V2 apex are hypervariable,
+consistent with the field.
+
+**Track 2 - Reservoir model.** A four-compartment deterministic model
+(target CD4 T cells, latent, productively infected, free virus) run through
+infection -> ART -> cure intervention -> treatment interruption. It compares
+shock-and-kill, block-and-lock, CRISPR excision and combinations on reservoir
+reduction and rebound time. It is qualitative: parameters are literature-typical
+orders of magnitude, not a patient fit. Its value is controlled comparison.
+
+**Track 3 - bnAb coverage.** Models a strain panel where strains carry epitope
+classes and antibodies neutralise only if their target is present. Ranks bnAb
+combinations by coverage and by escape resilience (whether a covered strain is
+held by more than one epitope class). It accepts a real neutralisation matrix
+from CSV. Diversity across epitope classes wins, as the field expects.
+
+**Track 4 - Trial dashboard.** Curates the 2026 HVTN/IAVI/ACTG pipeline into a
+queryable table and produces a markdown briefing plus charts. Counts are
+representative of the bnAb-induction pipeline, not a complete registry.
+
+## Honest limitations
+
+- The reservoir model and bnAb panel are illustrative; they are not calibrated
+  to clinical data and should not be read as predictions.
+- Track 1 regions are coarse residue ranges, not precise contact maps.
+- Wet-lab validation, animal models and clinical trials are the real bottleneck;
+  nothing here substitutes for them.

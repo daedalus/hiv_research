@@ -1,0 +1,200 @@
+"""Track 3 - Prioritising broadly-neutralising antibody (bnAb) combinations.
+
+Two questions matter when combining bnAbs for prevention/therapy:
+  (1) Coverage  - what fraction of circulating strains does a combination
+     neutralise?
+  (2) Durability - how easily does the virus escape by losing a single epitope?
+
+We model a strain panel where each strain carries a set of epitope classes
+(CD4bs, V2 apex, V3 glycan, MPER, gp120/gp41 interface). A bnAb neutralises a
+strain only if its target class is present. IC50 values are drawn log-normally
+around class-dependent medians so the resulting panel has realistic-looking
+potency and breadth. The framework accepts a real neutralisation matrix
+(bnAb x strain IC50) from a CSV, e.g. curated from the LANL CATNAP database.
+
+For combinations of size k we report:
+  - coverage: fraction of strains neutralised by >=1 bnAb in the combo
+  - escape_resilience: among covered strains, the fraction where losing a
+    single epitope would *not* leave the strain uncovered (1 - fragile/covered)
+  - durability_score = coverage * escape_resilience
+
+Usage:
+    python -m src.bnab_coverage
+Outputs:
+    outputs/bnab_matrix.csv, outputs/bnab_ranking.csv, outputs/bnab_coverage.png
+"""
+from __future__ import annotations
+
+import itertools
+import os
+from dataclasses import dataclass
+
+import numpy as np
+
+OUT = os.path.join(os.path.dirname(__file__), "..", "outputs")
+
+CLASSES = ["CD4bs", "V2 apex", "V3 glycan", "MPER", "gp120-gp41 interface"]
+# probability a strain carries an intact epitope for each class
+PREVALENCE = dict(zip(CLASSES, [0.70, 0.50, 0.62, 0.28, 0.42]))
+THRESHOLD = 10.0  # ug/mL, neutralisation cutoff
+
+
+@dataclass
+class Panel:
+    bnabs: list[str]
+    classes: list[str]
+    strains: list[str]
+    ic50: np.ndarray          # shape (n_bnabs, n_strains)
+    strain_epitopes: np.ndarray  # shape (n_strains, n_classes) bool
+
+    def suppressed(self, ab_idx, thresh=THRESHOLD):
+        return self.ic50[ab_idx] < thresh
+
+
+def synth_panel(seed: int = 7, n_strains: int = 200) -> Panel:
+    rng = np.random.default_rng(seed)
+    # strain epitope presence
+    strain_ep = np.array([[rng.random() < PREVALENCE[c] for c in CLASSES]
+                          for _ in range(n_strains)])
+    strains = [f"strain{i:03d}" for i in range(n_strains)]
+    # 20 bnAbs, 4 per class, with class-specific potency
+    bnabs, classes, rows = [], [], []
+    for ci, cname in enumerate(CLASSES):
+        for j in range(4):
+            bnabs.append(f"{cname.replace(' ', '')}-{j+1}")
+            classes.append(cname)
+            potency = rng.uniform(0.05, 0.5)  # potent median when epitope present
+            row = []
+            for s in range(n_strains):
+                if strain_ep[s, ci]:
+                    ic50 = potency * np.exp(rng.normal(0, 0.6))
+                else:
+                    ic50 = 100.0 * np.exp(rng.normal(0, 0.7))  # resistant
+                row.append(ic50)
+            rows.append(row)
+    return Panel(bnabs, classes, strains, np.array(rows), strain_ep)
+
+
+def save_matrix(panel: Panel, path: str) -> None:
+    with open(path, "w") as fh:
+        fh.write("bnab,class," + ",".join(panel.strains) + "\n")
+        for i, (ab, cl) in enumerate(zip(panel.bnabs, panel.classes)):
+            fh.write(f"{ab},{cl}," + ",".join(f"{v:.3f}" for v in panel.ic50[i]) + "\n")
+
+
+def load_matrix(path: str) -> Panel:
+    import csv
+
+    with open(path) as fh:
+        rows = list(csv.reader(fh))
+    header = rows[0]
+    strains = header[2:]
+    bnabs, classes, vals = [], [], []
+    for r in rows[1:]:
+        bnabs.append(r[0])
+        classes.append(r[1])
+        vals.append([float(x) for x in r[2:]])
+    # epitopes unknown for external data; approximate from susceptibility
+    ic50 = np.array(vals)
+    return Panel(bnabs, classes, strains, ic50, np.zeros((len(strains), len(CLASSES)), bool))
+
+
+def evaluate_combo(panel: Panel, combo, thresh=THRESHOLD) -> dict:
+    combo = list(combo)
+    ic = panel.ic50[combo]                 # (k, n_strains)
+    best = ic.min(axis=0)                  # per-strain best potency
+    covered = best < thresh
+    n_cov = int(covered.sum())
+    n = len(panel.strains)
+    # single-epitope-loss escape: a covered strain is fragile if all bnAbs that
+    # neutralise it target the SAME epitope class (one mutation escapes all).
+    fragile = np.zeros(n, bool)
+    for s in range(n):
+        if not covered[s]:
+            continue
+        classes_hit = {panel.classes[combo[j]] for j in range(len(combo))
+                       if ic[j, s] < thresh}
+        if len(classes_hit) <= 1:
+            fragile[s] = True
+    resilience = 1.0 if n_cov == 0 else 1.0 - fragile.sum() / n_cov
+    return {
+        "combo": "+".join(panel.bnabs[i] for i in combo),
+        "k": len(combo),
+        "coverage": n_cov / n,
+        "covered": n_cov,
+        "escape_resilience": resilience,
+        "durability_score": (n_cov / n) * resilience,
+    }
+
+
+def rank_all(panel: Panel, k: int, top: int = 10) -> list[dict]:
+    n = len(panel.bnabs)
+    results = [evaluate_combo(panel, combo)
+               for combo in itertools.combinations(range(n), k)]
+    results.sort(key=lambda r: r["durability_score"], reverse=True)
+    return results[:top]
+
+
+def plot(panel: Panel, path: str) -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    fig, axes = plt.subplots(1, 2, figsize=(13, 4.5))
+    # breadth per bnAb grouped by class
+    breadth = [panel.suppressed(i).mean() for i in range(len(panel.bnabs))]
+    colors = {c: plt.cm.tab10(i) for i, c in enumerate(CLASSES)}
+    xs = np.arange(len(panel.bnabs))
+    axes[0].bar(xs, breadth, color=[colors[c] for c in panel.classes])
+    axes[0].set_xticks(xs)
+    axes[0].set_xticklabels([b.replace(' interface', '') for b in panel.bnabs],
+                           rotation=90, fontsize=6)
+    axes[0].set_ylabel("breadth (fraction of strains)")
+    axes[0].set_title(f"Per-bnAb breadth (threshold {THRESHOLD} ug/mL)")
+    for c in CLASSES:
+        axes[0].bar([], [], color=colors[c], label=c)
+    axes[0].legend(fontsize=6)
+
+    # best durability per k
+    ks = range(1, 6)
+    best_cov = [max(evaluate_combo(panel, c)["coverage"] for c in
+                    itertools.combinations(range(len(panel.bnabs)), k)) for k in ks]
+    best_dur = [max(evaluate_combo(panel, c)["durability_score"] for c in
+                    itertools.combinations(range(len(panel.bnabs)), k)) for k in ks]
+    axes[1].plot(list(ks), best_cov, "o-", label="best coverage")
+    axes[1].plot(list(ks), best_dur, "s-", label="best durability")
+    axes[1].set_xlabel("combination size k")
+    axes[1].set_ylabel("score")
+    axes[1].set_ylim(0, 1.02)
+    axes[1].set_title("Best achievable score vs. combination size")
+    axes[1].legend()
+    fig.tight_layout()
+    fig.savefig(path, dpi=140)
+    plt.close(fig)
+
+
+def main() -> None:
+    os.makedirs(OUT, exist_ok=True)
+    panel = synth_panel()
+    save_matrix(panel, os.path.join(OUT, "bnab_matrix.csv"))
+    plot(panel, os.path.join(OUT, "bnab_coverage.png"))
+
+    rows = []
+    for k in range(1, 5):
+        rows.extend(rank_all(panel, k, top=5))
+    with open(os.path.join(OUT, "bnab_ranking.csv"), "w") as fh:
+        fh.write("k,combo,coverage,covered,escape_resilience,durability_score\n")
+        for r in rows:
+            fh.write(f"{r['k']},{r['combo']},{r['coverage']:.4f},{r['covered']},"
+                     f"{r['escape_resilience']:.4f},{r['durability_score']:.4f}\n")
+
+    print(f"Panel: {len(panel.bnabs)} bnAbs x {len(panel.strains)} strains")
+    for k in range(1, 5):
+        print(f"\nTop combinations with k={k}:")
+        for r in rank_all(panel, k, top=3):
+            print(f"  cov={r['coverage']:.2f} resilience={r['escape_resilience']:.2f} "
+                  f"dur={r['durability_score']:.2f}  {r['combo']}")
+
+
+if __name__ == "__main__":
+    main()

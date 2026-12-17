@@ -1,0 +1,101 @@
+"""Fast, network-free unit tests for the four research tracks.
+
+Run from the project root:  pytest -q
+"""
+from __future__ import annotations
+
+import numpy as np
+
+from src import bnab_coverage as bc
+from src import env_conservation as ec
+from src import reservoir_model as rm
+
+
+# ---------------------------------------------------------------- Track 1
+def test_region_of_known_sites():
+    assert "V2 apex" in ec.region_of(170)
+    assert "MPER (gp41)" in ec.region_of(670)
+    assert ec.region_of(50) == "gp120" or ec.region_of(50) == "other"
+
+
+def test_map_to_reference_identity():
+    aligner = ec.make_aligner()
+    ref = "MKTAYIAKQRQISFVKSHFSRQ"
+    m = ec.map_to_reference(aligner, ref, ref)
+    assert set(m) == set(range(len(ref)))
+    assert all(m[i] == ref[i] for i in range(len(ref)))
+
+
+def test_map_to_reference_with_insertion():
+    aligner = ec.make_aligner()
+    ref = "MKTAYIAKQRQISFVKSHFSRQ"
+    query = "MKTAYIAKQRQQISFVKSHFSRQ"  # one extra Q
+    m = ec.map_to_reference(aligner, ref, query)
+    # every reference position should be mapped, none lost
+    assert len(m) == len(ref)
+
+
+def test_sanitize_replaces_unknown():
+    assert ec.sanitize("MKTAUJ") == "MKTAXX"
+
+
+def test_summarize_shapes():
+    stats = [ec.PositionStat(1, "M", 10, 1.0, 0.0, "V1/V2 loop"),
+             ec.PositionStat(2, "K", 10, 0.5, 1.0, "V1/V2 loop")]
+    s = ec.summarize(stats)
+    assert s["V1/V2 loop"]["n_positions"] == 2
+    assert abs(s["V1/V2 loop"]["mean_frac_identical"] - 0.75) < 1e-9
+
+
+# ---------------------------------------------------------------- Track 2
+def test_integrate_is_finite():
+    P = rm.Params()
+    t, Y = rm.integrate([1e6, 0.0, 0.0, 50.0], P, 0, 50, n=50)
+    assert np.all(np.isfinite(Y))
+    assert Y.shape[0] == 4
+
+
+def test_scenario_keys_and_monotone_reservoir():
+    sc = rm.Scenario("x", "y", {"edit": 0.02})
+    r = rm.run_scenario(sc)
+    for k in ("reservoir_on_ART", "reservoir_after_cure", "rebound_day_after_ATI"):
+        assert k in r
+    # editing should not increase the reservoir vs. ART alone
+    base = rm.run_scenario(rm.Scenario("base", "", {}))
+    assert r["reservoir_after_cure"] <= base["reservoir_after_cure"] + 1e-9
+
+
+# ---------------------------------------------------------------- Track 3
+def _toy_panel():
+    # 2 classes, 4 strains, 4 bnAbs
+    ic50 = np.array([
+        [0.1, 0.1, 50, 50],   # A1 (class X)
+        [0.1, 0.1, 50, 50],   # A2 (class X)
+        [0.1, 50, 0.1, 0.1],  # B1 (class Y): overlaps A1 on strain 0
+        [50, 50, 0.1, 0.1],   # B2 (class Y)
+    ])
+    return bc.Panel(["A1", "A2", "B1", "B2"], ["X", "X", "Y", "Y"],
+                    [f"s{i}" for i in range(4)], ic50,
+                    np.zeros((4, 2), bool))
+
+
+def test_coverage_and_resilience():
+    p = _toy_panel()
+    single = bc.evaluate_combo(p, (0,))
+    assert abs(single["coverage"] - 0.5) < 1e-9
+    assert single["escape_resilience"] == 0.0  # single bnAb is fully fragile
+    # same-class pair does not help resilience
+    same = bc.evaluate_combo(p, (0, 1))
+    assert same["escape_resilience"] == 0.0
+    # cross-class pair covers everything; only the overlapping strain 0 is
+    # resilient (covered by both X and Y), the other three are single-class.
+    cross = bc.evaluate_combo(p, (0, 2))
+    assert abs(cross["coverage"] - 1.0) < 1e-9
+    assert abs(cross["escape_resilience"] - 0.25) < 1e-9
+
+
+def test_synth_panel_shape_and_determinism():
+    a = bc.synth_panel(seed=1, n_strains=20)
+    b = bc.synth_panel(seed=1, n_strains=20)
+    assert a.ic50.shape == (20, 20)
+    assert np.allclose(a.ic50, b.ic50)
