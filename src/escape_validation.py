@@ -21,37 +21,29 @@ positions above the rest? (AUC on the fair universe of positions with both
 exposure and conservation.)
 
 Usage:
-    python -m src.escape_validation --top-n 20
+    python -m src.main escape_validation --top-n 20
 Outputs:
     outputs/escape_validation.csv, outputs/escape_report.md,
     outputs/escape_auc_distribution.png
 """
 from __future__ import annotations
 
-import argparse
-import csv
 import os
 import re
-import subprocess
 
 import numpy as np
 import pandas as pd
 
-from . import validate_epitopes as ve
+from .lib import env, io, paths, plotting, stats
 
-DATA = os.path.join(os.path.dirname(__file__), "..", "data")
-OUT = os.path.join(os.path.dirname(__file__), "..", "outputs")
 REPO_URL = "https://github.com/RedaRawi/bNAb-ReP"
-REPO_DIR = os.path.join(DATA, "bNAb-ReP")
+REPO_DIR = os.path.join(paths.DATA, "bNAb-ReP")
 
 EXPERIMENTAL = ["VRC01", "VRC34.01"]
 
 
 def ensure_repo() -> str:
-    if not os.path.isdir(os.path.join(REPO_DIR, "feature_importance")):
-        subprocess.run(["git", "clone", "--depth", "1", "-q", REPO_URL, REPO_DIR],
-                       check=True)
-    return REPO_DIR
+    return io.ensure_git_repo(REPO_URL, REPO_DIR)
 
 
 def parse_hxb2(no: str) -> int | None:
@@ -65,20 +57,6 @@ def load_feature_importance(bnab: str) -> pd.DataFrame:
     df["hxb2_pos"] = df["HXB2no"].map(parse_hxb2)
     df["aln_idx"] = df["aln"].astype(str).str.split("_").str[0].astype(int)
     return df.dropna(subset=["hxb2_pos"])
-
-
-def bh_qvalues(p: np.ndarray) -> np.ndarray:
-    """Benjamini-Hochberg q-values."""
-    m = len(p)
-    order = np.argsort(p)
-    q = np.empty(m)
-    prev = 1.0
-    for rank in range(m, 0, -1):
-        idx = order[rank - 1]
-        val = min(prev, p[idx] * m / rank)
-        q[idx] = val
-        prev = val
-    return q
 
 
 def experimental_escape(bnab: str, alpha: float = 0.01) -> tuple[set[int], int]:
@@ -122,7 +100,7 @@ def experimental_escape(bnab: str, alpha: float = 0.01) -> tuple[set[int], int]:
         col_p[c] = best
         col_effect[c] = best_eff
 
-    q = bh_qvalues(col_p)
+    q = stats.bh_qvalues(col_p)
     sig_cols = set(np.where((q < alpha) & (col_effect >= 0.25))[0])
 
     fi = load_feature_importance(bnab)
@@ -133,19 +111,14 @@ def experimental_escape(bnab: str, alpha: float = 0.01) -> tuple[set[int], int]:
 
 def evaluate(uni: pd.DataFrame, positives: set[int], signal: str) -> float:
     labels = uni["hxb2_pos"].isin(positives).to_numpy().astype(int)
-    return ve.auc(uni[signal].to_numpy(), labels)
+    return stats.rank_auc(uni[signal].to_numpy(), labels)
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--top-n", type=int, default=20)
-    args = ap.parse_args()
-    os.makedirs(OUT, exist_ok=True)
+def run(top_n: int = 20) -> None:
+    paths.ensure_dir(paths.OUT)
     ensure_repo()
 
-    vuln = pd.read_csv(os.path.join(OUT, "env_vulnerability.csv"))
-    vuln["hxb2_pos"] = vuln["hxb2_pos"].astype(int)
-    uni = vuln.dropna(subset=["rel_sasa", "cluster_robustness"]).copy()
+    uni = env.load_fair_universe()
     print(f"Fair universe: {len(uni)} HxB2 positions")
 
     signals = ["frac_identical", "cluster_robustness", "rel_sasa", "score"]
@@ -165,7 +138,7 @@ def main() -> None:
               f"sasa={aucs['rel_sasa']:.3f} ident={aucs['frac_identical']:.3f}")
 
     # ---- 2. feature-importance proxy (33 bnAbs) ----
-    print(f"\nFeature-importance proxy (top {args.top_n} positions per bnAb):")
+    print(f"\nFeature-importance proxy (top {top_n} positions per bnAb):")
     fi_files = sorted(f[:-len("_finalFeatureImportance.csv")]
                       for f in os.listdir(os.path.join(REPO_DIR, "feature_importance"))
                       if f.endswith("_finalFeatureImportance.csv"))
@@ -173,7 +146,7 @@ def main() -> None:
     for bnab in fi_files:
         fi = load_feature_importance(bnab)
         top = (fi.drop_duplicates("hxb2_pos")
-                 .nlargest(args.top_n, "importance")["hxb2_pos"].astype(int))
+                 .nlargest(top_n, "importance")["hxb2_pos"].astype(int))
         pos = set(top)
         aucs = {s: evaluate(uni, pos, s) for s in signals}
         for s in signals:
@@ -187,7 +160,7 @@ def main() -> None:
               f"sd={np.nanstd(arr):.3f} (n={len(arr)})")
 
     df = pd.DataFrame(rows)
-    df.to_csv(os.path.join(OUT, "escape_validation.csv"), index=False)
+    df.to_csv(os.path.join(paths.OUT, "escape_validation.csv"), index=False)
 
     # ---- report ----
     lines = ["# Functional-epitope validation of the vulnerability map", "",
@@ -207,13 +180,11 @@ def main() -> None:
                      f"(median {np.nanmedian(arr):.3f}, sd {np.nanstd(arr):.3f})")
     lines += ["", "AUC 0.5 = no better than chance. The proxy is model-derived, "
               "not raw experimental data.", ""]
-    with open(os.path.join(OUT, "escape_report.md"), "w") as fh:
+    with open(os.path.join(paths.OUT, "escape_report.md"), "w") as fh:
         fh.write("\n".join(lines))
 
     # ---- plot ----
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+    plt = plotting.pyplot()
 
     fig, ax = plt.subplots(figsize=(8, 4.5))
     arr = np.array(proxy_aucs["score"])
@@ -226,10 +197,6 @@ def main() -> None:
     ax.set_title("Does conservation predict functional epitopes? (33 bnAbs)")
     ax.legend()
     fig.tight_layout()
-    fig.savefig(os.path.join(OUT, "escape_auc_distribution.png"), dpi=140)
+    fig.savefig(os.path.join(paths.OUT, "escape_auc_distribution.png"), dpi=140)
     plt.close(fig)
     print("\nWrote outputs/escape_validation.csv, escape_report.md, escape_auc_distribution.png")
-
-
-if __name__ == "__main__":
-    main()

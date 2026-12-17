@@ -11,8 +11,7 @@ import os
 
 import pandas as pd
 
-DATA = os.path.join(os.path.dirname(__file__), "..", "data")
-OUT = os.path.join(os.path.dirname(__file__), "..", "outputs")
+from .lib import paths, plotting
 
 # canonicalise the many spellings of a bnAb target site
 CANON = {
@@ -30,7 +29,7 @@ CANON = {
 
 
 def load() -> pd.DataFrame:
-    df = pd.read_csv(os.path.join(DATA, "trials_2026.csv"))
+    df = pd.read_csv(os.path.join(paths.DATA, "trials_2026.csv"))
     df["target_class"] = df["target"].map(lambda t: CANON.get(t, t))
     df["status"] = df["status"].str.strip()
     return df
@@ -60,9 +59,7 @@ def write_markdown(df: pd.DataFrame, summ: dict[str, pd.DataFrame], path: str) -
 
 
 def plot(df: pd.DataFrame, path: str) -> None:
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+    plt = plotting.pyplot()
 
     fig, axes = plt.subplots(1, 2, figsize=(13, 5))
     xt = pd.crosstab(df["target_class"], df["status"])
@@ -84,16 +81,12 @@ def plot(df: pd.DataFrame, path: str) -> None:
     plt.close(fig)
 
 
-def main() -> None:
-    os.makedirs(OUT, exist_ok=True)
+def run() -> None:
+    paths.ensure_dir(paths.OUT)
     df = load()
     summ = summarize(df)
-    write_markdown(df, summ, os.path.join(OUT, "TRIAL_DASHBOARD.md"))
-    plot(df, os.path.join(OUT, "trial_pipeline.png"))
+    write_markdown(df, summ, os.path.join(paths.OUT, "TRIAL_DASHBOARD.md"))
+    plot(df, os.path.join(paths.OUT, "trial_pipeline.png"))
     for name, s in summ.items():
         print(f"\n== {name} ==")
         print(s.to_string())
-
-
-if __name__ == "__main__":
-    main()

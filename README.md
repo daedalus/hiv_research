@@ -17,6 +17,17 @@ Caveat: This is a software perspective led research co-authored with AI to excer
 
 ```
 src/
+  main.py               # single entry point: python -m src.main <track>
+  lib/                  # shared helpers, grouped by domain
+    paths.py            # data/ and outputs/ locations
+    io.py               # FASTA I/O, NCBI fetches, git clones, downloads
+    align.py            # pairwise-alignment mappings onto a reference
+    env.py              # Env reference data, cached sequences, conservation
+    structure.py        # PDB download, parsing, contacts, SASA
+    stats.py            # rank AUC, BH q-values, bootstrap CI
+    modeling.py         # standardisation, logistic regression, label helpers
+    dms.py              # deep-mutational-scanning dataset helpers
+    plotting.py         # headless matplotlib setup
   env_conservation.py   # Track 1: conserved-site analysis of HIV-1 Env
   env_vulnerability.py  # Track 1b: cross-cluster robustness + surface exposure
   validate_epitopes.py  # Track 1c: validate shortlist against PDB Env-antibody contacts
@@ -48,16 +59,17 @@ tests/
 ```bash
 pip install numpy scipy pandas matplotlib biopython tabulate pytest
 
-python -m src.env_conservation --n 120   # needs internet for NCBI (once)
-python -m src.env_vulnerability --n 150   # needs internet for NCBI + PDB (once)
-python -m src.validate_epitopes --n-structures 16   # needs internet for RCSB (once)
-python -m src.escape_validation --top-n 20   # clones bNAb-ReP from GitHub (once)
-python -m src.dms_validation   # clones BF520 DMS repos from GitHub (once)
-python -m src.stratified_model
-python -m src.vulnerability_model
-python -m src.reservoir_model
-python -m src.bnab_coverage
-python -m src.trial_pipeline
+python -m src.main --help                  # list every track
+python -m src.main env_conservation --n 120   # needs internet for NCBI (once)
+python -m src.main env_vulnerability --n 150  # needs internet for NCBI + PDB (once)
+python -m src.main validate_epitopes --n-structures 16  # needs internet for RCSB (once)
+python -m src.main escape_validation --top-n 20  # clones bNAb-ReP from GitHub (once)
+python -m src.main dms_validation   # clones BF520 DMS repos from GitHub (once)
+python -m src.main stratified_model
+python -m src.main vulnerability_model
+python -m src.main reservoir_model
+python -m src.main bnab_coverage
+python -m src.main trial_pipeline
 pytest -q
 ```
 

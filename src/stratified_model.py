@@ -17,7 +17,7 @@ Methods compared (mean AUC across the 7 BF520 DMS antibodies, chance 0.5):
   - logit_interaction  : logistic regression with the interaction term, LOAOCV
 
 Usage:
-    python -m src.stratified_model
+    python -m src.main stratified_model
 Outputs:
     outputs/stratified_model.csv, outputs/stratified_report.md,
     outputs/stratified_model.png
@@ -30,26 +30,12 @@ import numpy as np
 import pandas as pd
 from scipy.stats import rankdata
 
-from . import dms_validation as dv
+from .lib import dms, env, modeling, paths, plotting, stats
 
-OUT = os.path.join(os.path.dirname(__file__), "..", "outputs")
-SIGNALS = ["cluster_robustness", "rel_sasa"]
-L2 = 1.0
 N_STRATA = 10
 
 
 # ------------------------------------------------------------------ helpers
-def rank_auc(scores: np.ndarray, labels: np.ndarray) -> float:
-    """ROC AUC via the Mann-Whitney rank statistic (ties handled by rankdata)."""
-    labels = np.asarray(labels).astype(int)
-    pos = labels == 1
-    n_pos, n_neg = int(pos.sum()), int((~pos).sum())
-    if n_pos == 0 or n_neg == 0:
-        return float("nan")
-    ranks = rankdata(scores)
-    return float((ranks[pos].sum() - n_pos * (n_pos + 1) / 2) / (n_pos * n_neg))
-
-
 def stratified_rank(robust: np.ndarray, exposure: np.ndarray, n_strata: int = N_STRATA) -> np.ndarray:
     """Percentile of robustness within each exposure stratum (label-free)."""
     codes = pd.qcut(pd.Series(exposure), n_strata, labels=False, duplicates="drop")
@@ -71,54 +57,13 @@ def exposure_residual(robust: np.ndarray, exposure: np.ndarray) -> np.ndarray:
     return robust - A @ coef
 
 
-def standardize(X_train: np.ndarray, X_test: np.ndarray):
-    mu = X_train.mean(axis=0)
-    sd = X_train.std(axis=0)
-    sd[sd == 0] = 1.0
-    return (X_train - mu) / sd, (X_test - mu) / sd
-
-
-def fit_logistic(X: np.ndarray, y: np.ndarray, l2: float = L2, iters: int = 50):
-    """L2-regularised logistic regression by Newton/IRLS; intercept unpenalised."""
-    Xb = np.column_stack([np.ones(len(X)), X])
-    w = np.zeros(Xb.shape[1])
-    pen = l2 * np.eye(Xb.shape[1])
-    pen[0, 0] = 0.0
-    for _ in range(iters):
-        p = 1.0 / (1.0 + np.exp(-(Xb @ w)))
-        W = np.clip(p * (1 - p), 1e-9, None)
-        grad = Xb.T @ (y - p) - pen @ w
-        H = Xb.T @ (Xb * W[:, None]) + pen
-        step = np.linalg.solve(H, grad)
-        w += step
-        if np.max(np.abs(step)) < 1e-8:
-            break
-    return w
-
-
-def predict_logistic(w: np.ndarray, X: np.ndarray) -> np.ndarray:
-    Xb = np.column_stack([np.ones(len(X)), X])
-    return 1.0 / (1.0 + np.exp(-(Xb @ w)))
-
-
-def antibody_labels(series: pd.Series) -> tuple[np.ndarray, np.ndarray]:
-    """Return (mask, binary top-quartile labels) for one antibody's escape values."""
-    mask = series.notna().to_numpy()
-    vals = series[mask]
-    q = vals.quantile(0.75)
-    y = (vals >= q).to_numpy().astype(int)
-    return mask, y
-
-
 # ------------------------------------------------------------------ main
-def main() -> None:
-    os.makedirs(OUT, exist_ok=True)
-    paths = dv.ensure_repos()
+def run() -> None:
+    paths.ensure_dir(paths.OUT)
+    repo_paths = dms.ensure_repos()
 
-    vuln = pd.read_csv(os.path.join(OUT, "env_vulnerability.csv"))
-    vuln["hxb2_pos"] = vuln["hxb2_pos"].astype(int)
-    U = vuln.dropna(subset=["rel_sasa", "cluster_robustness"]).set_index("hxb2_pos")
-    esc = dv.escape_matrix(paths["cd4"])
+    U = env.load_fair_universe().set_index("hxb2_pos")
+    esc = dms.escape_matrix(repo_paths["cd4"])
 
     robust = U["cluster_robustness"].to_numpy()
     exposure = U["rel_sasa"].to_numpy()
@@ -141,13 +86,13 @@ def main() -> None:
     for ab in antibodies:
         series = U.index.to_series().map(esc[ab])
         series.index = U.index
-        mask, y = antibody_labels(series)
+        mask, y = modeling.antibody_labels(series)
         if y.sum() == 0 or y.sum() == len(y):
             continue
 
         # static methods
         for name, s in static.items():
-            per_ab[name].append(rank_auc(s[mask], y))
+            per_ab[name].append(stats.rank_auc(s[mask], y))
 
         # leave-one-antibody-out logistic models
         for name, X in (("logit_additive", X_add), ("logit_interaction", X_int)):
@@ -157,14 +102,14 @@ def main() -> None:
                     continue
                 s_o = U.index.to_series().map(esc[other])
                 s_o.index = U.index
-                m_o, y_o = antibody_labels(s_o)
+                m_o, y_o = modeling.antibody_labels(s_o)
                 train_X.append(X[m_o])
                 train_y.append(y_o)
             Xtr = np.vstack(train_X)
             ytr = np.concatenate(train_y)
-            Xtr_s, Xte_s = standardize(Xtr, X[mask])
-            w = fit_logistic(Xtr_s, ytr)
-            per_ab[name].append(rank_auc(predict_logistic(w, Xte_s), y))
+            Xtr_s, Xte_s = modeling.standardize(Xtr, X[mask])
+            w = modeling.fit_logistic(Xtr_s, ytr)
+            per_ab[name].append(stats.rank_auc(modeling.predict_logistic(w, Xte_s), y))
 
     methods = list(per_ab)
     for name in methods:
@@ -174,7 +119,7 @@ def main() -> None:
                      "n_antibodies": len(arr),
                      "n_above_chance": int((arr > 0.5).sum())})
     res = pd.DataFrame(rows).sort_values("mean_auc", ascending=False)
-    res.to_csv(os.path.join(OUT, "stratified_model.csv"), index=False)
+    res.to_csv(os.path.join(paths.OUT, "stratified_model.csv"), index=False)
 
     print(f"Positions: {len(U)}; antibodies: {len(antibodies)}")
     print(f"{'method':20s} {'mean_auc':>8s} {'median':>7s} {'sd':>6s} {'>0.5':>5s}")
@@ -188,13 +133,11 @@ def main() -> None:
              res.to_markdown(index=False), "",
              "All methods are at or near chance if mean_auc ~ 0.5. A method is only",
              "credible if it beats 0.5 out of sample and across most antibodies.", ""]
-    with open(os.path.join(OUT, "stratified_report.md"), "w") as fh:
+    with open(os.path.join(paths.OUT, "stratified_report.md"), "w") as fh:
         fh.write("\n".join(lines))
 
     # plot
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+    plt = plotting.pyplot()
 
     fig, ax = plt.subplots(figsize=(9, 4.6))
     ax.bar(res["method"], res["mean_auc"], yerr=res["sd"], capsize=3,
@@ -206,10 +149,6 @@ def main() -> None:
     ax.legend()
     plt.setp(ax.get_xticklabels(), rotation=30, ha="right", fontsize=8)
     fig.tight_layout()
-    fig.savefig(os.path.join(OUT, "stratified_model.png"), dpi=140)
+    fig.savefig(os.path.join(paths.OUT, "stratified_model.png"), dpi=140)
     plt.close(fig)
     print("\nWrote outputs/stratified_model.csv, stratified_report.md, stratified_model.png")
-
-
-if __name__ == "__main__":
-    main()

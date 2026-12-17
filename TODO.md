@@ -14,6 +14,11 @@ Living task list for the hiv_research project. Update on every work session.
 - [ ] `docs/RESULTS.md` synthesising all findings to date.
 
 ## Done
+- [x] **Project restructure: `src/lib/` + one entry point.** Shared helpers moved
+      into `src/lib/` (paths, io, align, env, structure, stats, modeling, dms,
+      plotting); tracks expose `run(...)` and the CLI lives only in
+      `src/main.py` (`python -m src.main <track> [options]`). No track imports
+      another track. Tests updated; `pytest -q` green.
 - [x] **Track 1d anti-correlation debug loop.** No code/alignment/label-order bug:
       mapping is 1-based and monotonic, labels are paired with sequences
       (identity gap z +21/+11), positive sets are antibody-specific (Jaccard

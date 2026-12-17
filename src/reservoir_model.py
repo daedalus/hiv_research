@@ -12,7 +12,7 @@ strategies under identical assumptions, not in predicting absolute rebound
 times.
 
 Usage:
-    python -m src.reservoir_model
+    python -m src.main reservoir_model
 Outputs:
     outputs/reservoir_summary.csv, outputs/reservoir_timeseries.csv,
     outputs/reservoir_model.png
@@ -25,7 +25,7 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 from scipy.integrate import solve_ivp
 
-OUT = os.path.join(os.path.dirname(__file__), "..", "outputs")
+from .lib import paths, plotting
 
 # initial condition vector order: [T, L, I, V]
 NAMES = ["T", "L", "I", "V"]
@@ -51,7 +51,7 @@ class Params:
 
 
 def rhs(t, y, P: Params):
-    T, L, I, V = y
+    T, L, infected, V = y
     T = max(T, 0.0)
     V = max(V, 0.0)
     inf_eff = (1.0 - P.art) * P.k * T * V          # ART blocks new infection
@@ -59,8 +59,8 @@ def rhs(t, y, P: Params):
     killI = P.deltaI + P.kill_boost
     dT = P.lam - P.dT * T - P.k * T * V
     dL = P.alpha * inf_eff - P.deltaL * L - react - P.edit * L
-    dI = (1.0 - P.alpha) * inf_eff + react - killI * I - P.edit * I
-    dV = P.p * I - P.c * V
+    dI = (1.0 - P.alpha) * inf_eff + react - killI * infected - P.edit * infected
+    dV = P.p * infected - P.c * V
     return [dT, dL, dI, dV]
 
 
@@ -132,15 +132,15 @@ def run_scenario(sc: Scenario) -> dict:
     }
 
 
-def main() -> None:
-    os.makedirs(OUT, exist_ok=True)
+def run() -> None:
+    paths.ensure_dir(paths.OUT)
     results = [run_scenario(sc) for sc in SCENARIOS]
 
     # summary csv
     keys = ["scenario", "setpoint_V", "setpoint_CD4", "reservoir_on_ART",
             "reservoir_after_cure", "reservoir_log10_reduction_vs_ART",
             "rebound_day_after_ATI"]
-    with open(os.path.join(OUT, "reservoir_summary.csv"), "w") as fh:
+    with open(os.path.join(paths.OUT, "reservoir_summary.csv"), "w") as fh:
         fh.write(",".join(keys) + "\n")
         for r in results:
             row = []
@@ -150,7 +150,7 @@ def main() -> None:
             fh.write(",".join(row) + "\n")
 
     # long timeseries (phase C+D) for plotting / reuse
-    with open(os.path.join(OUT, "reservoir_timeseries.csv"), "w") as fh:
+    with open(os.path.join(paths.OUT, "reservoir_timeseries.csv"), "w") as fh:
         fh.write("scenario,phase,day,CD4,latent,infected,virus\n")
         for r in results:
             for phase, key in (("cure", "_phaseC"), ("ATI", "_phaseD")):
@@ -160,9 +160,7 @@ def main() -> None:
                              f"{Y[0,j]:.4g},{Y[1,j]:.4g},{Y[2,j]:.4g},{Y[3,j]:.4g}\n")
 
     # plot
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+    plt = plotting.pyplot()
 
     fig, axes = plt.subplots(1, 2, figsize=(13, 4.5))
     for r in results:
@@ -180,7 +178,7 @@ def main() -> None:
     axes[1].set_title("Latent reservoir after ATI")
     axes[0].legend(fontsize=7)
     fig.tight_layout()
-    fig.savefig(os.path.join(OUT, "reservoir_model.png"), dpi=140)
+    fig.savefig(os.path.join(paths.OUT, "reservoir_model.png"), dpi=140)
     plt.close(fig)
 
     print(f"{'scenario':18s} {'res_on_ART':>11s} {'res_after':>11s} "
@@ -190,7 +188,3 @@ def main() -> None:
               f"{r['reservoir_after_cure']:11.3g} "
               f"{r['reservoir_log10_reduction_vs_ART']:7.2f} "
               f"{r['rebound_day_after_ATI']:10.1f}")
-
-
-if __name__ == "__main__":
-    main()

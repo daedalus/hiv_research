@@ -19,7 +19,7 @@ For combinations of size k we report:
   - durability_score = coverage * escape_resilience
 
 Usage:
-    python -m src.bnab_coverage
+    python -m src.main bnab_coverage
 Outputs:
     outputs/bnab_matrix.csv, outputs/bnab_ranking.csv, outputs/bnab_coverage.png
 """
@@ -31,7 +31,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-OUT = os.path.join(os.path.dirname(__file__), "..", "outputs")
+from .lib import paths, plotting
 
 CLASSES = ["CD4bs", "V2 apex", "V3 glycan", "MPER", "gp120-gp41 interface"]
 # probability a strain carries an intact epitope for each class
@@ -140,9 +140,7 @@ def rank_all(panel: Panel, k: int, top: int = 10) -> list[dict]:
 
 
 def plot(panel: Panel, path: str) -> None:
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+    plt = plotting.pyplot()
 
     fig, axes = plt.subplots(1, 2, figsize=(13, 4.5))
     # breadth per bnAb grouped by class
@@ -179,16 +177,16 @@ def plot(panel: Panel, path: str) -> None:
     plt.close(fig)
 
 
-def main() -> None:
-    os.makedirs(OUT, exist_ok=True)
+def run() -> None:
+    paths.ensure_dir(paths.OUT)
     panel = synth_panel()
-    save_matrix(panel, os.path.join(OUT, "bnab_matrix.csv"))
-    plot(panel, os.path.join(OUT, "bnab_coverage.png"))
+    save_matrix(panel, os.path.join(paths.OUT, "bnab_matrix.csv"))
+    plot(panel, os.path.join(paths.OUT, "bnab_coverage.png"))
 
     rows = []
     for k in range(1, 5):
         rows.extend(rank_all(panel, k, top=5))
-    with open(os.path.join(OUT, "bnab_ranking.csv"), "w") as fh:
+    with open(os.path.join(paths.OUT, "bnab_ranking.csv"), "w") as fh:
         fh.write("k,combo,coverage,covered,escape_resilience,durability_score\n")
         for r in rows:
             fh.write(f"{r['k']},{r['combo']},{r['coverage']:.4f},{r['covered']},"
@@ -200,7 +198,3 @@ def main() -> None:
         for r in rank_all(panel, k, top=3):
             print(f"  cov={r['coverage']:.2f} resilience={r['escape_resilience']:.2f} "
                   f"dur={r['durability_score']:.2f}  {r['combo']}")
-
-
-if __name__ == "__main__":
-    main()

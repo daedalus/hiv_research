@@ -1,48 +1,55 @@
-"""Fast, network-free unit tests for the four research tracks.
+"""Fast, network-free unit tests for the research tracks and the entry point.
 
 Run from the project root:  pytest -q
 """
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from src import bnab_coverage as bc
 from src import env_conservation as ec
+from src import env_vulnerability as ev
+from src import escape_validation as esv
+from src import main as cli
 from src import reservoir_model as rm
+from src import stratified_model as sm
+from src import vulnerability_model as vm
+from src.lib import align, dms, env, modeling, stats
 
 
 # ---------------------------------------------------------------- Track 1
 def test_region_of_known_sites():
-    assert "V2 apex" in ec.region_of(170)
-    assert "MPER (gp41)" in ec.region_of(670)
-    assert ec.region_of(50) == "gp120" or ec.region_of(50) == "other"
+    assert "V2 apex" in env.region_of(170)
+    assert "MPER (gp41)" in env.region_of(670)
+    assert env.region_of(50) == "gp120" or env.region_of(50) == "other"
 
 
 def test_map_to_reference_identity():
-    aligner = ec.make_aligner()
+    aligner = align.make_aligner()
     ref = "MKTAYIAKQRQISFVKSHFSRQ"
-    m = ec.map_to_reference(aligner, ref, ref)
+    m = align.map_to_reference(aligner, ref, ref)
     assert set(m) == set(range(len(ref)))
     assert all(m[i] == ref[i] for i in range(len(ref)))
 
 
 def test_map_to_reference_with_insertion():
-    aligner = ec.make_aligner()
+    aligner = align.make_aligner()
     ref = "MKTAYIAKQRQISFVKSHFSRQ"
     query = "MKTAYIAKQRQQISFVKSHFSRQ"  # one extra Q
-    m = ec.map_to_reference(aligner, ref, query)
+    m = align.map_to_reference(aligner, ref, query)
     # every reference position should be mapped, none lost
     assert len(m) == len(ref)
 
 
 def test_sanitize_replaces_unknown():
-    assert ec.sanitize("MKTAUJ") == "MKTAXX"
+    assert align.sanitize("MKTAUJ") == "MKTAXX"
 
 
 def test_summarize_shapes():
-    stats = [ec.PositionStat(1, "M", 10, 1.0, 0.0, "V1/V2 loop"),
-             ec.PositionStat(2, "K", 10, 0.5, 1.0, "V1/V2 loop")]
-    s = ec.summarize(stats)
+    stats_ = [env.PositionStat(1, "M", 10, 1.0, 0.0, "V1/V2 loop"),
+              env.PositionStat(2, "K", 10, 0.5, 1.0, "V1/V2 loop")]
+    s = ec.summarize(stats_)
     assert s["V1/V2 loop"]["n_positions"] == 2
     assert abs(s["V1/V2 loop"]["mean_frac_identical"] - 0.75) < 1e-9
 
@@ -102,12 +109,9 @@ def test_synth_panel_shape_and_determinism():
 
 
 # ---------------------------------------------------------------- Track 1b
-from src import env_vulnerability as ev
-
-
 def test_map_struct_to_ref_identity():
     ref = "MKTAYIAKQRQISFVKSHFSRQ"
-    m = ev.map_struct_to_ref(ref, ref)
+    m = align.map_struct_to_ref(ref, ref)
     assert [m[i] for i in range(len(ref))] == list(range(len(ref)))
 
 
@@ -130,27 +134,21 @@ def test_build_profiles_shape():
 
 
 # ---------------------------------------------------------------- Track 1c
-from src import validate_epitopes as ve
-
-
 def test_auc_perfect_and_reversed():
     y = np.array([1, 1, 0, 0])
-    assert ve.auc(np.array([3.0, 2.0, 1.0, 0.0]), y) == 1.0
-    assert ve.auc(np.array([0.0, 1.0, 2.0, 3.0]), y) == 0.0
+    assert stats.rank_auc(np.array([3.0, 2.0, 1.0, 0.0]), y) == 1.0
+    assert stats.rank_auc(np.array([0.0, 1.0, 2.0, 3.0]), y) == 0.0
 
 
 def test_env_chain_map_accepts_env_and_rejects_other():
     ref = "MKTAYIAKQRQISFVKSHFSRQDILDLWIYHTQGYFPQ" * 5  # 200 aa
-    m = ve.env_chain_map(ref, ref)
+    m = align.env_chain_map(ref, ref)
     assert m is not None and len(m) == len(ref)
     other = "W" * 200
-    assert ve.env_chain_map(ref, other) is None
+    assert align.env_chain_map(ref, other) is None
 
 
 # ---------------------------------------------------------------- Track 1d
-from src import escape_validation as esv
-
-
 def test_parse_hxb2():
     assert esv.parse_hxb2("459_G") == 459
     assert esv.parse_hxb2("414A_I") == 414
@@ -159,7 +157,7 @@ def test_parse_hxb2():
 
 def test_bh_qvalues_bounds_and_monotone():
     p = np.array([0.001, 0.01, 0.2, 0.9, 1.0])
-    q = esv.bh_qvalues(p)
+    q = stats.bh_qvalues(p)
     assert np.all(q >= p - 1e-12)
     assert np.all(q <= 1.0 + 1e-12)
     assert (np.diff(q[np.argsort(p)]) >= -1e-12).all()
@@ -173,9 +171,6 @@ def test_evaluate_perfect_ranking():
 
 
 # ---------------------------------------------------------------- Track 1e
-from src import dms_validation as dv
-
-
 def test_numbering_parses_insertion_codes(tmp_path):
     import pandas as pd
     p = tmp_path / "n.csv"
@@ -183,18 +178,15 @@ def test_numbering_parses_insertion_codes(tmp_path):
                   "reference_site": ["4", "4a", "10"],
                   "reference_wt": ["A", "A", "K"],
                   "region": ["gp120", "gp120", "gp41"]}).to_csv(p, index=False)
-    out = dv.numbering(str(p), "reference_site")
+    out = dms.numbering(str(p))
     assert list(out["hxb2_pos"]) == [4, 4, 10]
 
 
 # ---------------------------------------------------------------- Track 1f
-from src import stratified_model as sm
-
-
 def test_rank_auc_perfect_reversed_ties():
-    assert sm.rank_auc(np.array([3, 2, 1, 0]), np.array([1, 1, 0, 0])) == 1.0
-    assert sm.rank_auc(np.array([0, 1, 2, 3]), np.array([1, 1, 0, 0])) == 0.0
-    assert sm.rank_auc(np.ones(4), np.array([1, 1, 0, 0])) == 0.5
+    assert stats.rank_auc(np.array([3, 2, 1, 0]), np.array([1, 1, 0, 0])) == 1.0
+    assert stats.rank_auc(np.array([0, 1, 2, 3]), np.array([1, 1, 0, 0])) == 0.0
+    assert stats.rank_auc(np.ones(4), np.array([1, 1, 0, 0])) == 0.5
 
 
 def test_stratified_rank_orders_within_stratum():
@@ -217,8 +209,8 @@ def test_exposure_residual_orthogonal():
 def test_fit_logistic_separable():
     X = np.array([[-2.0], [-1.0], [1.0], [2.0]])
     y = np.array([0, 0, 1, 1])
-    w = sm.fit_logistic(X, y, l2=0.1)
-    p = sm.predict_logistic(w, X)
+    w = modeling.fit_logistic(X, y, l2=0.1)
+    p = modeling.predict_logistic(w, X)
     assert (p[:2] < 0.5).all() and (p[2:] > 0.5).all()
 
 
@@ -226,14 +218,14 @@ def test_fit_logistic_no_oracle_on_random_labels():
     rng = np.random.default_rng(1)
     X = rng.normal(size=(60, 2))
     y = rng.integers(0, 2, 60)
-    p = sm.predict_logistic(sm.fit_logistic(X, y), X)
+    p = modeling.predict_logistic(modeling.fit_logistic(X, y), X)
     assert ((p > 0.5) == y).mean() < 0.9
 
 
 def test_antibody_labels_top_quartile():
     import pandas as pd
     s = pd.Series([1, 2, 3, 4, 5, 6, 7, 8.0])
-    mask, y = sm.antibody_labels(s)
+    mask, y = modeling.antibody_labels(s)
     assert mask.all()
     assert list(y) == [0] * 6 + [1] * 2
 
@@ -245,40 +237,37 @@ def test_regression_constant_exposure_stratum():
 
 
 # ---------------------------------------------------------------- Track 1g
-from src import vulnerability_model as vm
-
-
 def test_parse_positions_variants():
-    assert vm.parse_positions("V245L,G123A") == [245, 123]
-    assert vm.parse_positions("V245L") == [245]
-    assert vm.parse_positions("") == []
-    assert vm.parse_positions("nan") == []
+    assert dms.parse_positions("V245L,G123A") == [245, 123]
+    assert dms.parse_positions("V245L") == [245]
+    assert dms.parse_positions("") == []
+    assert dms.parse_positions("nan") == []
 
 
 def test_antibody_from_path():
     p = "x/B-231011-rescue_6_ultra-10-1074-2/B-231011-rescue_6_ultra-10-1074-10.0-2_prob_escape.csv"
-    assert vm.antibody_from_path(p) == "10-1074"
+    assert dms.antibody_from_path(p) == "10-1074"
     p2 = "x/B-241206-rescue_8-PGT128-1/B-241206-rescue_8-PGT128-9.0-1_prob_escape.csv"
-    assert vm.antibody_from_path(p2) == "PGT128"
+    assert dms.antibody_from_path(p2) == "PGT128"
 
 
 def test_bootstrap_ci_degenerate_and_empty():
-    lo, hi = vm.bootstrap_ci([0.7, 0.7, 0.7])
+    lo, hi = stats.bootstrap_ci([0.7, 0.7, 0.7])
     assert np.isclose(lo, 0.7) and np.isclose(hi, 0.7)
-    lo, hi = vm.bootstrap_ci([])
+    lo, hi = stats.bootstrap_ci([])
     assert np.isnan(lo) and np.isnan(hi)
 
 
 def test_bootstrap_ci_brackets_mean():
     rng = np.random.default_rng(3)
     vals = rng.uniform(0.4, 0.9, size=20)
-    lo, hi = vm.bootstrap_ci(vals, n_boot=500, seed=3)
+    lo, hi = stats.bootstrap_ci(vals, n_boot=500, seed=3)
     assert lo <= vals.mean() <= hi
     assert lo < hi
 
 
 def test_bootstrap_ci_ignores_nan():
-    lo, hi = vm.bootstrap_ci([0.5, np.nan, 0.5, 0.5])
+    lo, hi = stats.bootstrap_ci([0.5, np.nan, 0.5, 0.5])
     assert lo == hi == 0.5
 
 
@@ -288,3 +277,39 @@ def test_feature_matrix_columns():
     X = vm.feature_matrix(U)
     assert X.shape == (2, 2)
     assert np.allclose(X[:, 0], [0.1, 0.5])
+
+
+# ---------------------------------------------------------------- Entry point
+def test_cli_every_track_has_a_subcommand():
+    parser = cli.build_parser()
+    for track in cli.HELP:
+        assert parser.parse_args([track]).track == track
+
+
+def test_cli_forwards_track_options():
+    parser = cli.build_parser()
+    a = parser.parse_args(["env_conservation", "--n", "5", "--offline"])
+    assert (a.n, a.offline) == (5, True)
+    d = parser.parse_args(["env_conservation"])
+    assert (d.n, d.offline) == (150, False)
+    v = parser.parse_args(["validate_epitopes", "--n-structures", "3"])
+    assert v.n_structures == 3
+
+
+def test_cli_rejects_unknown_track():
+    with pytest.raises(SystemExit):
+        cli.build_parser().parse_args(["not_a_track"])
+
+
+def test_cli_dispatches_without_options(monkeypatch):
+    calls = {}
+    monkeypatch.setattr(bc, "run", lambda **kw: calls.update(kw))
+    cli.main(["bnab_coverage"])
+    assert calls == {}
+
+
+def test_cli_dispatch_forwards_options(monkeypatch):
+    calls = {}
+    monkeypatch.setattr(ec, "run", lambda **kw: calls.update(kw))
+    cli.main(["env_conservation", "--n", "5", "--offline"])
+    assert calls == {"n": 5, "offline": True}
