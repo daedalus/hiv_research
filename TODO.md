@@ -45,6 +45,12 @@ Living task list for the hiv_research project. Update on every work session.
       needs branch and bound with a durability upper bound; only then can the
       saturation point of the durability curve be certified.
 ## Done
+- [x] **CATNAP censoring sensitivity (2026-12-18).**
+      `tools/catnap_censoring_sensitivity.py` + `tests/test_catnap_censoring.py` (3):
+      784/166,089 IC50s have bounds that cannot decide the hit call; the
+      pessimistic imputation moves the class-redundancy contrast only
+      -0.0272 -> -0.0278 (control reproduced). Class-level result robust;
+      PGDM1406/1403 breadths are effectively unmeasured (up to 0.85 shift).
 - [x] **TLA+ model for Track 1c (2026-12-18).**
       `formal/EpitopeContacts.tla` + `EpitopeContactsPanel`: the Env/antibody
       chain partition and contact extraction of `src/lib/structure.py`.
