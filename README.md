@@ -51,6 +51,7 @@ docs/
   VALIDATION_LOG.md     # before/after evidence for statistical changes
   bug_classes.md        # recurring pipeline/statistics bug patterns
   AB_LEDGER.md          # run-level A/B verdicts, append-only
+  public_hiv_data_sources.md  # catalogue of public HIV/AIDS databases and access models
 formal/
   Coverage.tla          # TLA+ specification of the bnAb coverage/durability logic
   CoveragePanel*.tla    # concrete panels model-checked by TLC
@@ -62,6 +63,8 @@ tools/
   tla_extract.py        # extracts a TLA+ model from a marked class and checks it with TLC
   fetch_hivoligodb.py   # caches the HIVoligoDB SQLite catalogue under data/hivoligodb/
   hivoligodb_analysis.py # cross-checks it against Track 1 Env conservation
+  fetch_hivdb.py        # caches Stanford HIVdb genotype-phenotype tables under data/hivdb/
+  fetch_unaids.py       # caches the newest UNAIDS AIDSinfo downloads under data/unaids/
 outputs/                # generated CSVs, figures, dashboard
 tests/
   test_units.py         # fast, network-free unit tests
@@ -89,6 +92,9 @@ python -m src.main reservoir_model
 python -m src.main bnab_coverage
 python -m src.main trial_pipeline
 python -m src.main hiv_fusion_detect --summary <summary> --truth <truth.csv> --tab <annotation.tab>
+python tools/fetch_hivdb.py               # Stanford HIVdb phenotype tables (once)
+python tools/fetch_unaids.py --list       # available UNAIDS AIDSinfo downloads
+python tools/fetch_unaids.py              # latest UNAIDS estimates (once)
 pytest -q                                 # or: make test (CI runs the same)
 formal/run_tlc.sh                         # TLA+ model check (CI runs it too; needs java)
 ```
@@ -376,8 +382,10 @@ yields zero calls and zero false positives.
 On real patient-derived CD4 T cells (GSE126230 SortSeq, run SRR8545439),
 HIV-1 reads align to the HIV-aware reference (605 per 1M mapped reads), but no
 HIV-host chimeric reads were found: 0 in 2M split-aligned reads, and 0 among
-3,015 HIV-associated reads by minimap2 SA tags, by disjoint host/HIV interval
-analysis, or as JAFFA candidates. The negative is consistent with these
+3,015 HIV-associated reads by minimap2 SA tags or by disjoint host/HIV interval
+analysis. (JAFFA on that subset crashed on a transcriptome/annotation mismatch
+and is excluded; the mismatch is fixed and the rerun is recorded separately.)
+The negative is consistent with these
 junctions being rare enough to require the study's full 71-sample depth; it is
 not evidence of absence.
 

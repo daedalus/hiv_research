@@ -79,7 +79,18 @@ Living task list for the hiv_research project. Update on every work session.
       produces integer sequences: look them up on OEIS and assert the known
       terms; catches off-by-one enumeration bugs hand-written tests miss.
 
+- [ ] Automate the remaining public-source fetchers: LANL bulk sequence
+      downloads (live site under maintenance, blocker 18) and PEPFAR Spotlight
+      (its datasets page is a JS app; only direct media URLs work).
+
 ## Done
+- [x] **Public HIV/AIDS data catalogue + fetchers (2026-12-18).**
+      `docs/public_hiv_data_sources.md` catalogues the sequence, immunology,
+      resistance, cohort, surveillance, omics and reagent resources with their
+      access models; `tools/fetch_hivdb.py` caches the Stanford HIVdb
+      genotype-phenotype tables and `tools/fetch_unaids.py` the newest UNAIDS
+      AIDSinfo zips, both verified live; tests
+      `tests/test_fetch_public_hiv_data.py` (13 network-free checks).
 - [x] **Decorator vocabulary verified (no code gap).** `tools/tla.py` is identical
       to the sibling repos' decorator module and the extractor reads the same
       attributes; pinned by `test_extract_reads_full_decorator_vocabulary`

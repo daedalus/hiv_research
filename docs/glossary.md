@@ -115,6 +115,18 @@ No entry here is a clinical claim.
 | **differential test** | Cross-check two implementations of the same semantics against each other over random inputs (`tests/test_spec_consistency.py`: Python vs. the TLA+ operators transcribed by hand). |
 | **regression test** | A test named `test_regression_<description>` pinned to a bug that was actually fixed. |
 
+## Public data resources
+
+| Term | Meaning |
+|---|---|
+| **LANL HIV Databases** | Los Alamos HIV sequence, immunology, neutralization (CATNAP) and vaccine-trial databases; the sequence archive is the reference for subtype and CRF nomenclature. |
+| **HIVdb** | Stanford HIV Drug Resistance Database: curated genotype-treatment, genotype-phenotype and in-vitro selection data plus interpretation algorithms. `tools/fetch_hivdb.py` caches the genotype-phenotype TSVs under `data/hivdb/`. |
+| **UNAIDS AIDSinfo** | UNAIDS portal for global HIV estimates, databooks and country indicators; `tools/fetch_unaids.py` caches the newest zip per dataset under `data/unaids/`. |
+| **PHIA** | Population-based HIV Impact Assessment: nationally representative household surveys measuring HIV prevalence, incidence, viral load suppression, ARV detection and transmitted resistance. |
+| **PEPFAR / MER / DATIM** | US global AIDS programme and its Monitoring, Evaluation and Reporting indicators, collected in the DATIM DHIS2 system; Panorama Spotlight publishes a public subset. |
+| **TESSy** | The European Surveillance System at ECDC, holding HIV/AIDS case data reported by European countries; the annual ECDC/WHO-Europe reports are public. |
+| **AACT** | Aggregate Analysis of ClinicalTrials.gov: the entire registry as a daily relational database for trial-landscape queries. |
+
 ## Project vocabulary, labels and files
 
 | Term | Meaning |
