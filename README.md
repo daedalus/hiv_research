@@ -325,8 +325,12 @@ bnAbs, where it is exactly the class model and remains non-robust (0.0165 vs
 shuffled 0.0162-0.0168). Per-strain Env features do not explain which viruses
 resist: across 1,350 CATNAP strains PNGS count has rho +0.04 with resistance
 (powered for 0.08), Env length +0.16 but only +0.09 at >=50 bnAbs, and the
-subtype difference vanishes at that depth (`tools/strain_features.py`). The
-ranking runs on the synthetic panel until a ranking subset is chosen.
+subtype difference vanishes at that depth (`tools/strain_features.py`).
+Antibody sequence features: VH length associates with breadth (rho +0.22,
+p = 1e-4, n = 663; +0.22 after clonal de-duplication, within-class mean
++0.31), while CDR3 lengths do not (VH +0.06, VL -0.11) - exploratory and
+correlational, not a mechanism (`tools/antibody_features.py`). The ranking
+runs on the synthetic panel until a ranking subset is chosen.
 `resistance_bounds()` adds resistance-aware coverage: given the fraction of
 circulating strains resistant to each bnAb (e.g. CAPRISA 012C), it brackets
 expected coverage between independent resistance (optimistic) and fully shared
@@ -418,7 +422,7 @@ model-checks its invariants with TLC.
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 64 experimental hypotheses (92 ledger rows; the rest are
+  exploratory: 66 experimental hypotheses (94 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they
