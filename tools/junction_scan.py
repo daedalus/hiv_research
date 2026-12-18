@@ -90,6 +90,9 @@ def main():
     ap.add_argument("--combined-ref", required=True, help="host+HIV transcriptome FASTA")
     ap.add_argument("--tab", required=True, help="annotation .tab")
     ap.add_argument("--out", required=True, help="output gene-pair counts CSV")
+    ap.add_argument("--threads", type=int, default=8, help="alignment threads (lower = less RAM)")
+    ap.add_argument("--index-cap", default=None,
+                    help="minimap2 -I value (e.g. 1G) to cap reference index RAM")
     args = ap.parse_args()
     os.makedirs(args.workdir, exist_ok=True)
     w = args.workdir
@@ -101,7 +104,7 @@ def main():
         sam = os.path.join(w, f"mate{mate}_hivlocal.sam")
         if not done(sam):
             tmp = sam + ".tmp"
-            shell(f"zcat {reads} | {tools}/bowtie2 --local -p 8 -x {args.hiv_index} "
+            shell(f"zcat {reads} | {tools}/bowtie2 --local -p {args.threads} -x {args.hiv_index} "
                   f"-U - --no-unal -S {tmp}", os.path.join(w, f"mate{mate}.log"))
             os.replace(tmp, sam)
             finish(sam)
@@ -122,7 +125,8 @@ def main():
     sub_sam = os.path.join(w, "subset.minimap2.sam")
     if not done(sub_sam):
         tmp = sub_sam + ".tmp"
-        shell(f"zcat {sub1} {sub2} | {tools}/minimap2 -t 8 -x sr -a --secondary=no "
+        cap = f"-I {args.index_cap} " if args.index_cap else ""
+        shell(f"zcat {sub1} {sub2} | {tools}/minimap2 -t {args.threads} {cap}-x sr -a --secondary=no "
               f"{args.combined_ref} - > {tmp}", os.path.join(w, "minimap2.log"))
         os.replace(tmp, sub_sam)
         finish(sub_sam)
