@@ -69,6 +69,7 @@ tools/
   bnab_identifiability.py # exact CATNAP cocktail optima and identifiability checks
   reservoir_exact.py    # exact extinction probabilities for the reservoir model
   cure_frontier.py      # exact 50% cure frontier over intervention parameters
+  catnap_transfer.py    # held-out transfer structure of the CATNAP panel
   hivdb_mutation_effects.py # conditional mutation effects in the HIVdb phenotype data
 outputs/                # generated CSVs, figures, dashboard
 tests/
@@ -104,6 +105,7 @@ python tools/fetch_unaids.py              # latest UNAIDS estimates (once)
 python tools/bnab_identifiability.py      # exact CATNAP cocktail search (needs data/catnap)
 python tools/reservoir_exact.py           # exact Track 2 extinction (no SSA noise)
 python tools/cure_frontier.py             # exact 50% cure frontier over interventions
+python tools/catnap_transfer.py           # held-out strain/bnAb transfer on CATNAP
 pytest -q                                 # or: make test (CI runs the same)
 formal/run_tlc.sh                         # TLA+ model check (CI runs it too; needs java)
 ```
@@ -421,7 +423,11 @@ certifies those durability winners, but the cover number is not identifiable:
 a 300-rep strain bootstrap gives k*=2 in 64% (2025) and 77% (2020) of
 resamples with only 2-3 pivotal strains, while the durability optimum itself
 is sharply isolated (1 triple within 0.005 in 2025) - so optimise durability
-rather than chase full coverage.
+rather than chase full coverage. Transfer is asymmetric: breadth measured on
+half the strains predicts the other half at AUC 0.90 (10 strains recover the
+ranking at rho 0.95), while strain difficulty predicts held-out bnAbs at only
+0.59 - breadth is portable, strain resistance is bnAb-specific
+(`tools/catnap_transfer.py`).
 
 **Track 4 - Trial dashboard.** Curates the 2026 HVTN/IAVI/ACTG pipeline into a
 queryable table and produces a markdown briefing plus charts. Counts are
@@ -530,7 +536,7 @@ model-checks its invariants with TLC.
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 100 experimental hypotheses (128 ledger rows; the rest are
+  exploratory: 101 experimental hypotheses (129 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they

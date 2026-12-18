@@ -1,0 +1,79 @@
+"""Network-free tests for the CATNAP transfer tool in tools/."""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT / "tools") not in sys.path:
+    sys.path.insert(0, str(ROOT / "tools"))
+
+import catnap_transfer as ct  # noqa: E402
+
+# perfectly nested: row i hits a prefix of the strains
+NESTED = np.array([[1, 1, 1, 1],
+                   [1, 1, 1, 0],
+                   [1, 1, 0, 0],
+                   [1, 0, 0, 0]], bool)
+CHECKER = np.array([[1, 0, 1, 0],
+                    [0, 1, 0, 1],
+                    [1, 0, 1, 0],
+                    [0, 1, 0, 1]], bool)
+
+
+def test_score_labels_hand_computed():
+    # one train strain, one held-out strain: breadth [1, 0] vs labels [0, 1]
+    hit = np.array([[1, 0], [0, 1]], bool)
+    scores, labels = ct.score_labels(hit, 1, np.array([0]), np.array([1]))
+    assert scores.tolist() == [1.0, 0.0] and labels.tolist() == [0, 1]
+    # axis 0: difficulty [1, 0] repeated over the held-out bnAb
+    scores, labels = ct.score_labels(hit, 0, np.array([0]), np.array([1]))
+    assert scores.tolist() == [1.0, 0.0] and labels.tolist() == [0, 1]
+
+
+def test_half_split_is_a_partition():
+    a, b = ct.half_split(9, np.random.default_rng(0))
+    assert len(a) == 4 and len(b) == 5
+    assert sorted(a.tolist() + b.tolist()) == list(range(9))
+
+
+def test_transfer_auc_exact_on_a_two_by_two():
+    hit = np.array([[1, 0], [0, 1]], bool)
+
+    class FixedRng:
+        def permutation(self, n):
+            return np.arange(n)
+
+    # train strain 0, held-out strain 1: breadth [1, 0] vs labels [0, 1]
+    assert ct.transfer_auc(hit, 1, FixedRng()) == pytest.approx(0.0)
+    # train bnAb 0, held-out bnAb 1: difficulty [1, 0], labels [0, 1] -> AUC 0
+    assert ct.transfer_auc(hit, 0, FixedRng()) == pytest.approx(0.0)
+
+
+def test_nested_matrix_transfers_better_than_checkerboard():
+    nested = np.mean([ct.transfer_distribution(NESTED, axis, 50, seed=1).mean()
+                      for axis in (0, 1)])
+    checker = np.mean([ct.transfer_distribution(CHECKER, axis, 50, seed=1).mean()
+                       for axis in (0, 1)])
+    assert nested > 0.65
+    assert 0.2 < checker < 0.5   # a modular matrix is anti-predictive
+    assert nested > checker
+
+
+def test_shuffled_scores_are_at_chance():
+    values = ct.transfer_distribution(NESTED, 1, 100, seed=2, shuffle=True)
+    assert values.mean() == pytest.approx(0.5, abs=0.05)
+
+
+def test_compression_rho_is_one_for_a_nested_matrix():
+    rng = np.random.default_rng(0)
+    assert 0.9 < ct.compression_rho(NESTED, 2, rng) <= 1.0
+
+
+def test_distributions_are_seeded():
+    first = ct.transfer_distribution(NESTED, 1, 20, seed=7)
+    assert np.array_equal(first, ct.transfer_distribution(NESTED, 1, 20, seed=7))
+    assert not np.array_equal(first, ct.transfer_distribution(NESTED, 1, 20, seed=8))

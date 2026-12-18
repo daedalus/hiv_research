@@ -46,6 +46,15 @@ Living task list for the hiv_research project. Update on every work session.
       needs branch and bound with a durability upper bound; only then can the
       saturation point of the durability curve be certified.
 ## Done
+- [x] **CATNAP transfer structure (2026-12-18).**
+      `tools/catnap_transfer.py` + `tests/test_catnap_transfer.py` (7): on the
+      common panel, bnAb breadth measured on half the strains predicts the
+      other half at AUC 0.899 (2025) / 0.906 (2020), while strain difficulty
+      predicts held-out bnAbs at only 0.590 / 0.586 (null 0.500). Ten strains
+      reproduce the full-panel bnAb ranking at Spearman 0.946 / 0.950. The
+      asymmetry replicates: breadth is portable across strains, strain
+      resistance is bnAb-specific. Individual-level ATI validation is blocked
+      (ROAD_BLOCKERS 22: ACTG agreement, reCAPTCHA, Dryad 403).
 - [x] **Cure-probability frontier (2026-12-18).**
       `tools/cure_frontier.py` + `tests/test_cure_frontier.py` (5): 72-point
       intervention grid with the exact body-scale extinction. The 730-day 50%

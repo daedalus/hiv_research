@@ -12,8 +12,8 @@ readings), **illustrative** (model-dependent, not a measurement).
 Multiplicity caveat: the hypotheses were tested sequentially, each conditioned
 on the previous outcome, with no family-wise or FDR control across the ledger.
 "Proved" means a controlled test held, not a corrected discovery; the chance
-that some claim reached p < 0.05 across the 100 experimental hypotheses
-(128 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
+that some claim reached p < 0.05 across the 101 experimental hypotheses
+(129 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
 (`kind=literature`) are lookups, not tests run here.
 
 Evidence stage (`stage` column): **exploratory** = the test was chosen after
@@ -179,6 +179,31 @@ What this does **not** show:
   alleles.
 - Many candidates have fewer than 5 carriers per fold, so their held-out
   validation is not computable (reported as nan, never as zero).
+
+## CATNAP transfer structure (2026-12-18)
+
+Question: is a bnAb's breadth, or a strain's difficulty, a portable summary
+of the other half of the panel?
+
+Method: `tools/catnap_transfer.py` on the common panel of both releases.
+Split strains (or bnAbs) in half, score each held-out cell with the half-panel
+mean, and take the rank AUC; 100 splits with percentile CIs and a
+score-shuffle null. Compression is the Spearman of m-strain breadth with the
+full-panel breadth across bnAbs.
+
+| # | Claim | Evidence | Status |
+|---|-------|----------|--------|
+| 1 | Breadth is portable across strains | AUC 0.899 [0.890, 0.908] (2025), 0.906 [0.899, 0.913] (2020), null 0.500; 10 strains give Spearman 0.946 / 0.950 with full breadth | proved |
+| 2 | Strain difficulty is not portable across bnAbs | AUC 0.590 [0.576, 0.602] / 0.586 [0.561, 0.606], null 0.500 - far below the strain axis | negative |
+| 3 | The asymmetry replicates across releases | Same ordering and nearly identical AUCs in 2020 and 2025 | proved (cumulative releases, not independent) |
+
+What this does **not** show:
+
+- Not a clinical claim: the common panel is a curated block, not a registry.
+- The 2020 and 2025 releases are cumulative, so agreement is not independent
+  measurement replication.
+- The held-out halves share bnAbs (or strains); the units are not independent
+  measurements.
 
 ## Earlier tracks (one line each; details in README.md)
 
