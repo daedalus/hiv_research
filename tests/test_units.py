@@ -522,6 +522,18 @@ def test_build_profiles_shape():
     assert (M[0] == M[1]).all()
 
 
+def test_group_stretches_merges_within_gap():
+    # consecutive candidates merge when the gap is <= 3; the boundary 3 merges
+    assert ev.group_stretches([1, 2, 5, 10, 11, 15]) == [[1, 2, 5], [10, 11], [15]]
+
+
+def test_group_stretches_edge_cases():
+    assert ev.group_stretches([]) == []
+    assert ev.group_stretches([7]) == [[7]]
+    assert ev.group_stretches([1, 4]) == [[1, 4]]    # gap exactly STRETCH_GAP
+    assert ev.group_stretches([1, 5]) == [[1], [5]]  # gap > STRETCH_GAP
+
+
 def test_dedup_by_identity_collapses_near_duplicates():
     rng = np.random.default_rng(0)
     ref = "".join(rng.choice(list("ACDEFGHIKLMNPQRSTVWY"), 300))

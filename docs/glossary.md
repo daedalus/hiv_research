@@ -45,7 +45,9 @@ No entry here is a clinical claim.
 | **SOSIP** | Soluble, cleavable, prefusion-stabilised Env trimer. 4NCO, a BG505 SOSIP, supplies the exposures used throughout Track 1. |
 | **solvent accessibility (SASA / relative SASA)** | Per-residue solvent-accessible surface area, and its normalisation to the maximum for that residue type. Used as the exposure feature. |
 | **strain** | A viral isolate. Strains are not independent samples: they carry subtype structure, which is why Track 1d stratifies by it. |
+| **stretch** | Track 1b: shortlisted positions merged when at most `STRETCH_GAP` (3) apart, transitively, and ranked by mean score. `formal/EnvRobust.tla` models the partition (I5-I9). |
 | **V1/V2, V2 apex, V3 glycan** | Hypervariable Env loops and the two epitope classes centred on them. |
+| **well-populated cluster** | A sequence cluster with at least `MIN_CLUSTER` (8) members. Only these constrain Track 1b robustness: a smaller cluster is not enough evidence to fail a position. |
 
 ## Cure strategies (Track 2)
 
@@ -109,7 +111,7 @@ No entry here is a clinical claim.
 
 | Term | Meaning |
 |---|---|
-| **TLA+** | Specification language for state machines and temporal properties (`formal/Coverage.tla`, `formal/EscapeSelection.tla`, `formal/Syscalls.tla`). |
+| **TLA+** | Specification language for state machines and temporal properties (`formal/Coverage.tla`, `formal/EscapeSelection.tla`, `formal/EnvRobust.tla`, `formal/Syscalls.tla`). |
 | **TLC** | Explicit-state model checker for TLA+, pinned by `formal/run_tlc.sh` (`TLA_VERSION`). |
 | **invariant / property** | A predicate required in every reachable state. The coverage spec checks P1-P4 over *all* antibody combinations. |
 | **P1-P4** | P1 coverage monotone in antibodies; P2 resilient coverage monotone; P3 resilient => covered; P4 resilient iff hit by >=2 distinct epitope classes. P4 justifies `durability = |Resilient| / |S|`. |

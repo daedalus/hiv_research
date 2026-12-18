@@ -21,6 +21,7 @@ import random
 import numpy as np
 
 from src import bnab_coverage as bc
+from src import env_vulnerability as ev
 from src.lib import stats
 
 
@@ -225,3 +226,163 @@ def test_bh_qvalues_monotone_with_ties():
     order = np.argsort(p, kind="stable")
     assert np.all(np.diff(q[order]) >= -1e-12)
     assert q[1] == q[2]
+
+
+# ---------------------------------------------------------------- env robustness
+def spec_cluster_inputs(ref, M, labels, min_cluster):
+    """Transcription of EnvRobust.tla's inputs from a residue matrix.
+
+    hasData is the code's `ok` (>= 3 valid sequences, reference residue known)
+    and conserved is num/den >= 17/20, compared exactly like the spec.
+    """
+    well = {c for c in set(labels.tolist())
+            if (labels == c).sum() >= min_cluster}
+    ref_code = [ev.AA_CODE.get(a, -1) for a in ref]
+    has_data, conserved = {}, {}
+    for c in well:
+        rows = M[labels == c]
+        valid = rows >= 0
+        n_valid = valid.sum(axis=0)
+        matches = (valid & (rows == ref_code)).sum(axis=0)
+        for i in range(len(ref)):
+            has_data[c, i] = bool(n_valid[i] >= 3 and ref_code[i] >= 0)
+            conserved[c, i] = bool(has_data[c, i]
+                                   and matches[i] * 20 >= 17 * n_valid[i])
+    return well, has_data, conserved
+
+
+def spec_shortlist(ref, M, labels, exposure, min_cluster=None,
+                   exposed_thresh=None):
+    """Transcription of ShortlistOf(well) in EnvRobust.tla."""
+    min_cluster = ev.MIN_CLUSTER if min_cluster is None else min_cluster
+    exposed_thresh = (ev.env.EXPOSED_THRESH if exposed_thresh is None
+                      else exposed_thresh)
+    well, has_data, conserved = spec_cluster_inputs(ref, M, labels, min_cluster)
+    out = set()
+    for i in range(len(ref)):
+        with_data = {c for c in well if has_data[c, i]}
+        if not with_data:
+            continue  # the spec's existential: no data never shortlists
+        if exposure[i] >= exposed_thresh and all(
+                conserved[c, i] for c in with_data):
+            out.add(i)
+    return out
+
+
+def spec_stretches(cand, gap):
+    """Transcription of Chain: connected components under |x - y| <= gap.
+
+    Deliberately a graph traversal, not the sequential scan the code uses.
+    """
+    cand = sorted(cand)
+    groups, seen = [], set()
+    for i in cand:
+        if i in seen:
+            continue
+        group, stack = {i}, [i]
+        while stack:
+            x = stack.pop()
+            for y in cand:
+                if y not in group and abs(x - y) <= gap:
+                    group.add(y)
+                    stack.append(y)
+        seen |= group
+        groups.append(sorted(group))
+    return sorted(groups)
+
+
+def random_residue_panel(rng, sizes=(8, 8, 8)):
+    """Random Env-like panel: ref residues, a residue-code matrix and exposure."""
+    length = rng.randint(4, 9)
+    ref = "".join(rng.choice("ARNDCQEGHILKMFPSTWYVX") for _ in range(length))
+    labels = np.repeat(np.arange(1, len(sizes) + 1), sizes)
+    ref_code = np.array([ev.AA_CODE.get(a, -1) for a in ref])
+    M = np.zeros((len(labels), length), dtype=np.int16)
+    for c in range(len(sizes)):
+        rows = np.flatnonzero(labels == c + 1)
+        noise = rng.choice([0.05, 0.4])
+        for j in range(length):
+            for row in rows:
+                r = rng.random()
+                if r < noise:
+                    M[row, j] = rng.choice([-1, -2])  # unaligned / unknown
+                elif ref_code[j] >= 0 and rng.random() < 0.85:
+                    M[row, j] = ref_code[j]
+                else:
+                    M[row, j] = rng.randrange(20)
+    exposure = [rng.random() for _ in range(length)]
+    return ref, M, labels, exposure
+
+
+def test_env_robust_matches_spec():
+    """cluster_robustness + thresholds + stretches equal the EnvRobust spec.
+
+    At an exact boundary (identity == 0.85) float rounding decides the
+    comparison, so boundary panels are skipped.
+    """
+    rng = random.Random(5)
+    checked = 0
+    for _ in range(150):
+        ref, M, labels, exposure = random_residue_panel(rng)
+        robust, _ = ev.cluster_robustness(ref, M, labels)
+        if any(abs(r - ev.env.ROBUST_THRESH) <= 1e-9
+               for r in robust if not np.isnan(r)):
+            continue  # boundary: exact and float decisions may differ
+        cand = {i for i in range(len(ref))
+                if not np.isnan(robust[i])
+                and robust[i] >= ev.env.ROBUST_THRESH
+                and exposure[i] >= ev.env.EXPOSED_THRESH}
+        assert cand == spec_shortlist(ref, M, labels, exposure)
+        assert ev.group_stretches(sorted(cand)) == \
+            spec_stretches(cand, ev.STRETCH_GAP)
+        checked += 1
+    assert checked >= 100, checked
+
+
+def test_env_robust_spec_invariants_in_python():
+    """I1, I2 and the stretch invariants I5-I9 re-checked on random panels."""
+    rng = random.Random(11)
+    for _ in range(60):
+        ref, M, labels, exposure = random_residue_panel(rng)
+        well, has_data, conserved = spec_cluster_inputs(
+            ref, M, labels, ev.MIN_CLUSTER)
+        cand = spec_shortlist(ref, M, labels, exposure)
+        for i in cand:
+            # I1: conserved in every well cluster that has data
+            assert all(conserved[c, i] for c in well if has_data[c, i])
+            # I2: data and exposure
+            assert any(has_data[c, i] for c in well)
+            assert exposure[i] >= ev.env.EXPOSED_THRESH
+        groups = spec_stretches(cand, ev.STRETCH_GAP)
+        # I5/I6: a partition of the candidates
+        assert sorted(x for g in groups for x in g) == sorted(cand)
+        assert len(groups) == len({tuple(g) for g in groups})
+        for g, h in itertools.combinations(groups, 2):
+            # I7: no edge across components
+            assert all(abs(x - y) > ev.STRETCH_GAP for x in g for y in h)
+            # I8: components are ordered intervals, never interleaved
+            assert max(g) < min(h) or max(h) < min(g)
+        # I9: consecutive members are at most GAP apart
+        for g in groups:
+            assert all(b - a <= ev.STRETCH_GAP for a, b in zip(g, g[1:]))
+
+
+def test_env_robust_empty_well():
+    """I4: no well-populated cluster gives an empty shortlist, not all-exposed."""
+    ref, M, labels, exposure = random_residue_panel(
+        random.Random(7), sizes=(3, 3))
+    robust, n_clusters = ev.cluster_robustness(ref, M, labels)
+    assert n_clusters == 0 and np.isnan(robust).all()
+    assert spec_shortlist(ref, M, labels, exposure) == set()
+    assert ev.group_stretches([]) == []
+
+
+def test_env_robust_column_with_too_few_valid_rows():
+    """A column with fewer than 3 valid rows is skipped like NaN."""
+    ref = "AAAA"
+    labels = np.array([1] * 8)
+    M = np.zeros((8, 4), dtype=np.int16)
+    M[:6, 0] = -1  # only 2 valid rows at position 0
+    robust, _ = ev.cluster_robustness(ref, M, labels)
+    assert np.isnan(robust[0]) and robust[1] == 1.0
+    assert spec_shortlist(ref, M, labels, [1.0] * 4) == {1, 2, 3}

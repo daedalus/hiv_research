@@ -43,6 +43,13 @@ Living task list for the hiv_research project. Update on every work session.
 - [ ] Consumers for the Beta-Binomial BLUP and Dirichlet-Multinomial alpha
       (library primitives today; no track needs them yet).
 ## Done
+- [x] **Track 1b selection formalized.** `formal/EnvRobust.tla`: exact-fraction
+      min over well clusters with data, the shortlist, and the stretch
+      partition; invariants I1-I9 (plain cluster monotonicity is false - a new
+      cluster can bring data - so I3 is the guarded form), `EnvRobustPanel`
+      TLC green. `group_stretches` extracted from `run()`; differential test in
+      `tests/test_spec_consistency.py` against `cluster_robustness` and a
+      graph-traversal transcription of `Chain`.
 - [x] **Combinatorics/number-theory batch (2026-12-18).** `src/lib/combinatorics.py`:
       minimal transversals (Berge) and minimum hitting set (branch and bound),
       Burnside orbit counts, weighted Aho-Corasick motif counts (the
