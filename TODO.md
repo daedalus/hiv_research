@@ -63,8 +63,11 @@ Living task list for the hiv_research project. Update on every work session.
       robust (2024 shuffled 0.0162 vs class 0.0165). On the 2025-04 snapshot
       (89 new bnAbs, 13,401 new pairs), the 2024 class means score 3,036 unseen
       pairs with RMSE 0.0280 -> 0.0247 and rho 0.35 but MAE 0.0152 -> 0.0156.
-      Tests: `tests/test_bnab_real_panel.py`; HYPOTHESES.csv (CATNAP entries);
-      counts updated.
+      Diagnosis of the triple failure: the pair-specific overlap sum predicts
+      triple excess better than the class sum (test r 0.64 vs 0.51; MAE 0.0153
+      vs 0.0169 in 2024, 0.0148 vs 0.0164 in 2025), so class aggregation is the
+      bottleneck. Tests: `tests/test_bnab_real_panel.py`; HYPOTHESES.csv
+      (CATNAP entries); counts updated.
 - [x] **Track 2: whole-body stochastic ATI (2026-12-18).** The deterministic
       ATI is per mL and rebounds from fractional cells (CRISPR: ~0.03 cells
       per body). A whole-body stochastic ATI (explicit virions early,

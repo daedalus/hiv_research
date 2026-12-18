@@ -310,6 +310,12 @@ def fit_scale(class_sum_values: np.ndarray, excess: np.ndarray) -> float:
     return float(class_sum_values @ excess / (class_sum_values @ class_sum_values))
 
 
+def _finite_sum(values) -> float:
+    """Sum of the finite values, NaN when none is finite."""
+    vals = [v for v in values if np.isfinite(v)]
+    return float(np.sum(vals)) if vals else float("nan")
+
+
 def score(pred: np.ndarray, observed: np.ndarray) -> dict:
     """MAE, RMSE and Spearman over the finite entries."""
     ok = np.isfinite(pred) & np.isfinite(observed)
@@ -493,6 +499,14 @@ def run(permutations: int = N_PERM, seed: int = SEED, panel_path: str = PANEL_PA
                            for r in triples])
     x_train = np.array([r["excess_train"] for r in triples])
     x_test = np.array([r["excess_test"] for r in triples])
+    # diagnosis: the same model on pair-specific overlap instead of class means
+    pair_e = {(h["a"], h["b"]): h["e_train"] for h in halves}
+    s_pair = np.array([_finite_sum(pair_e.get((a, b)) for a, b in
+                                  itertools.combinations(r["members"], 2))
+                       for r in triples])
+    ok = np.isfinite(s_pair)
+    lam_pair = fit_scale(s_pair[ok], x_train[ok])
+    pair_sum_score = score(lam_pair * s_pair, x_test)
     lam = fit_scale(s, x_train)
     lam_shuffled = fit_scale(s_shuffled, x_train)
     train_corr = float(np.corrcoef(s, x_train)[0, 1])
@@ -552,6 +566,10 @@ def run(permutations: int = N_PERM, seed: int = SEED, panel_path: str = PANEL_PA
         summary.extend({"metric": f"oos_triple_{name}_{m}", "value": sc[m]}
                        for m in ("mae", "rmse"))
     summary.extend([
+        {"metric": "oos_triple_pair_sum_mae", "value": pair_sum_score["mae"]},
+        {"metric": "oos_triple_pair_sum_rmse", "value": pair_sum_score["rmse"]},
+    ])
+    summary.extend([
         {"metric": "heldout_bnabs_train", "value": held["n_train"]},
         {"metric": "heldout_bnabs_test", "value": held["n_test"]},
         {"metric": "heldout_triples_train", "value": held["n_train_triples"]},
@@ -599,6 +617,8 @@ def run(permutations: int = N_PERM, seed: int = SEED, panel_path: str = PANEL_PA
           f"{triple_scores['class_scaled']['mae']:.4f} (class), "
           f"inclusion-exclusion {triple_scores['inclusion_exclusion']['mae']:.4f}, "
           f"shuffled {triple_scores['shuffled']['mae']:.4f}")
+    print(f"triple diagnosis: pair-specific sum MAE {pair_sum_score['mae']:.4f} "
+          f"vs class sum {triple_scores['class_scaled']['mae']:.4f}")
     print(f"held-out bnAbs ({held['n_train']}/{held['n_test']}): pair MAE "
           f"{held['pair']['breadth']['mae']:.4f} -> {held['pair']['class']['mae']:.4f}, "
           f"shuffled {held['pair']['shuffled']['mae']:.4f}, rho "

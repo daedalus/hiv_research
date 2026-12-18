@@ -302,7 +302,10 @@ rho 0.44 / 0.25, but the triple correction is not robust there (shuffled labels
 nearly match it): the model generalises across strains better than across
 bnAbs. On the 2025-04 CATNAP snapshot (archived, LANL is down), the class
 means fitted on 2024 score 3,036 pairs absent from 2024 with RMSE 0.0280 ->
-0.0247 and rank rho 0.35, but MAE 0.0152 -> 0.0156. The ranking runs on the
+0.0247 and rank rho 0.35, but MAE 0.0152 -> 0.0156. The triple-correction
+failure is explained by class aggregation: the pair-specific overlap sum
+predicts triple excess better than the class sum (test r 0.64 vs 0.51; MAE
+0.0153 vs 0.0169 in 2024, 0.0148 vs 0.0164 in 2025). The ranking runs on the
 synthetic panel until a ranking subset is chosen.
 `resistance_bounds()` adds resistance-aware coverage: given the fraction of
 circulating strains resistant to each bnAb (e.g. CAPRISA 012C), it brackets
