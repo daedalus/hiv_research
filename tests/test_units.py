@@ -247,6 +247,12 @@ def test_stochastic_ati_deep_cure_mostly_does_not_rebound():
     assert crispr["p_extinct"] > 0.8
     # the deterministic ODE rebounds from a fractional cell: the artifact
     assert crispr["deterministic_rebound_day"] > 0
+    # challenge: a heavily overdispersed reservoir does not rescue the rebound
+    r = rm.run_scenario(next(s for s in rm.SCENARIOS
+                             if s.name == "CRISPR excision"))
+    wide = rm.stochastic_ati(rm.Params(), r["_y_after_cure"], n_rep=20, seed=0,
+                             reservoir_sigma=2.0)
+    assert wide["p_rebound"] == 0.0
 
 
 def test_stochastic_ati_matches_deterministic_for_large_reservoir():

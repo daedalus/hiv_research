@@ -269,8 +269,11 @@ Robustness layers on the same model:
   CRISPR rebounds 0/100 times (P(extinct) 1.00, Wilson upper 0.037) against a
   deterministic 451 days, and combination 1/100 (P(extinct) 0.65) against 370
   days. The split survives r x0.1-10 and 1000-10000 mL (CRISPR 0.00
-  throughout, combination <=0.10, shock-and-kill >=0.56). The deterministic
-  ATI ranking is valid only while the reservoir is macroscopic.
+  throughout, combination <=0.10, shock-and-kill >=0.56), and a challenge pass
+  over initial-reservoir spread (sigma 0-2), switch/commit thresholds and
+  seeds: CRISPR stays 0/100 and combination <=0.02, although combination's
+  P(extinct) spans 0.58-0.83. The deterministic ATI ranking is valid only
+  while the reservoir is macroscopic.
 
 **Track 3 - bnAb coverage.** Models a strain panel where strains carry epitope
 classes and antibodies neutralise only if their target is present. Ranks bnAb
