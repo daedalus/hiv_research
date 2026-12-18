@@ -45,6 +45,11 @@ Living task list for the hiv_research project. Update on every work session.
       not in the DB, so window metrics cannot be recomputed from alignments.
 
 ## Done
+- [x] **Nested-CV leakage formalized.** `formal/NestedCV.tla`: outer/inner fold
+      exclusion, outer-fold partition, and I4 (a held-out antibody's scores cannot
+      change its L2 choice) on a falsification panel; `NestedCVPanel` TLC green; unit
+      test rewrites the held-out labels and asserts the chosen L2 is unchanged.
+      Coverage: 3/11 tracks.
 - [x] **Escape selection formalized.** `formal/EscapeSelection.tla`: exact integer BH
       step-up, q-values as fractions, resistance direction and column projection;
       invariants I1 (monotone q == step-up), I2 (q monotone), I3 (level monotone),

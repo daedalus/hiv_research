@@ -73,6 +73,7 @@ No entry here is a clinical claim.
 | **Fisher exact test** | Exact test of association in a 2x2 table; Track 1d's per-column escape test. |
 | **held-out strains / held-out bnAbs** | Out-of-sample splits by the unit named. Held-out strains still share bnAbs, held-out bnAbs still share strains; neither is independent measurement replication. |
 | **jackknife** | Leave-one-unit-out spread (here one bnAb) used as a standard error. It reflects the unit it deletes, not clonal structure it keeps. |
+| **leakage** | Information from a held-out fold reaching training or selection. `formal/NestedCV.tla` proves an antibody's nested-CV penalty depends only on the other antibodies (I4), and a unit test rewrites the held-out labels to confirm the code obeys it. |
 | **matched contrast** | Same-class minus different-class pair statistic after nearest-neighbour matching on both bnAb breadths within a caliper. |
 | **FDR / q-value** | Expected fraction of false discoveries among rejections; BH's output. |
 | **Gillespie SSA** | Exact stochastic simulation of chemical kinetics, with integer molecule counts and no mean-field approximation. |

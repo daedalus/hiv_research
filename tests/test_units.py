@@ -761,6 +761,29 @@ def test_feature_matrix_columns():
     assert np.allclose(X[:, 0], [0.1, 0.5])
 
 
+def test_nested_loo_held_out_labels_do_not_change_its_l2():
+    # nested CV selects L2 for an antibody from the OTHER antibodies only, so
+    # rewriting the held-out antibody's own labels must not change its choice
+    import pandas as pd
+    rng = np.random.default_rng(0)
+    n = 12
+    U = pd.DataFrame({"rel_sasa": rng.uniform(0, 1, n),
+                      "median_effect": rng.uniform(-2, 1, n)},
+                     index=np.arange(100, 100 + n))
+    esc = pd.DataFrame({ab: rng.uniform(0, 1, n) for ab in ("ab1", "ab2", "ab3")},
+                       index=U.index)
+    X = vm.feature_matrix(U)
+    _, chosen = vm.nested_loo(X, esc, U, l2_grid=(0.1, 1.0))
+    flipped = esc.copy()
+    flipped["ab1"] = flipped["ab1"].to_numpy()[::-1]
+    _, chosen2 = vm.nested_loo(X, flipped, U, l2_grid=(0.1, 1.0))
+    assert chosen2["ab1"] == chosen["ab1"]
+    # the labels really changed, so the invariance above is not vacuous
+    y1 = modeling.antibody_labels(esc["ab1"])[1]
+    y2 = modeling.antibody_labels(flipped["ab1"])[1]
+    assert not np.array_equal(y1, y2)
+
+
 def _toy_dms(n=120, n_ab=5, seed=0):
     import pandas as pd
     rng = np.random.default_rng(seed)
