@@ -21,6 +21,7 @@ import random
 import numpy as np
 
 from src import bnab_coverage as bc
+from src.lib import stats
 
 
 def spec_semantics(strains, antibodies, N, cls, combo):
@@ -168,3 +169,59 @@ def test_resistance_invariants_hold_in_python():
         exact = bc.evaluate_combo(panel, tuple(range(len(antibodies))))
         assert np.isclose(zero["coverage_optimistic"], exact["coverage"])
         assert np.isclose(zero["coverage_pessimistic"], exact["coverage"])
+
+
+# ---------------------------------------------------------------- escape selection
+def spec_bh_called(p, alpha_num, alpha_den, PDEN):
+    """Transcription of EscapeSelection.tla: step-up threshold over distinct p."""
+    m = len(p)
+    order = sorted(range(m), key=lambda v: p[v])
+    step_up = [i for i in range(1, m + 1)
+               if p[order[i - 1]] * m * alpha_den < i * alpha_num * PDEN]
+    k = max(step_up) if step_up else 0
+    return {v for v in range(m) if order.index(v) + 1 <= k}
+
+
+def spec_q(p, rank, PDEN):
+    """Exact q at a rank: min_{j >= rank} p_(j) * m / j as a Fraction."""
+    from fractions import Fraction
+    m = len(p)
+    order = sorted(range(m), key=lambda v: p[v])
+    return min(Fraction(p[order[j - 1]] * m, j * PDEN) for j in range(rank, m + 1))
+
+
+def test_bh_matches_spec_step_up():
+    """stats.bh_qvalues equals the spec's exact q-value and step-up calls.
+
+    At an exact boundary (q == alpha) float rounding decides the strict
+    comparison, so the called set is only compared away from it.
+    """
+    rng = random.Random(3)
+    PDEN = 100
+    for _ in range(300):
+        m = rng.randint(1, 8)
+        p = rng.sample(range(1, PDEN + 1), m)  # distinct, like the spec
+        q = stats.bh_qvalues(np.array(p) / PDEN)
+        order = sorted(range(m), key=lambda v: p[v])
+        for rank, v in enumerate(order, 1):
+            assert abs(q[v] - float(spec_q(p, rank, PDEN))) <= 1e-12
+        for alpha_num, alpha_den in ((1, 100), (1, 10), (5, 100)):
+            alpha = alpha_num / alpha_den
+            if any(abs(qq - alpha) <= 1e-9 for qq in q):
+                continue  # boundary: exact and float decisions may differ
+            called = {i for i in range(m) if q[i] < alpha}
+            assert called == spec_bh_called(p, alpha_num, alpha_den, PDEN), (p, alpha_num)
+
+
+def test_bh_matches_spec_empty():
+    assert len(stats.bh_qvalues(np.array([]))) == 0
+    assert spec_bh_called([], 1, 10, 100) == set()
+
+
+def test_bh_qvalues_monotone_with_ties():
+    # ties share a q and q is monotone in p (I2 beyond the distinct-p spec)
+    p = np.array([0.3, 0.1, 0.1, 0.2, 0.5])
+    q = stats.bh_qvalues(p)
+    order = np.argsort(p, kind="stable")
+    assert np.all(np.diff(q[order]) >= -1e-12)
+    assert q[1] == q[2]

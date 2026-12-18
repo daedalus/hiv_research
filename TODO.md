@@ -45,6 +45,19 @@ Living task list for the hiv_research project. Update on every work session.
       not in the DB, so window metrics cannot be recomputed from alignments.
 
 ## Done
+- [x] **Escape selection formalized.** `formal/EscapeSelection.tla`: exact integer BH
+      step-up, q-values as fractions, resistance direction and column projection;
+      invariants I1 (monotone q == step-up), I2 (q monotone), I3 (level monotone),
+      I4 (direction). `EscapeSelectionPanel` TLC green; differential test against
+      `stats.bh_qvalues` (float-boundary decisions excluded). Coverage: 2/11 tracks.
+- [x] **HIVoligoDB integration (2026-12-18).** `tools/fetch_hivoligodb.py`
+      caches the commit-pinned SQLite catalogue; `tools/hivoligodb_analysis.py`
+      audits it and cross-checks Track 1: Score = mean(PIS, 3'PIS, PPI) to
+      0.0067 (n=445), primer PIS vs its own window PIS rho 0.909/0.910
+      (HIV-1/HIV-2, permutation p 0.0001), Env oligos vs Track 1 rho 0.452
+      (n=60, p 0.0005). Window positions are alignment columns, not HXB2
+      positions (the reference-coordinate join gives rho 0.013). Tests
+      `tests/test_hivoligodb.py`. Blocker 21 (alignments not in the DB).
 - [x] **Cocktail line closed: no external panel (2026-12-18).** The
       10E8+VRC07 recommendation cannot be tested outside CATNAP: bNAb-ReP has
       33 bnAb alignments but IC50_50 labels only for VRC01/VRC34.01, and 10E8

@@ -30,6 +30,7 @@ No entry here is a clinical claim.
 | **fusion peptide** | Hydrophobic gp41 region that inserts into the target-cell membrane; an Env vulnerability site and VRC34.01's epitope. |
 | **glycan shield / glycan hole** | The carbohydrate layer that hides Env protein surfaces, and the gaps in it that bnAbs exploit. |
 | **gp120 / gp41 / gp160** | Env's surface subunit, transmembrane subunit, and uncleaved precursor. |
+| **HIVoligoDB** | Curated SQLite catalogue of HIV-1/HIV-2 primers and probes with MSA conservation scores (Carneiro et al., Database 2017), fetched by `tools/fetch_hivoligodb.py`. Its window table is in alignment coordinates, not HXB2 reference positions. |
 | **HxB2** | Reference HIV-1 clone whose numbering defines Env positions. All position indices in reports are 1-based HxB2 unless stated otherwise. |
 | **IC50** | Half-maximal inhibitory concentration. Lower is more potent; the neutralisation cutoff here is `THRESHOLD = 10 ug/mL`. A missing IC50 stays NaN and is never read as resistance. |
 | **immunogen** | The antigen a vaccine delivers to steer a B-cell response. |
@@ -81,9 +82,11 @@ No entry here is a clinical claim.
 | **odds ratio (OR)** | Enrichment of positives among hits vs non-hits, with interval. |
 | **p-value** | Tail probability under the null. Reported exactly, never as "significant" alone. Min-p over variants is itself a selection and is corrected for. |
 | **permutation test** | Null built by relabelling or shuffling, recomputing the statistic each time; the +1 correction is used. |
+| **PIS / 3'PIS / PPI** | HIVoligoDB conservation metrics: percentage of identical alignment columns in the oligo window, the same over the last 5 nt at the 3' end (critical for polymerase extension), and mean pairwise identity. Their mean is the HIV score. |
 | **Plackett-Burman design** | Two-level screening design that estimates main effects in few runs; used to rank reservoir parameters, not to optimise them. |
 | **power** | Probability of rejecting under an assumed effect and consistency rate; the ceiling at small n (e.g. 7 antibodies) is reported honestly. |
 | **resistance bounds** | Track 3: coverage when strains may resist the bnAbs, bracketed between independent resistance (optimistic) and fully shared resistance (pessimistic); per strain only neutralisers can fail, the strain-weighted mean is reported, and zero resistance reproduces `evaluate_combo` coverage. |
+| **step-up (BH threshold)** | The largest rank i with p_(i) < i*alpha/m; BH rejects every variant at or below it. `formal/EscapeSelection.tla` proves it equivalent to the monotone q-value rule (a non-monotone q violates it). |
 | **R0** | Basic reproduction number of the virus in the reservoir model. |
 | **RMSE / MAE** | Root-mean-square and mean absolute error of a coverage prediction. |
 | **sensitivity sweep** | Re-run the whole comparison with one parameter scaled (0.25x/4x) and rank-correlate against baseline. |
@@ -98,7 +101,7 @@ No entry here is a clinical claim.
 
 | Term | Meaning |
 |---|---|
-| **TLA+** | Specification language for state machines and temporal properties (`formal/Coverage.tla`, `formal/Syscalls.tla`). |
+| **TLA+** | Specification language for state machines and temporal properties (`formal/Coverage.tla`, `formal/EscapeSelection.tla`, `formal/Syscalls.tla`). |
 | **TLC** | Explicit-state model checker for TLA+, pinned by `formal/run_tlc.sh` (`TLA_VERSION`). |
 | **invariant / property** | A predicate required in every reachable state. The coverage spec checks P1-P4 over *all* antibody combinations. |
 | **P1-P4** | P1 coverage monotone in antibodies; P2 resilient coverage monotone; P3 resilient => covered; P4 resilient iff hit by >=2 distinct epitope classes. P4 justifies `durability = |Resilient| / |S|`. |
