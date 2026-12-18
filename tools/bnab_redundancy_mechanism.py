@@ -51,6 +51,9 @@ N_BINS = 10            # difficulty deciles
 MIN_STRATUM = 2        # a stratum needs this many common strains to count
 KMER = 3
 CLONAL_CUT = 0.9
+FAMILY_CUT = 0.9      # Env identity for a strain family
+MIN_BLOCK_PAIRS = 50  # pairs needed for a per-subtype block contrast
+SUBTYPE_MIN_COMMON = 30  # common strains for a pair inside one subtype block
 N_PERM = 10_000
 SEED = 0
 
@@ -86,35 +89,76 @@ def stratified_excess(ic50, measured, a: int, b: int, strata: np.ndarray,
 
 def stratified_cover(ic50, measured, a: int, b: int, strata: np.ndarray,
                      thresh: float = THRESHOLD,
-                     min_stratum: int = MIN_STRATUM) -> tuple[float, float]:
-    """(stratified excess, fraction of common strains in counted strata)."""
+                     min_stratum: int = MIN_STRATUM,
+                     weights: np.ndarray | None = None) -> tuple[float, float]:
+    """(stratified excess, fraction of common strains in counted strata).
+
+    ``weights`` (per strain, default 1) let related strains count as one
+    unit; the excess then uses weighted means inside each stratum.
+    """
     common = measured[a] & measured[b]
+    if weights is None:
+        weights = np.ones(len(strata))
     total = weight = 0.0
     for q in np.unique(strata[common]):
         cells = common & (strata == q)
-        n = int(cells.sum())
+        w = weights[cells]
+        n = float(w.sum())
         if n < min_stratum:
             continue
         ha = ic50[a, cells] < thresh
         hb = ic50[b, cells] < thresh
-        ba, bb = ha.mean(), hb.mean()
-        excess = (ha | hb).mean() - (1.0 - (1.0 - ba) * (1.0 - bb))
-        total += n * excess
+        ba, bb = float((w * ha).sum() / n), float((w * hb).sum() / n)
+        union = float((w * (ha | hb)).sum() / n)
+        total += n * (union - (1.0 - (1.0 - ba) * (1.0 - bb)))
         weight += n
     n_common = int(common.sum())
     return (float(total / weight) if weight else float("nan"),
             float(weight / n_common) if n_common else float("nan"))
 
 
-def subtype_codes(panel, path: str = VIRUS_META) -> np.ndarray:
-    """Integer subtype code per strain (-1 when metadata is missing)."""
+def subtype_names(panel, path: str = VIRUS_META) -> list[str]:
+    """Subtype label per strain from the CATNAP virus metadata ('?' if absent)."""
     if not os.path.exists(path):
-        return np.full(len(panel.strains), -1, dtype=int)
+        return ["?"] * len(panel.strains)
     meta = list(csv.reader(open(path), delimiter="\t"))
     subtype = {r[0]: r[1] for r in meta[1:] if len(r) > 1}
+    return [subtype.get(s, "?") for s in panel.strains]
+
+
+def subtype_codes(panel, path: str = VIRUS_META) -> np.ndarray:
+    """Integer subtype code per strain (-1 when metadata is missing)."""
     codes: dict[str, int] = {}
-    return np.array([codes.setdefault(subtype[s], len(codes)) if s in subtype else -1
-                     for s in panel.strains])
+    return np.array([codes.setdefault(n, len(codes)) if n != "?" else -1
+                     for n in subtype_names(panel, path)])
+
+
+def family_ids(seqs: dict[str, str], strains: list[str],
+               cut: float = FAMILY_CUT) -> np.ndarray:
+    """Greedy identity family per strain; unsequenced strains are singletons."""
+    index = {s: i for i, s in enumerate(strains)}
+    ids = np.arange(len(strains))
+    reps: list[tuple[np.ndarray, np.ndarray]] = []
+    order = sorted((s for s in seqs if s in index),
+                   key=lambda s: -len(seqs[s].replace("-", "").replace(".", "")))
+    for strain in order:
+        arr = np.frombuffer(seqs[strain].upper().encode(), dtype="S1")
+        mask = (arr != b"-") & (arr != b".") & (arr != b"X") & (arr != b"*")
+        family = None
+        if reps:
+            ref = np.stack([r for r, _ in reps])
+            ref_mask = np.stack([m for _, m in reps])
+            shared = ref_mask & mask
+            identity = (((ref == arr) & shared).sum(axis=1)
+                        / np.maximum(shared.sum(axis=1), 1))
+            best = int(identity.argmax())
+            if identity[best] >= cut:
+                family = best
+        if family is None:
+            reps.append((arr, mask))
+            family = len(reps) - 1
+        ids[index[strain]] = len(strains) + family
+    return ids
 
 
 def pair_rows_stratified(panel, strata, thresh: float = THRESHOLD,
@@ -122,11 +166,11 @@ def pair_rows_stratified(panel, strata, thresh: float = THRESHOLD,
                          min_common: int = brp.MIN_COMMON,
                          strain_mask: np.ndarray | None = None) -> list[dict]:
     """One row per comparable pair with raw and stratified excess."""
-    measured = panel.measured()
-    if strain_mask is not None:
-        measured = measured & strain_mask[None, :]
+    full = panel.measured()
+    measured = full & strain_mask[None, :] if strain_mask is not None else full
+    # eligibility is a property of the bnAb (its full assay), not of the mask
     eligible = [i for i in range(len(panel.bnabs))
-                if measured[i].sum() >= min_strains and brp.coarse_class(panel.classes[i])]
+                if full[i].sum() >= min_strains and brp.coarse_class(panel.classes[i])]
     classes = {i: brp.coarse_class(panel.classes[i]) for i in eligible}
     rows = []
     for a, b in itertools.combinations(eligible, 2):
@@ -250,8 +294,71 @@ def _write_csv(path: str, rows: list[dict]) -> None:
         writer.writerows(rows)
 
 
+def strain_sequences(panel) -> dict[str, str]:
+    """Panel strain -> aligned Env aa sequence, when the archive is cached."""
+    path = os.path.join(paths.DATA, "catnap", "2025", "raw", "2025_virseqs_aa.txt")
+    if not os.path.exists(path):
+        return {}
+    import strain_features as sf
+    return sf.read_sequences(path, set(panel.strains))
+
+
+def perm_p(rows: list[dict], labels: dict[int, str],
+           permutations: int = N_PERM, seed: int = SEED) -> tuple[float, float]:
+    """(matched contrast, two-sided class-label permutation p)."""
+    observed = brp.matched_contrast(rows)
+    null = brp.permutation_null(rows, labels, permutations, seed)
+    finite = null[np.isfinite(null)]
+    p = (1.0 + float(np.sum(np.abs(finite) >= abs(observed)))) / (1.0 + len(finite))
+    return observed, p
+
+
+def family_challenges(panel, strata, rows: list[dict], labels: dict[int, str],
+                      permutations: int = N_PERM, seed: int = SEED) -> dict:
+    """Strain-family null: family-weighted excess and relatedness balance."""
+    seqs = strain_sequences(panel)
+    if not seqs:
+        return {}
+    families = family_ids(seqs, list(panel.strains))
+    measured = panel.measured()
+    fam_rows, related = [], []
+    for r in rows:
+        common = measured[r["a"]] & measured[r["b"]]
+        fam = families[common]
+        weights = np.zeros(len(families))
+        weights[common] = 1.0 / np.bincount(fam)[fam]
+        excess = stratified_cover(panel.ic50, measured, r["a"], r["b"], strata,
+                                  min_stratum=1, weights=weights)[0]
+        fam_rows.append(dict(r, excess=excess))
+        related.append(dict(r, excess=len(common) / len(np.unique(fam))))
+    fam_contrast, fam_p = perm_p(fam_rows, labels, permutations, seed)
+    rel_contrast, rel_p = perm_p(related, labels, permutations, seed)
+    return {"strat_contrast_family_weighted": fam_contrast,
+            "strat_family_perm_p": fam_p,
+            "relatedness_contrast": rel_contrast,
+            "relatedness_perm_p": rel_p,
+            "relatedness_mean": float(np.mean([r["excess"] for r in related])),
+            "n_families": int(len(np.unique(families)))}
+
+
+def subtype_blocks(panel, strata, meta: str) -> dict:
+    """Matched stratified contrast inside each subtype with enough pairs."""
+    names = subtype_names(panel, meta)
+    out = {}
+    for name in sorted(set(names)):
+        mask = np.array([n == name for n in names])
+        rows = pair_rows_stratified(panel, strata, strain_mask=mask,
+                                    min_common=SUBTYPE_MIN_COMMON)
+        if len(rows) < MIN_BLOCK_PAIRS:
+            continue
+        out[f"strat_contrast_subtype_{name}"] = brp.matched_contrast(
+            swap_excess(rows, "excess_strat"))
+        out[f"n_pairs_subtype_{name}"] = len(rows)
+    return out
+
+
 def challenges(panel, difficulty, strata, rows: list[dict], strat: list[dict],
-               args) -> dict:
+               labels: dict[int, str], args) -> dict:
     """Contrast under analysis-choice changes, clonal removal and split-half."""
     out = {}
     for bins in (5, 20):
@@ -278,6 +385,9 @@ def challenges(panel, difficulty, strata, rows: list[dict], strat: list[dict],
     out.update({f"split_half_{k}": v
                 for k, v in split_half_stratified(panel, rows, strata,
                                                   args.seed).items()})
+    out.update(family_challenges(panel, strata, rows, labels,
+                                 args.permutations, args.seed))
+    out.update(subtype_blocks(panel, strata, args.meta))
     return out
 
 
@@ -316,7 +426,7 @@ def main() -> None:
                     for k, v in report.items()]
     summary += [{"metric": k, "value": v}
                 for k, v in challenges(panel, difficulty, strata,
-                                       rows, strat, args).items()]
+                                       rows, strat, labels, args).items()]
     _write_csv(os.path.join(args.out_dir, "bnab_redundancy_summary.csv"), summary)
     _write_csv(os.path.join(args.out_dir, "bnab_redundancy_classes.csv"),
                class_table(rows))

@@ -152,3 +152,66 @@ def test_class_table_averages_the_stratified_measure():
     table = mech.class_table(rows)
     assert {r["class_a"] + "|" + r["class_b"]: r["mean_excess"] for r in table} == {
         "X|X": pytest.approx(-0.3), "X|Y": pytest.approx(0.1)}
+
+
+# ------------------------------------------------------- strain-family null
+def test_weighted_cover_uniform_weights_matches():
+    panel = _panel([[0.1, 0.1, 50, 50],
+                    [0.1, 50, 0.1, 50]])
+    measured = panel.measured()
+    strata = np.array([0, 0, 1, 1])
+    plain = mech.stratified_excess(panel.ic50, measured, 0, 1, strata)
+    weighted = mech.stratified_cover(panel.ic50, measured, 0, 1, strata,
+                                     weights=np.ones(4))[0]
+    assert weighted == pytest.approx(plain)
+
+
+def test_family_weights_treat_each_family_as_one_unit():
+    # family A: 3 identical strains, always hit; family B: 1 strain, never hit
+    panel = _panel([[0.1, 0.1, 0.1, 50],
+                    [0.1, 0.1, 0.1, 50]])
+    measured = panel.measured()
+    strata = np.zeros(4, int)
+    plain = mech.stratified_excess(panel.ic50, measured, 0, 1, strata)
+    weighted = mech.stratified_cover(panel.ic50, measured, 0, 1, strata,
+                                     weights=np.array([1 / 3, 1 / 3, 1 / 3, 1.0]))[0]
+    # uniform: b=0.75, union 0.75 vs independence 0.9375
+    assert plain == pytest.approx(-0.1875)
+    # one unit per family: both hit A only -> 0.5 vs 0.25
+    assert weighted == pytest.approx(-0.25)
+
+
+def test_family_ids_group_near_identical_sequences():
+    seqs = {"s0": "EVQLVESGGGLVQPGG", "s1": "EVQLVESGGGLVQPGG",
+            "s2": "AAAAAAAAAAAAAAAA"}
+    ids = mech.family_ids(seqs, ["s0", "s1", "s2", "s3"], cut=0.9)
+    assert ids[0] == ids[1]
+    assert ids[2] != ids[0]
+    assert ids[3] != ids[0] and ids[3] != ids[2]  # unsequenced: singleton
+
+
+def test_regression_strain_mask_keeps_full_assay_eligibility():
+    # bnAb 0 has 4 measured strains overall but only 1 under the mask; the
+    # old code required 4 *within the mask* and silently dropped the pair
+    panel = _panel([[0.1, 0.1, 50, 50, np.nan, np.nan],
+                    [0.1, 50, 0.1, 50, 0.1, 0.1]])
+    mask = np.zeros(6, bool)
+    mask[0] = True
+    rows = mech.pair_rows_stratified(panel, np.zeros(6, int), min_strains=4,
+                                    min_common=1, strain_mask=mask)
+    assert len(rows) == 1
+
+
+def _pair(a, b, lo, hi, excess, same):
+    return {"a": a, "b": b, "lo": lo, "hi": hi, "excess": excess, "same": same}
+
+
+def test_perm_p_is_seeded_and_bounded():
+    rows = [_pair(0, 1, 0.5, 0.5, -0.2, True),
+            _pair(0, 2, 0.5, 0.5, 0.0, False),
+            _pair(1, 2, 0.5, 0.5, 0.0, False)]
+    labels = {0: "X", 1: "X", 2: "Y"}
+    obs, p = mech.perm_p(rows, labels, permutations=50, seed=0)
+    assert obs == pytest.approx(-0.2)
+    assert 0 < p <= 1
+    assert mech.perm_p(rows, labels, permutations=50, seed=0) == (obs, p)
