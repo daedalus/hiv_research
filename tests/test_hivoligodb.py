@@ -253,3 +253,43 @@ def test_region_rows_best_score_independent_of_pis(tmp_path):
     assert rows["env"]["best_score"] == 50.0
     assert rows["env"]["mean_pis"] == ""
 
+
+
+# --- uncertainty and nulls -------------------------------------------------
+
+def test_merge_loci():
+    assert ha.merge_loci([(1, 5), (6, 10), (20, 25)]) == \
+        [[(1, 5), (6, 10)], [(20, 25)]]          # 6 - 5 == LOCUS_GAP merges
+    assert ha.merge_loci([(1, 5), (11, 12)]) == [[(1, 5)], [(11, 12)]]
+    assert ha.merge_loci([(20, 25), (1, 5)]) == [[(1, 5)], [(20, 25)]]
+    assert ha.merge_loci([]) == []
+
+
+def test_locus_bootstrap_single_group_is_degenerate():
+    # one locus: every resample is the same pairs, so the CI collapses on rho
+    groups = [[(1.0, 1.0), (2.0, 2.0), (3.0, 3.0)]]
+    lo, hi = ha.locus_bootstrap(groups, n_boot=200, seed=0)
+    assert lo == pytest.approx(1.0) and hi == pytest.approx(1.0)
+
+
+def test_locus_bootstrap_deterministic():
+    groups = [[(1.0, 3.0), (2.0, 2.0)], [(3.0, 1.0), (4.0, 4.0)],
+              [(5.0, 6.0), (6.0, 5.0)]]
+    first = ha.locus_bootstrap(groups, n_boot=200, seed=0)
+    assert first == ha.locus_bootstrap(groups, n_boot=200, seed=0)
+    lo, hi = first
+    assert lo <= hi
+
+
+def test_circular_shift_p_exact():
+    # single-position spans: every shift is a rotation of the ranks, and none
+    # of the k=1..3 rotations reaches |rho| = 1
+    rho, p = ha.circular_shift_p([1, 2, 3, 4], [(1, 1), (2, 2), (3, 3), (4, 4)],
+                                [1, 2, 3, 4])
+    assert rho == pytest.approx(1.0)
+    assert p == 0.0
+
+
+def test_circular_shift_p_constant_landscape_is_nan():
+    rho, p = ha.circular_shift_p([1, 2, 3], [(1, 2), (3, 4)], [5, 5, 5, 5])
+    assert math.isnan(rho) and math.isnan(p)

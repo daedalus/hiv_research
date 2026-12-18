@@ -125,11 +125,17 @@ the group weights are noisy.
 conservation scores) is fetched by `tools/fetch_hivoligodb.py` and audited by
 `tools/hivoligodb_analysis.py`. Its documented Score = mean(PIS, 3'PIS, PPI)
 holds to 0.0067 (2-decimal truncation, n=445), primer PIS agrees with its own
-30 nt window profile (Spearman 0.909/0.910 HIV-1/HIV-2, permutation p 0.0001),
-and the 60 Env oligos that match the HXB2 env CDS agree with this track's
-per-position conservation (Spearman 0.452, p 0.0005) - an independent alignment
-on the same numbering. Caveats: the window table is in alignment coordinates,
-and the alignments themselves are not in the database (blocker 21).
+30 nt window profile (Spearman 0.909/0.910 HIV-1/HIV-2, permutation p 0.0001).
+And the 60 Env oligos that match the HXB2 env CDS reproduce this track's
+per-position conservation: with PPI, the metric that matches Track 1's
+definition, Spearman 0.712 (17 loci, locus-clustered bootstrap 95% CI
+0.490-0.823) against a circular-shift null that preserves the conservation
+landscape (p < 0.0012, 0/855 shifts); it holds in gp120 (0.618) and gp41
+(0.802) and at locus level (0.784). PIS, the all-identical criterion, agrees
+only in gp41 (0.742 vs 0.013 in gp120) - a metric mismatch, not a gp120
+floor, since PIS has the same median in both regions (25.9). Caveats: the
+window table is in alignment coordinates, and the alignments themselves are
+not in the database (blocker 21).
 
 **Track 1b - Vulnerability map.** Extends Track 1: sequences are clustered by
 identity (a clade proxy, since NCBI headers lack subtype labels) and a position
@@ -497,7 +503,7 @@ model-checks its invariants with TLC.
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 86 experimental hypotheses (114 ledger rows; the rest are
+  exploratory: 87 experimental hypotheses (115 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they

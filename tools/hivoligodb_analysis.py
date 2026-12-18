@@ -88,6 +88,8 @@ ENV_CDS = (5771, 8341)
 ENV_ACCESSION = "NP_057856.1"
 MAX_MISMATCH_FRAC = 0.2
 SEED = 0
+BOOTSTRAP = 2000
+LOCUS_GAP = 5  # oligos within this many codons are one locus, not independent
 
 IUPAC = {"A": "A", "C": "C", "G": "G", "T": "T", "U": "T",
          "R": "AG", "Y": "CT", "S": "CG", "W": "AT", "K": "GT", "M": "AC",
@@ -281,6 +283,49 @@ def spearman_permutation(a, b, n_perm=10000, seed=SEED):
     return rho, p
 
 
+def circular_shift_p(x, spans, values):
+    """Spearman(x, span mean) and a two-sided circular-shift p-value.
+
+    Shifting the conservation landscape preserves its autocorrelation, so the
+    null is not the unrealistic independent-position shuffle.
+    """
+    values = np.asarray(values, float)
+    rho = stats.spearman(x, [span_mean(values, lo, hi) for lo, hi in spans])
+    if math.isnan(rho):
+        return rho, float("nan")
+    null = [abs(stats.spearman(x, [span_mean(np.roll(values, k), lo, hi)
+                                  for lo, hi in spans]))
+            for k in range(1, values.size)]
+    null = [v for v in null if not math.isnan(v)]
+    p = float(np.mean(np.array(null) >= abs(rho))) if null else float("nan")
+    return rho, p
+
+
+def merge_loci(spans, gap=LOCUS_GAP):
+    """Merge (lo, hi) spans into loci when the next starts within `gap`."""
+    loci: list[list[tuple[int, int]]] = []
+    for lo, hi in sorted(spans):
+        if loci and lo <= loci[-1][-1][1] + gap:
+            loci[-1].append((lo, hi))
+        else:
+            loci.append([(lo, hi)])
+    return loci
+
+
+def locus_bootstrap(groups, n_boot=BOOTSTRAP, seed=SEED):
+    """Percentile 95% CI of Spearman rho, resampling whole loci."""
+    rng = np.random.default_rng(seed)
+    rhos = []
+    for _ in range(n_boot):
+        draws = rng.integers(0, len(groups), len(groups))
+        x, y = zip(*[pair for k in draws for pair in groups[k]])
+        if len(set(x)) > 1 and len(set(y)) > 1:
+            rhos.append(stats.spearman(x, y))
+    if not rhos:
+        return float("nan"), float("nan")
+    return tuple(float(v) for v in np.percentile(rhos, [2.5, 97.5]))
+
+
 # --- catalogue quality -----------------------------------------------------
 
 def duplicate_sequences(rows):
@@ -363,7 +408,8 @@ def region_rows(conn):
     return out
 
 
-def env_primer_rows(target_rows, cds, track1_stats, pis_col=PIS_COL):
+def env_primer_rows(target_rows, cds, track1_stats, pis_col=PIS_COL,
+                    ppi_col=PPI_COL):
     """Env-labelled HIV-1 oligos matched to HXB2, with Track 1 conservation."""
     fi = [s.frac_identical for s in track1_stats]
     out = []
@@ -376,6 +422,7 @@ def env_primer_rows(target_rows, cds, track1_stats, pis_col=PIS_COL):
                   "type": str(row.get("Type of target") or "").strip(),
                   "sequence": primer,
                   "primer_pis": as_float(row.get(pis_col)),
+                  "primer_ppi": as_float(row.get(ppi_col)),
                   "matched": int(hit is not None)}
         if hit is not None:
             aa_lo = hit["start"] // 3 + 1
@@ -424,8 +471,34 @@ def read_database(db):
         conn.close()
 
 
+def env_metrics(matched, track1_values):
+    """Cross-dataset statistics for both conservation metrics.
+
+    Rho vs Track 1, a locus-clustered bootstrap CI (oligos from one assay are
+    not independent) and a circular-shift permutation p (the Env landscape is
+    autocorrelated, so an independent shuffle is not the right null).
+    """
+    loci = merge_loci([(r["aa_start"], r["aa_end"]) for r in matched])
+    locus_of = {span: li for li, locus in enumerate(loci) for span in locus}
+    out = {}
+    for metric in ("primer_pis", "primer_ppi"):
+        rows = [(r[metric], r["track1_frac_identical"],
+                 (r["aa_start"], r["aa_end"]),
+                 locus_of[(r["aa_start"], r["aa_end"])])
+                for r in matched if not math.isnan(as_float(r[metric]))]
+        groups = [[(row[0], row[1]) for row in rows if row[3] == li]
+                  for li in range(len(loci))]
+        groups = [g for g in groups if g]
+        rho, p_shift = circular_shift_p([row[0] for row in rows],
+                                        [row[2] for row in rows],
+                                        track1_values)
+        out[metric] = {"rho": rho, "p_shift": p_shift,
+                       "ci": locus_bootstrap(groups), "n_loci": len(groups)}
+    return out
+
+
 def env_checks(args, targets, columns):
-    """Check 3: Env oligos vs Track 1; returns (summary, rows, n sequences)."""
+    """Check 3: Env oligos vs Track 1; returns (metrics, rows, n sequences)."""
     cds = env_cds(args.hxb2_fasta, args.hxb2_proteins)
     gp160 = next(seq for rid, seq in io.read_fasta(args.hxb2_proteins)
                  if ENV_ACCESSION in rid)
@@ -433,11 +506,10 @@ def env_checks(args, targets, columns):
     track1 = env.compute_conservation(gp160, env_seqs)
     primers = env_primer_rows(targets["HIV-1"], cds, track1,
                               pis_col=columns["HIV-1"]["pis"])
-    pairs = [(r["primer_pis"], r["track1_frac_identical"]) for r in primers
-             if "track1_frac_identical" in r
-             and not math.isnan(as_float(r["primer_pis"]))
-             and not math.isnan(as_float(r["track1_frac_identical"]))]
-    return correlation_summary(pairs, args.permutations), primers, len(env_seqs)
+    matched = [r for r in primers if "track1_frac_identical" in r
+               and not math.isnan(as_float(r["track1_frac_identical"]))]
+    return (env_metrics(matched, [s.frac_identical for s in track1]),
+            primers, len(env_seqs))
 
 
 def run_checks(args):
@@ -452,10 +524,10 @@ def run_checks(args):
     window_checks = {virus: correlation_summary(window_overlap_pairs(
         rows, windows, columns[virus], alignment=ALIGNMENTS[virus]),
         args.permutations) for virus, rows in targets.items()}
-    env_check, primers, n_env_seqs = env_checks(args, targets, columns)
+    metrics, primers, n_env_seqs = env_checks(args, targets, columns)
     return {"quality": quality, "regions": regions, "primers": primers,
             "errors": errors, "window_checks": window_checks,
-            "env_check": env_check, "n_env_seqs": n_env_seqs}
+            "env_metrics": metrics, "n_env_seqs": n_env_seqs}
 
 
 def report(result, db):
@@ -467,11 +539,15 @@ def report(result, db):
     for virus, (n, rho, p) in result["window_checks"].items():
         print("primer vs window PIS %s: n=%d rho=%.3f p=%.4g"
               % (virus, n, rho, p))
-    n, rho, p = result["env_check"]
     primers = result["primers"]
-    print("Env oligos: %d/%d matched to the HXB2 CDS; vs Track 1: "
-          "n=%d rho=%.3f p=%.4g"
-          % (sum(r["matched"] for r in primers), len(primers), n, rho, p))
+    print("Env oligos: %d/%d matched to the HXB2 CDS"
+          % (sum(r["matched"] for r in primers), len(primers)))
+    for metric, name in (("primer_pis", "PIS"), ("primer_ppi", "PPI")):
+        s = result["env_metrics"][metric]
+        print("  vs Track 1 (%s): rho=%.3f, %d loci, bootstrap 95%% CI "
+              "[%.3f, %.3f], circular-shift p=%.4g"
+              % (name, s["rho"], s["n_loci"], s["ci"][0], s["ci"][1],
+                 s["p_shift"]))
 
 
 def main():
