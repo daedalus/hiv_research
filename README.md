@@ -385,8 +385,8 @@ On real patient-derived CD4 T cells (GSE126230 SortSeq, run SRR8545439),
 HIV-1 reads align to the HIV-aware reference (605 per 1M mapped reads), but no
 HIV-host chimeric reads were found: 0 in 2M split-aligned reads, and 0 among
 3,015 HIV-associated reads by minimap2 SA tags or by disjoint host/HIV interval
-analysis. (JAFFA on that subset crashed on a transcriptome/annotation mismatch
-and is excluded; the mismatch is fixed and the rerun is recorded separately.)
+analysis. (JAFFA on that subset crashed on a transcriptome/annotation mismatch;
+after the fix it reruns to 0 candidates, 226 reads processed.)
 The negative is consistent with these
 junctions being rare enough to require the study's full 71-sample depth; it is
 not evidence of absence.
@@ -468,7 +468,7 @@ model-checks its invariants with TLC.
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 73 experimental hypotheses (101 ledger rows; the rest are
+  exploratory: 74 experimental hypotheses (102 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they
