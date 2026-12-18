@@ -388,6 +388,17 @@ draws). Outputs: `outputs/lentiviral_dnds_{positions,groups}.csv`.
   the aggregate averages over 58-62 sequon codons - positive selection at
   individual codons would be diluted. Absence of an aggregate difference
   does not exclude site-level selection.
+- Site level (FEL-like): per position, a one-sided binomial test of
+  nonsynonymous excess over the omega=1 expectation, using only
+  single-difference codon pairs (integer counts) and BH q across
+  positions. VMV: **0 of 833** positions significant (q<0.05) - no
+  positive selection is detected anywhere in Env. HIV-1: 53 of 636, of
+  which 7 are sequon codons versus 4.0 expected (hypergeometric P 0.162).
+  Positive selection is detectable in HIV-1 Env but is not enriched at
+  glycan codons; VMV shows none at all. Together with §12.5 this makes
+  H10 not decidable with sequence data: the prediction of entry-constrained
+  glycan conservation is not distinguishable from glycan maintenance under
+  the glycan shield by these statistics.
 
 ### 12.5 Glycan sequon co-preservation (measured, exploratory)
 
@@ -439,7 +450,7 @@ ledger.
 | H7 | Maedi-visna is a validated model for HIV pathogenesis/cure | Compare tropism, immune response, outcome | need more info |
 | H8 | Coarse-wool breeds are more susceptible than fine-wool | Breed studies, confounders controlled | need more info |
 | H9 | The "Tat" activity is a Vpr function at the HIV vpr genomic position; positional homology resolves H2 | Map VMV ORFs onto HIV genome coordinates; assay cell-cycle arrest | open |
-| H10 | Env mannosylation sites are conserved by MR-entry constraint, not immune evasion, so they evolve unlike HIV N-glycans | Compare glycan-site conservation and dN/dS in VMV vs HIV Env; correlate with MR binding | need more info (no sequon-specific difference measured, §12.5-12.6) |
+| H10 | Env mannosylation sites are conserved by MR-entry constraint, not immune evasion, so they evolve unlike HIV N-glycans | Compare glycan-site conservation and dN/dS in VMV vs HIV Env; correlate with MR binding | need more info (no sequon-specific difference at aggregate or site level, §12.5-12.6; not decidable with sequence data) |
 
 ## Sources
 

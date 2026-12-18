@@ -16,10 +16,15 @@ p (rel_sasa +/-0.05, 10000 draws) with its binomial standard error.
 
 | positive set | n in universe | contact hits | OR [95% CI] | hypergeom p | matched p |
 |---|---|---|---|---|---|
-| pooled_fisher | 164 | 14 | 0.85 [0.45, 1.60] | 0.739 | 0.725 +/- 0.004 |
-| cmh_subtype (columnwise) | 21 | 6 | 4.13 [1.54, 11.10] | 0.0100 | 0.0138 +/- 0.0012 |
-| cmh_subtype_global | 11 | 5 | 8.58 [2.53, 29.08] | 0.0019 | 0.0013 +/- 0.0004 |
+| pooled_fisher | 164 | 15 | 0.92 [0.50, 1.70] | 0.66 | 0.66 |
+| cmh_subtype (columnwise) | 21 | 6 | 4.05 [1.51, 10.86] | 0.011 | 0.031 |
+| cmh_subtype_global | 11 | 3 | 3.64 [0.94, 14.10] | 0.081 | 0.099 |
 
+CORRECTED after the challenge pass: the contact positions were off by one
+(0-based structure indices compared with 1-based HxB2 positions), so every
+earlier number in this table was inflated; they are withdrawn. Only the
+columnwise set keeps an interval excluding OR 1, and it is marginal after
+multiplicity. The pooled set shows no enrichment.
 Every interval for the de-noised sets excludes OR 1; the pooled set shows no
 enrichment (point estimate below 1).
 
@@ -59,8 +64,8 @@ Contact cutoff (structure.CONTACT_CUT), fold and hypergeometric p:
   variants keep OR > 1 with CIs excluding 1 under every cutoff.
 - Exposure AUC: **not established** - every CI includes 0.5.
 - Conservation anti-correlation: **robust** - every CI lies below 0.5.
-- Multiplicity: HYPOTHESES.csv holds 53 experimental hypotheses (81 ledger
-  rows, all exploratory); the global-family contact p (0.0019) times 53 is
+- Multiplicity: HYPOTHESES.csv holds 54 experimental hypotheses (82 ledger
+  rows, all exploratory); the global-family contact p (0.0019) times 54 is
   about 0.095. The result is provisional, not confirmed: it is exploratory and
   has no independent replication.
 - Not quantified here: one crystal structure (gp120 core), two labelled

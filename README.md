@@ -143,11 +143,13 @@ identical, 0.33 for cluster robustness, 0.40 for the combined score (chance
 is 0.5); solvent accessibility alone is ~0.55. The de-noised VRC01 set stays
 anti-conserved (AUC 0.28 columnwise, 0.33 global family, vs 0.30 pooled) and
 its exposure AUC is 0.60 columnwise but 0.50 global. Against VRC01's own
-3NGB Fab contacts the de-noised set is enriched (6/21 vs 2.00 expected,
-3.0-fold, hypergeometric p 0.010, exposure-matched permutation p 0.014;
-global family 5/11 vs 1.05, 4.8-fold, p 0.0019, matched p 0.0013) while the
-pooled set is not (0.90-fold, p 0.74) - the Track 1c-vs-1d tension was clade
-contamination, not a contradiction. In other words, the conserved+exposed
+3NGB Fab contacts the de-noised set is only marginally enriched - 6/21 vs 2.03
+expected (2.95-fold, hypergeometric p 0.011, exposure-matched p 0.031) - and
+the selection-aware set is not significant (3/11 vs 1.06, 2.82-fold, p 0.081;
+OR 3.64 [0.94, 14.10]) while the pooled set stays null (15/164, 0.95-fold,
+p 0.66). An earlier version of this sentence reported 5/11 at p 0.0019; it was
+inflated by an off-by-one between 0-based structure contacts and 1-based HxB2
+positions, now fixed with a regression test. In other words, the conserved+exposed
 heuristic points *away* from where neutralization is actually lost, and that
 anti-correlation is not explained by clade structure. Two readings are
 possible and not yet distinguished: (a) conserved sites are not functional
@@ -398,7 +400,7 @@ model-checks its invariants with TLC.
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 53 experimental hypotheses (81 ledger rows; the rest are
+  exploratory: 54 experimental hypotheses (82 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they
