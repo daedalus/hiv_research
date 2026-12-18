@@ -12,8 +12,8 @@ readings), **illustrative** (model-dependent, not a measurement).
 Multiplicity caveat: the hypotheses were tested sequentially, each conditioned
 on the previous outcome, with no family-wise or FDR control across the ledger.
 "Proved" means a controlled test held, not a corrected discovery; the chance
-that some claim reached p < 0.05 across the 104 experimental hypotheses
-(132 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
+that some claim reached p < 0.05 across the 105 experimental hypotheses
+(133 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
 (`kind=literature`) are lookups, not tests run here.
 
 Evidence stage (`stage` column): **exploratory** = the test was chosen after
@@ -216,6 +216,7 @@ What this does **not** show:
 | 1c | Structural contacts do not validate the shortlist: combined AUC 0.615 (exposure 0.681), precision 0.107 vs base rate 0.087, conservation adds nothing among exposed positions | negative |
 | 1d | Pooled Fisher escape positions anti-enriched for conservation (proxy mean AUC 0.26 ident / 0.33 robust / 0.40 score) | negative; positive-set de-noising above |
 | 1e | DMS: shortlist AUC 0.50; conservation -> intolerance 0.54, exposure -> tolerance 0.42 cancel | decomposition |
+| 1e | Conditional discriminator between the two readings of the 1d anti-correlation: escape-hot x conservation interaction on DMS tolerance +0.0462 vs joint-shuffle null +0.0051 +/- 0.0377 (one-sided p 0.125); 80% power needs 0.094 | inconclusive (need more info); the independent-shuffle p 0.018 is anti-conservative |
 | 1f | Best combination is exposure alone (0.527); no formulation rescues the heuristic | negative |
 | 1g | exposure+tolerance score: BF520 0.606 [0.562, 0.655] 7/7; TRO.11 within-strain 0.814 [0.682, 0.936] 5/5; frozen BF520->TRO.11 0.190 [0.069, 0.324] 0/5; contacts 0.531 | strain-specific: does not transfer |
 | 2 | Reservoir ODE: strategy ranking stable to reservoir parameters (min Spearman 0.94, a tie swap) but less so to intervention strength (0.83); cell-level SSA extinction is near-binary per mL but collapses at body scale (shock-and-kill 0.995 -> 0.00); ADCC killing does not reduce the latent reservoir under ART | illustrative model (literature-scale parameters) |

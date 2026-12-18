@@ -45,6 +45,13 @@ Living task list for the hiv_research project. Update on every work session.
       needs branch and bound with a durability upper bound; only then can the
       saturation point of the durability curve be certified.
 ## Done
+- [x] **Track 1d discriminator attempt (2026-12-18).**
+      `tools/track1d_discriminator.py` + `tests/test_track1d_discriminator.py` (5):
+      the interaction of escape-hot labels with conservation on DMS mutation
+      tolerance is +0.0462 vs a joint-shuffle null +0.0051 +/- 0.0377 (p 0.125
+      one-sided). The independent-shuffle p 0.018 is anti-conservative. 80%
+      power needs 0.094, so 7 antibodies cannot separate the two readings -
+      recorded as need more info, not a breakthrough.
 - [x] **CATNAP transfer structure (2026-12-18).**
       `tools/catnap_transfer.py` + `tests/test_catnap_transfer.py` (11): on the
       common panel, bnAb breadth measured on half the strains predicts the
