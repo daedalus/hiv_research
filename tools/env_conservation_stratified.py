@@ -77,9 +77,49 @@ def equal_group_map(maps, ref, groups, kept):
     return out
 
 
+def shortlist_report(maps, groups, kept, ref, permutations, rng):
+    """Track 1b shortlist under equal-group vs pooled conservation."""
+    import csv as _csv
+
+    universe = {int(r["hxb2_pos"]) - 1: r for r in _csv.DictReader(
+        open(os.path.join(paths.OUT, "env_vulnerability.csv")))}
+    sasa = {p: float(r["rel_sasa"]) for p, r in universe.items()
+            if r["rel_sasa"] not in ("", "nan")}
+    original = {p for p, r in universe.items()
+                if r["cluster_robustness"] not in ("", "nan")
+                and float(r["cluster_robustness"]) >= envlib.ROBUST_THRESH
+                and p in sasa and sasa[p] >= envlib.EXPOSED_THRESH}
+
+    def shortlist(eq):
+        return {p for p in sasa if p in eq
+                and eq[p] >= envlib.ROBUST_THRESH
+                and sasa[p] >= envlib.EXPOSED_THRESH}
+
+    eq = equal_group_map(maps, ref, groups, kept)
+    new = shortlist(eq)
+    observed = len(original ^ new)
+    null = []
+    for _ in range(permutations):
+        perm = np.array(rng.sample(list(groups), len(groups)))
+        null.append(len(original ^ shortlist(
+            equal_group_map(maps, ref, perm, kept))))
+    null = np.array(null)
+    print(f"Track 1b shortlist {len(original)} -> {len(new)} positions under "
+          f"equal-group conservation; changed {observed}")
+    print(f"label-permutation null {null.mean():.1f} +/- {null.std():.1f}; "
+          f"p(upper) = {(null >= observed).mean():.2f}")
+    return {"shortlist_original": len(original), "shortlist_equal_group": len(new),
+            "changed": observed, "null_mean": round(float(null.mean()), 1),
+            "null_sd": round(float(null.std()), 1),
+            "p_upper": round(float((null >= observed).mean()), 2)}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--permutations", type=int, default=200)
+    ap.add_argument("--shortlist", action="store_true",
+                    help="also rerun the Track 1b shortlist with equal-group "
+                         "conservation against a label-permutation null")
     args = ap.parse_args()
     paths.ensure_dir(paths.OUT)
     ref = envlib.load_or_fetch_hxb2()[1]
@@ -118,6 +158,8 @@ def main():
         for p in common:
             writer.writerow([p + 1, envlib.region_of(p + 1),
                              round(pooled[p], 4), round(eq[p], 4)])
+    if args.shortlist:
+        shortlist_report(maps, groups, kept, ref, args.permutations, rng)
 
 
 if __name__ == "__main__":
