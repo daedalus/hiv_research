@@ -237,6 +237,13 @@ def run(permutations: int = N_PERM, seed: int = SEED) -> None:
            for c in classes}
     same = np.array([r["excess"] for r in rows if r["same"]])
     diff = np.array([r["excess"] for r in rows if not r["same"]])
+    # pairs sharing one common strain set are measured on exactly the same
+    # viruses; the largest such set is a confound-free repeat of the contrast
+    measured = panel.measured()
+    groups: dict[bytes, list[dict]] = {}
+    for r in rows:
+        groups.setdefault((measured[r["a"]] & measured[r["b"]]).tobytes(), []).append(r)
+    largest = max(groups.values(), key=len)
 
     _write_csv("bnab_real_pairs.csv", rows)
     _write_csv("bnab_real_classes.csv", class_table(rows))
@@ -258,6 +265,8 @@ def run(permutations: int = N_PERM, seed: int = SEED) -> None:
         {"metric": "split_half_pair_spearman", "value": half["pair_spearman"]},
         {"metric": "split_half_class_spearman", "value": half["class_spearman"]},
         {"metric": "split_half_classes", "value": half["n_classes"]},
+        {"metric": "largest_shared_strain_set_pairs", "value": len(largest)},
+        {"metric": "largest_shared_strain_set_contrast", "value": matched_contrast(largest)},
     ]
     for t, value in by_thresh.items():
         summary.append({"metric": f"matched_contrast_at_ic50_{t:g}", "value": value})
@@ -274,6 +283,8 @@ def run(permutations: int = N_PERM, seed: int = SEED) -> None:
           f"p = {p_value:.4f} ({permutations} permutations)")
     print(f"split-half Spearman: pairs {half['pair_spearman']:.3f}, "
           f"class pairs {half['class_spearman']:.3f} ({half['n_classes']} groups)")
+    print(f"largest shared strain set: {len(largest)} pairs, "
+          f"contrast {matched_contrast(largest):+.4f}")
     print(f"threshold sensitivity (IC50 1/10/50): "
           + " / ".join(f"{v:+.4f}" for v in by_thresh.values()))
     print(f"{'class pair':32s} {'n':>5s} {'mean e':>8s} {'frac<0':>7s}")
