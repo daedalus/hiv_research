@@ -211,6 +211,121 @@ def class_table(rows: list[dict]) -> list[dict]:
     return sorted(out, key=lambda r: r["mean_excess"])
 
 
+# ------------------------------------------------ out-of-sample prediction
+# The class-pair table is descriptive until it predicts strains it never saw.
+# One global strain split keeps fitting and testing disjoint: class means from
+# the train side predict each pair's excess on the test side, and a scale
+# fitted on train triples turns the same class sums into a coverage correction.
+HALF_MIN_COMMON = 30      # common strains needed in each half for a pair e
+TRIPLE_MIN_STRAINS = 300  # measured strains for a bnAb to enter the triple test
+TRIPLE_MIN_COMMON = 120   # common strains needed for a triple
+MIN_CLASS_GROUP = 6       # pairs per class pair for a leave-one-out mean
+
+
+def split_strains(n_strains: int, seed: int, test_fraction: float = 0.5):
+    """Disjoint (train, test) boolean masks over the strain axis."""
+    order = np.random.default_rng(seed).permutation(n_strains)
+    n_test = int(round(n_strains * test_fraction))
+    test = np.zeros(n_strains, bool)
+    test[order[:n_test]] = True
+    return ~test, test
+
+
+def _excess(ic50, measured, a, b, mask, min_common=HALF_MIN_COMMON):
+    r = pair_excess(ic50, measured, a, b, min_common=min_common, strain_mask=mask)
+    return float("nan") if r is None else r["excess"]
+
+
+def pair_halves(panel: Panel, rows: list[dict], train, test) -> list[dict]:
+    """Each pair's excess on the train and test strains (NaN when too sparse)."""
+    measured = panel.measured()
+    return [{"a": r["a"], "b": r["b"], "a_name": r["a_name"], "b_name": r["b_name"],
+             "e_train": _excess(panel.ic50, measured, r["a"], r["b"], train),
+             "e_test": _excess(panel.ic50, measured, r["a"], r["b"], test)}
+            for r in rows]
+
+
+def class_loo_prediction(pairs: list[dict], class_of: dict[int, str],
+                         min_group: int = MIN_CLASS_GROUP) -> np.ndarray:
+    """Leave-one-pair-out class-pair mean of e_train for each pair (NaN if thin)."""
+    e_train = np.array([p["e_train"] for p in pairs])
+    groups: dict[str, list[int]] = {}
+    for i, p in enumerate(pairs):
+        key = "|".join(sorted((class_of[p["a"]], class_of[p["b"]])))
+        groups.setdefault(key, []).append(i)
+    pred = np.full(len(pairs), np.nan)
+    for idx in groups.values():
+        idx = np.array(idx)
+        vals = e_train[idx]
+        ok = np.isfinite(vals)
+        if ok.sum() < min_group:
+            continue
+        total = vals[ok].sum()
+        for i in idx[ok]:
+            pred[i] = (total - e_train[i]) / (ok.sum() - 1)
+    return pred
+
+
+def class_means(pairs: list[dict], class_of: dict[int, str],
+                min_group: int = MIN_CLASS_GROUP) -> dict[str, float]:
+    """Mean e_train per class pair, for class pairs with enough pairs."""
+    groups: dict[str, list[float]] = {}
+    for p in pairs:
+        key = "|".join(sorted((class_of[p["a"]], class_of[p["b"]])))
+        groups.setdefault(key, []).append(p["e_train"])
+    return {key: float(np.mean([v for v in values if np.isfinite(v)]))
+            for key, values in groups.items()
+            if np.isfinite(values).sum() >= min_group}
+
+
+def class_sum(members, class_of: dict[int, str],
+              means: dict[str, float]) -> float:
+    """Summed class-pair redundancy over the pairs of one triple."""
+    return sum(means.get("|".join(sorted((class_of[a], class_of[b]))), 0.0)
+               for a, b in itertools.combinations(members, 2))
+
+
+def triple_rows(panel: Panel, train, test, min_strains: int = TRIPLE_MIN_STRAINS,
+                min_common: int = TRIPLE_MIN_COMMON) -> list[dict]:
+    """Excess over independence for triples measured on both strain sides."""
+    measured = panel.measured()
+    eligible = [i for i in range(len(panel.bnabs))
+                if measured[i].sum() >= min_strains and coarse_class(panel.classes[i])]
+    rows = []
+    for t in itertools.combinations(eligible, 3):
+        if (measured[t[0]] & measured[t[1]] & measured[t[2]]).sum() < min_common:
+            continue
+        row = {"members": t}
+        for side, mask in (("train", train), ("test", test)):
+            hit = panel.ic50[:, measured[t[0]] & measured[t[1]] & measured[t[2]] & mask] < THRESHOLD
+            independent = 1.0 - np.prod(1.0 - hit[list(t)].mean(axis=1))
+            row[f"excess_{side}"] = float(hit[list(t)].any(axis=0).mean() - independent)
+        rows.append(row)
+    return rows
+
+
+def fit_scale(class_sum_values: np.ndarray, excess: np.ndarray) -> float:
+    """Least-squares scale of the class sums predicting the triple excess."""
+    return float(class_sum_values @ excess / (class_sum_values @ class_sum_values))
+
+
+def score(pred: np.ndarray, observed: np.ndarray) -> dict:
+    """MAE, RMSE and Spearman over the finite entries."""
+    ok = np.isfinite(pred) & np.isfinite(observed)
+    err = pred[ok] - observed[ok]
+    return {"n": int(ok.sum()), "mae": float(np.abs(err).mean()),
+            "rmse": float(np.sqrt((err ** 2).mean())),
+            "spearman": float(stats.spearman(pred[ok], observed[ok]))}
+
+
+def shuffled_labels(labels: dict[int, str], seed: int) -> dict[int, str]:
+    """Class labels permuted across bnAbs (the null for class structure)."""
+    keys = sorted(labels)
+    values = [labels[k] for k in keys]
+    perm = np.random.default_rng(seed).permutation(len(values))
+    return dict(zip(keys, (values[j] for j in perm)))
+
+
 def _write_csv(name: str, rows: list[dict]) -> None:
     keys = list(rows[0])
     with open(os.path.join(paths.OUT, name), "w") as fh:
@@ -267,7 +382,40 @@ def run(permutations: int = N_PERM, seed: int = SEED, panel_path: str = PANEL_PA
                 sub.append(rr)
         half_contrasts.append(matched_contrast(sub))
 
+    # out-of-sample: one global strain split, fit on train, score on test
+    train, test = split_strains(len(panel.strains), seed)
+    halves = pair_halves(panel, rows, train, test)
+    e_test = np.array([h["e_test"] for h in halves])
+    prediction = class_loo_prediction(halves, labels)
+    shuffled = shuffled_labels(labels, seed + 1)
+    pair_scores = {
+        "independence": score(np.zeros_like(e_test), e_test),
+        "class": score(prediction, e_test),
+        "shuffled": score(class_loo_prediction(halves, shuffled), e_test),
+    }
+    triples = triple_rows(panel, train, test)
+    means = class_means(halves, labels)
+    means_shuffled = class_means(halves, shuffled)
+    s = np.array([class_sum(r["members"], labels, means) for r in triples])
+    s_shuffled = np.array([class_sum(r["members"], shuffled, means_shuffled)
+                           for r in triples])
+    x_train = np.array([r["excess_train"] for r in triples])
+    x_test = np.array([r["excess_test"] for r in triples])
+    lam = fit_scale(s, x_train)
+    lam_shuffled = fit_scale(s_shuffled, x_train)
+    train_corr = float(np.corrcoef(s, x_train)[0, 1])
+    triple_scores = {
+        "breadth": score(np.zeros_like(x_test), x_test),
+        "class_scaled": score(lam * s, x_test),
+        "inclusion_exclusion": score(-s, x_test),
+        "shuffled": score(lam_shuffled * s_shuffled, x_test),
+    }
+    oos_rows = [{**h, "class_pair": "|".join(sorted((labels[h["a"]], labels[h["b"]]))),
+                 "pred_class": float(pr)}
+                for h, pr in zip(halves, prediction)]
+
     _write_csv(f"{out_prefix}_pairs.csv", rows)
+    _write_csv(f"{out_prefix}_oos_pairs.csv", oos_rows)
     _write_csv(f"{out_prefix}_classes.csv", class_table(rows))
     summary = [
         {"metric": "n_bnabs", "value": len(labels)},
@@ -297,6 +445,17 @@ def run(permutations: int = N_PERM, seed: int = SEED, panel_path: str = PANEL_PA
     for c, value in loo.items():
         summary.append({"metric": f"matched_contrast_without_{c.replace(' ', '_')}",
                         "value": value})
+    for name, sc in pair_scores.items():
+        summary.extend({"metric": f"oos_pair_{name}_{m}", "value": sc[m]}
+                       for m in ("mae", "rmse", "spearman"))
+    summary.extend([
+        {"metric": "oos_triple_n", "value": triple_scores["breadth"]["n"]},
+        {"metric": "oos_triple_lambda", "value": lam},
+        {"metric": "oos_triple_train_corr", "value": train_corr},
+    ])
+    for name, sc in triple_scores.items():
+        summary.extend({"metric": f"oos_triple_{name}_{m}", "value": sc[m]}
+                       for m in ("mae", "rmse"))
     _write_csv(f"{out_prefix}_summary.csv", summary)
 
     print(f"{len(labels)} bnAbs, {len(rows)} pairs ({len(same)} same-class)")
@@ -312,6 +471,16 @@ def run(permutations: int = N_PERM, seed: int = SEED, panel_path: str = PANEL_PA
           f"disjoint halves {half_contrasts[0]:+.4f} / {half_contrasts[1]:+.4f}")
     print(f"threshold sensitivity (IC50 1/10/50): "
           + " / ".join(f"{v:+.4f}" for v in by_thresh.values()))
+    print(f"out-of-sample strain split: pair excess MAE "
+          f"{pair_scores['independence']['mae']:.4f} (breadth) -> "
+          f"{pair_scores['class']['mae']:.4f} (class), shuffled "
+          f"{pair_scores['shuffled']['mae']:.4f}; class Spearman "
+          f"{pair_scores['class']['spearman']:.3f}")
+    print(f"triples: lambda {lam:.3f} (train corr {train_corr:.3f}); excess MAE "
+          f"{triple_scores['breadth']['mae']:.4f} (breadth) -> "
+          f"{triple_scores['class_scaled']['mae']:.4f} (class), "
+          f"inclusion-exclusion {triple_scores['inclusion_exclusion']['mae']:.4f}, "
+          f"shuffled {triple_scores['shuffled']['mae']:.4f}")
     print(f"{'class pair':32s} {'n':>5s} {'mean e':>8s} {'frac<0':>7s}")
     for r in class_table(rows):
         print(f"{r['class_a'] + ' + ' + r['class_b']:32s} {r['n_pairs']:5d} "

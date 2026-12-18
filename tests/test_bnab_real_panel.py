@@ -121,6 +121,68 @@ def test_permutation_null_is_seeded_and_finite():
     assert np.isfinite(a).all()
 
 
+# ---------------------------------------------------------------- out of sample
+def test_split_strains_is_disjoint_and_seeded():
+    train, test = br.split_strains(100, seed=0)
+    assert not (train & test).any()
+    assert train.sum() + test.sum() == 100
+    assert test.sum() == 50
+    assert np.array_equal(test, br.split_strains(100, seed=0)[1])
+    assert not np.array_equal(test, br.split_strains(100, seed=1)[1])
+
+
+def test_class_loo_prediction_excludes_itself():
+    pairs = [{"a": 0, "b": 1, "e_train": v} for v in (0.1, 0.2, 0.3)]
+    class_of = {0: "X", 1: "Y"}
+    pred = br.class_loo_prediction(pairs, class_of, min_group=3)
+    assert pred == pytest.approx([0.25, 0.2, 0.15])
+    assert np.isnan(br.class_loo_prediction(pairs, class_of, min_group=4)).all()
+
+
+def test_class_means_requires_a_group():
+    pairs = [{"a": 0, "b": 1, "e_train": v} for v in (0.1, 0.3)]
+    assert br.class_means(pairs, {0: "X", 1: "Y"}, min_group=2) == {
+        "X|Y": pytest.approx(0.2)}
+    assert br.class_means(pairs, {0: "X", 1: "Y"}, min_group=3) == {}
+
+
+def test_class_sum_adds_the_three_pairs():
+    means = {"X|Y": -0.1, "X|X": -0.2}
+    assert br.class_sum((0, 1, 2), {0: "X", 1: "Y", 2: "X"},
+                        means) == pytest.approx(-0.4)
+
+
+def test_fit_scale_recovers_a_linear_relation():
+    s = np.array([-1.0, -2.0, -3.0])
+    assert br.fit_scale(s, 0.5 * s) == pytest.approx(0.5)
+    with np.errstate(invalid="ignore"):
+        assert np.isnan(br.fit_scale(np.zeros(3), s))
+
+
+def test_score_exact():
+    out = br.score(np.array([1.0, 2.0, np.nan]), np.array([2.0, 2.0, 5.0]))
+    assert out["n"] == 2
+    assert out["mae"] == pytest.approx(0.5)
+    assert out["rmse"] == pytest.approx(np.sqrt(0.5))
+
+
+def test_shuffled_labels_preserves_the_multiset():
+    labels = {0: "A", 1: "A", 2: "B", 3: "C"}
+    out = br.shuffled_labels(labels, seed=0)
+    assert set(out) == set(labels)
+    assert sorted(out.values()) == sorted(labels.values())
+
+
+def test_triple_rows_smoke():
+    panel = _toy_panel()
+    train, test = br.split_strains(6, seed=0)
+    rows = br.triple_rows(panel, train, test, min_strains=1, min_common=1)
+    assert len(rows) == 1
+    assert rows[0]["members"] == (0, 1, 2)
+    assert np.isfinite(rows[0]["excess_train"])
+    assert np.isfinite(rows[0]["excess_test"])
+
+
 def test_jackknife_se_is_zero_for_constant_rows():
     # every pair has the same excess, so dropping any bnAb leaves contrast 0
     rows = [_row(0.5, 0.5, 0.2, True), _row(0.5, 0.5, 0.2, False)]
