@@ -339,3 +339,7 @@ model-checks its invariants with TLC.
   so confidence labels on real data remain unvalidated.
 - Wet-lab validation, animal models and clinical trials are the real bottleneck;
   nothing here substitutes for them.
+- Prior-work check (`docs/PRIOR_WORK.md`, web search): most biological
+  conclusions replicate known results; novelty is methodological (Track 1d
+  de-noising, Track 3 TLA+ spec, Track 5 HIV-aware reference). Treat the rest as
+  replications and refinements, not discoveries.
