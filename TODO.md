@@ -43,6 +43,16 @@ Living task list for the hiv_research project. Update on every work session.
       (library primitives today; no track needs them yet).
 
 ## Done
+- [x] **Track 3 cross-release check (2026-12-18).** The documented panel
+      rule and ranking rerun on the 2020 CATNAP release
+      (`--matrix data/catnap/2020/panel_matrix.csv --tag 2020`): the k=2
+      winner 10E8+VRC07 replicates (2020 coverage 0.9919, resistance
+      [0.9251, 0.9858], held-out 0.9854 vs 2025 0.9802/[0.9154,
+      0.9745]/0.9638), the k=3 ranking does not (2020 durability winner
+      10E8+VRC07+PGDM1400), but the k=3 pessimistic resistance bound does
+      (0.8058 vs 0.8086). Releases overlap heavily (445/467 bnAbs,
+      1189/1191 strains), so this is cross-release stability, not
+      independent replication.
 - [x] **`tla_extract.py --coverage`.** Ported from quadfix's `tla_coverage.py`:
       `--coverage [FILTER]` reports which src/ tracks have a TLA+ model (from the
       formal header comments), marks stateful unmodeled tracks with `*`, tested in

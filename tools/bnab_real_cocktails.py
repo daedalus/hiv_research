@@ -28,10 +28,15 @@ Challenge pass on every top cocktail:
     combos (a lower bound on the oracle).
 
 Usage:
-    python tools/bnab_real_cocktails.py [--splits 5]
+    python tools/bnab_real_cocktails.py [--splits 5] [--matrix FILE]
+        [--viruses FILE] [--tag SUFFIX] [--probe "AB+AB,..."]
+    (e.g. the 2020 release:
+     --matrix data/catnap/2020/panel_matrix.csv
+     --viruses data/catnap/2020/raw/2020_viruses.txt --tag 2020
+     --probe "10E8+VRC07,10E8+VRC01+PGDM1400")
 Outputs:
-    outputs/bnab_real_cocktails.csv       top cocktails per k with all checks
-    outputs/bnab_real_cocktail_pareto.csv  Pareto front per k
+    outputs/bnab_real_cocktails[_tag].csv       top cocktails per k with all checks
+    outputs/bnab_real_cocktail_pareto[_tag].csv  Pareto front per k
 """
 from __future__ import annotations
 
@@ -125,9 +130,9 @@ def rank(panel, pool, k, thresh=THRESHOLD):
     return rows, front
 
 
-def subtype_of(panel):
+def subtype_of(panel, viruses_path=VIRUSES):
     """Virus subtype per working strain from the CATNAP viruses table."""
-    meta = pd.read_csv(VIRUSES, sep="\t", dtype=str)
+    meta = pd.read_csv(viruses_path, sep="\t", dtype=str)
     name_col, sub_col = meta.columns[0], "Subtype"
     table = dict(zip(meta[name_col].str.strip(), meta[sub_col].str.strip()))
     return np.array([table.get(s, "unknown") for s in panel.strains])
@@ -188,11 +193,21 @@ def held_out(panel, k, splits, rng, thresh=THRESHOLD):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--splits", type=int, default=5)
+    ap.add_argument("--matrix", default=MATRIX,
+                    help="CATNAP panel matrix (default: the 2025 release)")
+    ap.add_argument("--viruses", default=VIRUSES,
+                    help="CATNAP viruses metadata table")
+    ap.add_argument("--tag", default="",
+                    help="suffix for the output file names (e.g. 2020)")
+    ap.add_argument("--probe", default="",
+                    help="comma-separated combos (bnAb+bnAb) to evaluate "
+                         "with the full check pass, e.g. the winners of "
+                         "the other release")
     args = ap.parse_args()
     paths.ensure_dir(paths.OUT)
     rng = np.random.default_rng(0)
 
-    panel = working_panel(load_matrix(MATRIX))
+    panel = working_panel(load_matrix(args.matrix))
     print(f"panel {len(panel.bnabs)} bnAbs x {len(panel.strains)} strains; "
           f"measured {int(panel.measured().sum())} cells")
     breadth = np.array([panel.breadth(i) for i in range(len(panel.bnabs))])
@@ -200,7 +215,7 @@ def main():
         raise SystemExit("working panel still has bnAbs with no measurements")
     order = np.argsort(-breadth)
     resistance = 1.0 - breadth
-    subtypes = subtype_of(panel)
+    subtypes = subtype_of(panel, args.viruses)
 
     rows, pareto = [], []
     for k in (2, 3, 4):
@@ -223,10 +238,29 @@ def main():
                 row.update(held_out(panel, k, args.splits, rng))
             rows.append(row)
 
+    # probes: combos from the other release, evaluated with the same checks
+    names = {b: i for i, b in enumerate(panel.bnabs)}
+    for probe in (s for s in args.probe.split(",") if s):
+        members = probe.split("+")
+        if any(m not in names for m in members):
+            print(f"probe {probe}: not in the working panel")
+            continue
+        combo = tuple(names[m] for m in members)
+        ev = evaluate_combo(panel, combo)
+        row = {"k": len(combo), "rank": "probe", "combo": probe,
+               "coverage": round(ev["coverage"], 4),
+               "durability": round(ev["durability_score"], 4),
+               "resilience": round(ev["escape_resilience"], 4)}
+        row.update(check_combo(panel, combo, resistance, subtypes))
+        rows.append(row)
+        print(f"probe {probe}: coverage {row['coverage']}, "
+              f"resistance [{row['coverage_pessimistic']}, "
+              f"{row['coverage_optimistic']}]")
+
     pd.DataFrame(rows).to_csv(
-        os.path.join(paths.OUT, "bnab_real_cocktails.csv"), index=False)
+        os.path.join(paths.OUT, f"bnab_real_cocktails{args.tag}.csv"), index=False)
     pd.DataFrame(pareto).to_csv(
-        os.path.join(paths.OUT, "bnab_real_cocktail_pareto.csv"), index=False)
+        os.path.join(paths.OUT, f"bnab_real_cocktail_pareto{args.tag}.csv"), index=False)
     best = pd.DataFrame(rows).iloc[0]
     print(f"\nbest k=2 cocktail: {best['combo']}")
     print(f"  coverage {best['coverage']}, durability {best['durability']}, "
