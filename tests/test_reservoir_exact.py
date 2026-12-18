@@ -294,3 +294,21 @@ def test_master_extinction_monotone_and_certain_at_zero():
     assert np.all(np.diff(M[:, 0]) <= 1e-12)     # more cells, less extinction
     M0 = rex.master_extinction(P, T, 20.0, i0=0)
     assert M0[0, 0] == pytest.approx(1.0, abs=1e-9)  # starting absorbed
+
+
+# ------------------------------------- pre-registered extinction-time check
+def test_lognormal_draws_degenerate():
+    assert np.all(rex.lognormal_draws(3.0, 0.0, draws=10) == 3.0)
+    assert np.all(rex.lognormal_draws(0.0, 0.7, draws=10) == 0.0)
+
+
+def test_extinction_time_cdf_matches_horizon_probability():
+    latent = rex.lognormal_draws(30.0, 0.7, seed=0)
+    rate = 0.005
+    q = 1 - math.exp(-rate * rm.CURE_DAYS)
+    assert rex.extinction_time_cdf(rm.CURE_DAYS, latent, rate) == pytest.approx(
+        rex.rounded_extinction(30.0, 0.7, q, seed=0))
+    values = [rex.extinction_time_cdf(t, latent, rate)
+              for t in (1.0, 10.0, 100.0, rm.CURE_DAYS)]
+    assert values == sorted(values)                  # monotone in time
+    assert rex.extinction_time_cdf(0.0, latent, rate) == 0.0

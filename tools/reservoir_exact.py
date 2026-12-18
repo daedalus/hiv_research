@@ -166,15 +166,22 @@ ACCEPT_MAX_ABS_ERROR = 0.20 # every cell
 ROUND_DRAWS = 200_000
 
 
+def lognormal_draws(mean: float, sigma: float, seed: int = SEED,
+                    draws: int = ROUND_DRAWS) -> np.ndarray:
+    """Mean-preserving lognormal draws (degenerate at the mean when sigma=0)."""
+    if mean <= 0:
+        return np.zeros(draws)
+    mu = math.log(mean) - 0.5 * sigma * sigma
+    rng = np.random.default_rng(seed)
+    return rng.lognormal(mu, sigma, draws) if sigma > 0 else np.full(draws, mean)
+
+
 def rounded_extinction(mean: float, sigma: float, q: float, seed: int = SEED,
                        draws: int = ROUND_DRAWS) -> float:
     """E[q^round(L)] for the mean-preserving lognormal, the SSA's estimand."""
     if mean <= 0:
         return 1.0
-    mu = math.log(mean) - 0.5 * sigma * sigma
-    rng = np.random.default_rng(seed)
-    values = rng.lognormal(mu, sigma, draws) if sigma > 0 else np.full(draws, mean)
-    return float(np.mean(q ** np.round(values)))
+    return float(np.mean(q ** np.round(lognormal_draws(mean, sigma, seed, draws))))
 
 
 def predicted_extinct(latent: float, infected: float, virus: float, q,
@@ -413,6 +420,58 @@ def oracle_check(reps: int = ORACLE_REPS, seed: int = SEED) -> dict:
                              and tail <= ORACLE_MAX_TAIL)}
 
 
+# Pre-registered extinction-TIME prediction (a quantity the earlier checks did
+# not cover): at the N=30 50% threshold rate, the median extinction day of the
+# runs that go extinct by CURE_DAYS, conditional on extinction, must match the
+# SSA within 10% relative error (5000 reps).
+TIME_REL_ERROR = 0.10
+TIME_REPS = 5000
+
+
+def extinction_time_cdf(day: float, latent: np.ndarray, rate: float) -> float:
+    """P(extinct by day) = E[(1 - exp(-rate*day))**round(L)] for fixed draws."""
+    q = 1.0 - math.exp(-rate * day)
+    return float(np.mean(q ** np.round(latent)))
+
+
+def predicted_median_extinction_day(N: float = THRESHOLD_N,
+                                    sigma: float = rm.RESERVOIR_SIGMA,
+                                    seed: int = SEED,
+                                    tol: float = 1e-4) -> tuple[float, float, float]:
+    """(conditional median day, threshold rate, P(extinct by the horizon))."""
+    rate = lognormal_cure_threshold(N, rm.CURE_DAYS, sigma)
+    latent = lognormal_draws(N, sigma, seed)
+    p_horizon = extinction_time_cdf(rm.CURE_DAYS, latent, rate)
+    target = 0.5 * p_horizon
+    lo, hi = 0.0, rm.CURE_DAYS
+    for _ in range(80):
+        mid = 0.5 * (lo + hi)
+        if extinction_time_cdf(mid, latent, rate) < target:
+            lo = mid
+        else:
+            hi = mid
+        if hi - lo < tol:
+            break
+    return 0.5 * (lo + hi), rate, p_horizon
+
+
+def extinction_time_check(reps: int = TIME_REPS, seed: int = SEED) -> dict:
+    """Pre-registered: |predicted - SSA| / SSA <= 0.10 for the median day."""
+    predicted, rate, p_horizon = predicted_median_extinction_day(seed=seed)
+    T = rm.Params().lam / rm.Params().dT
+    ssa = rm.stochastic_extinction(threshold_params(rate),
+                                   (T, THRESHOLD_N, 0.0, 0.0), rm.CURE_DAYS,
+                                   n_rep=reps, seed=seed,
+                                   reservoir_sigma=rm.RESERVOIR_SIGMA)
+    observed = ssa["median_extinction_day"]
+    rel = abs(predicted - observed) / observed if np.isfinite(observed) else float("nan")
+    return {"quantity": "median_extinction_day", "rate": rate,
+            "p_horizon_predicted": p_horizon, "predicted": predicted,
+            "ssa_p_extinct": ssa["p_extinct"], "observed": observed,
+            "relative_error": rel,
+            "accepted": bool(np.isfinite(rel) and rel <= TIME_REL_ERROR)}
+
+
 def _write_csv(name: str, rows: list[dict]) -> str:
     import csv
 
@@ -497,6 +556,14 @@ def main() -> None:
           f"(secondary: Wilson contains 0.5 = {threshold_rows[0]['holds_50pct']})")
     thr_path = _write_csv("reservoir_threshold_check.csv", threshold_rows)
     print(f"wrote {thr_path}")
+
+    print("\nPre-registered extinction-time prediction (relative error <= 0.10):")
+    timing = extinction_time_check()
+    print(f"  predicted median {timing['predicted']:.2f} d vs SSA "
+          f"{timing['observed']:.2f} d | rel error "
+          f"{timing['relative_error']:.4f} accepted={timing['accepted']}")
+    time_path = _write_csv("reservoir_extinction_time.csv", [timing])
+    print(f"wrote {time_path}")
 
     print("\nPre-registered master-equation oracle (|SSA - oracle| <= 0.02, 5000 reps):")
     oracle = oracle_check()
