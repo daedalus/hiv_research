@@ -406,7 +406,9 @@ naive HIV1-containing reads, 20 under the strict filter (SELENOF 8, MAP2K2 6,
 MT-CYB 3, MT-ND5 3). No gene pair is shared between the two runs
 (`recurrent_pairs` is empty), which is the random-locus distribution expected
 from template switching - a real HIV-host junction would recur at the same host
-locus in independent libraries.
+locus in independent libraries. JAFFA_direct_hiv on the SRR26701241 subset also
+yields 0 candidates (4,311 reads filtered, 102,257 deduped reads) once its
+filter stage is patched for a transcriptome/annotation version mismatch.
 
 ## Formal verification (TLA+)
 
@@ -466,7 +468,7 @@ model-checks its invariants with TLC.
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 72 experimental hypotheses (100 ledger rows; the rest are
+  exploratory: 73 experimental hypotheses (101 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they
