@@ -99,7 +99,12 @@ to a full MSA that tolerates hypervariable indels), and computes per-position
 identity and Shannon entropy. Known bnAb epitope regions are overlaid, so we can
 ask which vulnerable sites are *also* conserved. With n=120 the fusion peptide
 and MPER come out most conserved while V1/V2 and the V2 apex are hypervariable,
-consistent with the field.
+consistent with the field. Subtype metadata from the GenBank protein notes
+(49 of 104 sequences, 45 in 6 groups of >=3) shows the map is not
+subtype-neutral: equal-group weighting shifts positions by up to 0.36 and
+moves 53 positions across the 0.85 robust-conservation threshold
+(label-shuffled p 0.005, `tools/subtype_balanced_conservation.py`), though
+the group weights are noisy.
 
 **Track 1b - Vulnerability map.** Extends Track 1: sequences are clustered by
 identity (a clade proxy, since NCBI headers lack subtype labels) and a position
@@ -410,7 +415,7 @@ model-checks its invariants with TLC.
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 57 experimental hypotheses (85 ledger rows; the rest are
+  exploratory: 58 experimental hypotheses (86 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they

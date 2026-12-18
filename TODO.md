@@ -6,6 +6,10 @@ Living task list for the hiv_research project. Update on every work session.
 - (none)
 
 ## Queued
+- [ ] Curated subtype annotation for Track 1: the NCBI protein notes cover
+      49/104 cached sequences with messy labels, and equal-group weighting
+      gives a 3-sequence group the same weight as subtype B's 23. A LANL-style
+      curated set would make the balanced estimate trustworthy (blocker 13).
 - [ ] Re-run Track 3b on the post-2025 CATNAP release when LANL is back (latest
       archived: 2025-04-15, `tools/fetch_catnap.py --snapshot 2025`): repeat the
       pair and triple validations on measurements and bnAbs not used to fit, and

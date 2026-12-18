@@ -68,7 +68,11 @@ No entry here is a clinical claim.
 | **cross-validation (LOOCV, nested CV)** | Held-out scoring. Leave-one-antibody-out is the unit here; nested CV tunes on inner folds and scores on outer folds so the score is not selected on the labels it is judged by. |
 | **ensemble (parameter-distribution ensemble)** | Many parameter draws from literature-derived priors, with every scenario run on the *same* draw so comparisons are paired. |
 | **extinction probability** | P(reservoir reaches zero) in the stochastic model. A per-mL property unless explicitly scaled to body size. |
+| **excess union coverage (e)** | Track 3b: observed union coverage of a bnAb pair minus the union expected if the two were independent given their breadths, `1-(1-b_i)(1-b_j)`. Negative = redundant, positive = complementary. |
 | **Fisher exact test** | Exact test of association in a 2x2 table; Track 1d's per-column escape test. |
+| **held-out strains / held-out bnAbs** | Out-of-sample splits by the unit named. Held-out strains still share bnAbs, held-out bnAbs still share strains; neither is independent measurement replication. |
+| **jackknife** | Leave-one-unit-out spread (here one bnAb) used as a standard error. It reflects the unit it deletes, not clonal structure it keeps. |
+| **matched contrast** | Same-class minus different-class pair statistic after nearest-neighbour matching on both bnAb breadths within a caliper. |
 | **FDR / q-value** | Expected fraction of false discoveries among rejections; BH's output. |
 | **Gillespie SSA** | Exact stochastic simulation of chemical kinetics, with integer molecule counts and no mean-field approximation. |
 | **hypergeometric test** | Null distribution of an overlap between two fixed-size sets; used for contact enrichment and for ground-truth independence. |
@@ -82,6 +86,8 @@ No entry here is a clinical claim.
 | **R0** | Basic reproduction number of the virus in the reservoir model. |
 | **RMSE / MAE** | Root-mean-square and mean absolute error of a coverage prediction. |
 | **sensitivity sweep** | Re-run the whole comparison with one parameter scaled (0.25x/4x) and rank-correlate against baseline. |
+| **split-half reliability** | Repeat a measurement on two random halves and rank-correlate the repeats; a stability check, not a p-value. |
+| **subtype-balanced conservation** | Conservation estimate giving each subtype total weight 1 instead of one weight per sequence, compared with the uniform estimate under a label-shuffled null. |
 | **sign test** | Exact binomial test on how many antibodies beat chance; a null with n=7 is a bounded null. |
 | **Spearman rank correlation** | Monotone association between two rankings; used for ranking stability. |
 | **Wilcoxon signed-rank** | Paired nonparametric test; here nested score vs exposure alone. |
@@ -117,6 +123,8 @@ No entry here is a clinical claim.
 | **escape resilience** | Among covered strains, the fraction where losing one epitope class would not leave the strain uncovered. |
 | **durability score** | `coverage * escape_resilience`. |
 | **resistance-aware coverage** | Coverage bracketed between independent resistance (optimistic) and fully shared resistance (pessimistic worst case), given per-bnAb resistance fractions. |
+| **hybrid predictor** | Triple-coverage correction that uses pair-specific overlap where a pair was measured and falls back to class means otherwise; the fallback is 3/3 pairs for held-out bnAbs. |
+| **external release validation** | Re-running a fitted model on a later CATNAP snapshot and scoring only pairs absent from the fit. The database is cumulative, so this is not independent measurement replication. |
 | **status vocabulary** | In `docs/RESULTS.md` / `HYPOTHESES.csv`: **proved** (a controlled test held), **negative** (tested, claim failed), **undecided / need more info** (evidence cannot separate readings), **illustrative** (model-dependent, not a measurement). |
 | **stage vocabulary** | **exploratory** (test chosen after earlier results), **confirmatory** (fixed before seeing the data), **replicated** (reproduced on independent data). Currently every experimental row is exploratory. |
 | **HYPOTHESES.csv** | The hypothesis ledger: one row per test with conclusion, notes, `kind` (experiment/literature) and `stage`; counts in README/RESULTS/UNCERTAINTY are enforced by a test. |
