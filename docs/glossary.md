@@ -63,10 +63,10 @@ No entry here is a clinical claim.
 | **AUC (rank AUC)** | P(a positive scores higher than a negative), ties counted half. 0.5 is chance; below 0.5 means anti-predictive, not "weakly positive". |
 | **base rate** | Prevalence of positives in the evaluated universe; precision is only interpretable against it. |
 | **Benjamini-Hochberg (BH)** | Step-up procedure controlling the false discovery rate; its adjusted value is the **q-value**. |
-| **bootstrap** | Resampling with replacement to get an interval for a statistic (e.g. AUC). Seeded, so intervals are reproducible. |
+| **Burnside orbit count** | Number of objects up to a symmetry group: here k-bnAb cocktails up to interchange of bnAbs with identical profiles, the coefficient of x^k in prod_c (1 + x + ... + x^{n_c}). | Resampling with replacement to get an interval for a statistic (e.g. AUC). Seeded, so intervals are reproducible. |
 | **CMH (Cochran-Mantel-Haenszel)** | Association test stratified by a nuisance variable; here stratifies by subtype so clade discrimination cannot masquerade as escape. |
 | **confidence interval** | An interval estimate. The repo reports bootstrap, Wilson, and Woolf (odds-ratio) intervals, always labelled by method. |
-| **cross-validation (LOOCV, nested CV)** | Held-out scoring. Leave-one-antibody-out is the unit here; nested CV tunes on inner folds and scores on outer folds so the score is not selected on the labels it is judged by. |
+| **covering array** | Multi-level design where every t-tuple of columns sees every level combination at least once; exercises all t-way parameter interactions with far fewer runs than the full grid. Greedy gives an upper bound, not a minimal array. | Held-out scoring. Leave-one-antibody-out is the unit here; nested CV tunes on inner folds and scores on outer folds so the score is not selected on the labels it is judged by. |
 | **ensemble (parameter-distribution ensemble)** | Many parameter draws from literature-derived priors, with every scenario run on the *same* draw so comparisons are paired. |
 | **extinction probability** | P(reservoir reaches zero) in the stochastic model. A per-mL property unless explicitly scaled to body size. |
 | **excess union coverage (e)** | Track 3b: observed union coverage of a bnAb pair minus the union expected if the two were independent given their breadths, `1-(1-b_i)(1-b_j)`. Negative = redundant, positive = complementary. |
@@ -78,7 +78,12 @@ No entry here is a clinical claim.
 | **matched contrast** | Same-class minus different-class pair statistic after nearest-neighbour matching on both bnAb breadths within a caliper. |
 | **FDR / q-value** | Expected fraction of false discoveries among rejections; BH's output. |
 | **Gillespie SSA** | Exact stochastic simulation of chemical kinetics, with integer molecule counts and no mean-field approximation. |
+| **Goulden-Jackson cluster method** | Generating-function method for exact motif statistics with overlaps (words avoiding a set of bad words). The code evaluates the same quantity by the equivalent Aho-Corasick transfer matrix. |
+| **Halton sequence / quasi-Monte Carlo** | Deterministic low-discrepancy points from radical inverses in pairwise-coprime bases (the first primes); replaces random Monte Carlo sampling of a parameter box. QMC error is reported as measured, never from the Koksma-Hlawka bound alone. |
+| **hitting set / minimal transversal** | A set meeting every edge of a hypergraph, minimal when no subset does. Track 3's cocktails covering all strains are exactly the hitting sets of the strain -> sensitive-bnAb hypergraph. |
 | **hypergeometric test** | Null distribution of an overlap between two fixed-size sets; used for contact enrichment and for ground-truth independence. |
+| **inclusion-exclusion (IE)** | P(union) from intersections: sum over non-empty subsets with alternating signs. `exact_coverage` groups subsets by profile class, so the sum has prod(n_c + 1) - 1 terms instead of 2^k - 1. |
+| **NTT (number-theoretic transform)** | FFT over a finite field (here mod 998244353, primitive root 3): exact integer convolution with no float rounding. Unwired until a float-rounding failure justifies it. |
 | **lognormal prior** | Right-skewed positive prior for rate constants; each parameter's source is cited in the reservoir module. |
 | **ODE** | Ordinary differential equation model: deterministic, mean-field. Track 2's four compartments `T, L, I, V`. |
 | **odds ratio (OR)** | Enrichment of positives among hits vs non-hits, with interval. |
@@ -92,6 +97,7 @@ No entry here is a clinical claim.
 | **R0** | Basic reproduction number of the virus in the reservoir model. |
 | **RMSE / MAE** | Root-mean-square and mean absolute error of a coverage prediction. |
 | **sensitivity sweep** | Re-run the whole comparison with one parameter scaled (0.25x/4x) and rank-correlate against baseline. |
+| **stable hash** | Deterministic polynomial hash over the Mersenne prime 2^61-1 with the concatenation identity hash(x + y) = hash(x) * B^len(y) + hash(y); for cache keys and k-mer dedup, not cryptography. |
 | **split-half reliability** | Repeat a measurement on two random halves and rank-correlate the repeats; a stability check, not a p-value. |
 | **subtype-balanced conservation** | Conservation estimate giving each subtype total weight 1 instead of one weight per sequence, compared with the uniform estimate under a label-shuffled null. |
 | **sign test** | Exact binomial test on how many antibodies beat chance; a null with n=7 is a bounded null. |

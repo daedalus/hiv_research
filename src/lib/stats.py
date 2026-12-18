@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from fractions import Fraction
 
 import numpy as np
 from scipy.stats import rankdata
@@ -145,6 +146,55 @@ def sign_test_power(p_effect: float, n: int, alpha: float = 0.05) -> float:
         return 0.0
     return sum(math.comb(n, i) * p_effect ** i * (1 - p_effect) ** (n - i)
                for i in range(critical, n + 1))
+
+
+def hypergeom_sf(k: int, n: int, K: int, N: int) -> float:
+    """One-sided exact hypergeometric tail P(X >= k).
+
+    X counts successes in n draws without replacement from N items of which
+    K are successes. Every term is an integer ratio of binomials computed
+    with math.comb, so large counts keep full precision (no log-gamma
+    rounding). Clamped outside the support: 1.0 for k <= the minimum, 0.0
+    above the maximum.
+    Example: hypergeom_sf(1, 1, 1, 2) == 0.5
+    """
+    if N < 0 or n < 0 or K < 0 or n > N or K > N:
+        raise ValueError("need 0 <= n <= N and 0 <= K <= N")
+    lo, hi = max(0, n - (N - K)), min(n, K)
+    if k <= lo:
+        return 1.0
+    if k > hi:
+        return 0.0
+    num = sum(math.comb(K, i) * math.comb(N - K, n - i) for i in range(k, hi + 1))
+    return num / math.comb(N, n)
+
+
+def fisher_exact_2x2(a: int, b: int, c: int, d: int) -> float:
+    """Two-sided Fisher exact p for [[a, b], [c, d]] in exact rational arithmetic.
+
+    Sums the probabilities of every table with the same margins whose
+    probability is <= the observed one. Probabilities are Fractions, so tables
+    tied with the observed one are included exactly - no float tolerance, no
+    rounding at large counts.
+    Example: fisher_exact_2x2(3, 0, 0, 3) == 0.1
+    """
+    if min(a, b, c, d) < 0:
+        raise ValueError("counts must be non-negative")
+    r1, r2, c1 = a + b, c + d, a + c
+    n = r1 + r2
+    if n == 0 or c1 == 0 or c1 == n:
+        return 1.0  # a degenerate margin carries no information
+    denom = math.comb(n, c1)
+
+    def prob(x: int) -> Fraction:
+        # x = top-left cell; the margins fix the rest of the table
+        return Fraction(math.comb(r1, x) * math.comb(r2, c1 - x), denom)
+
+    observed = prob(a)
+    lo, hi = max(0, c1 - r2), min(r1, c1)
+    total = sum((prob(x) for x in range(lo, hi + 1) if prob(x) <= observed),
+                Fraction(0))
+    return float(min(total, Fraction(1)))
 
 
 def bh_qvalues(p: np.ndarray) -> np.ndarray:

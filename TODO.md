@@ -42,48 +42,24 @@ Living task list for the hiv_research project. Update on every work session.
       toolchain, and a check that `Coverage.tla` fits the emitted fragment.
 - [ ] Consumers for the Beta-Binomial BLUP and Dirichlet-Multinomial alpha
       (library primitives today; no track needs them yet).
-- [ ] Track 3: exact minimal cocktails. A combo covering all strains is a set
-      cover, and the minimal ones are the minimal transversals of the
-      strain -> sensitive-bnAb hypergraph. Enumerate exactly (Murakami-Uno) and
-      find the minimum (Algorithm X/DLX) instead of ranking a panel; test
-      against brute force on small panels.
-- [ ] Track 3: canonicalise interchangeable bnAbs. Group columns by resistance
-      profile before exhaustive search (orbits under antibody permutation;
-      Burnside if counting distinct cocktails up to symmetry), and apply the
-      same symmetry reduction to the TLA+ coverage model's state space.
-- [ ] Track 3: exact coverage probability. Extend `resistance_bounds` with
-      exact inclusion-exclusion over dependent strain classes (or a
-      transfer-matrix DP) instead of the optimistic/pessimistic endpoints.
-- [ ] Track 2: covering arrays for parameter sweeps. `src/lib/design.py` gains
-      pairwise/t=3 covering arrays (IPOG): Plackett-Burman screens main
-      effects, a covering array exercises every parameter interaction with
-      ~a dozen runs instead of the full grid.
-- [ ] Track 2: quasi-Monte Carlo over the parameter box. Halton/Sobol
-      (van der Corput radical inverse) for uncertainty propagation, compared
-      against plain Monte Carlo by measured error (not the Koksma-Hlawka
-      bound).
-- [ ] Track 1: exact motif statistics. Goulden-Jackson cluster method for
-      expected sequon (N-X-S/T) counts, shared 20-mer E-values (VMV vs HIV)
-      and longest conserved-run significance, with overlaps handled exactly
-      by the cluster generating function.
-- [ ] Exact p-values in integer arithmetic. Hypergeometric/Fisher tails via
-      `math.comb` instead of log-gamma floats (large counts lose precision
-      silently); keeps the exact-test philosophy of `src/lib/stats.py`.
-- [ ] Stable polynomial hashing. Mersenne-prime (2^61-1) rolling hash for
-      cache keys and k-mer dedup where `hash()` is salted and hashlib has no
-      algebraic structure; only if a consumer needs it.
-- [ ] NTT convolution for exact wildcard matching (conditional). A
-      mod-998244353 NTT avoids float FFT rounding, but numpy's FFT is faster;
-      do it only if float rounding becomes a real failure.
-- [ ] OEIS as a test oracle. Counting code (state counts, path enumerations)
-      produces integer sequences: look them up on OEIS and assert the known
-      terms; catches off-by-one enumeration bugs hand-written tests miss.
-
-- [ ] Automate the remaining public-source fetchers: LANL bulk sequence
-      downloads (live site under maintenance, blocker 18) and PEPFAR Spotlight
-      (its datasets page is a JS app; only direct media URLs work).
-
 ## Done
+- [x] **Combinatorics/number-theory batch (2026-12-18).** `src/lib/combinatorics.py`:
+      minimal transversals (Berge) and minimum hitting set (branch and bound),
+      Burnside orbit counts, weighted Aho-Corasick motif counts (the
+      Goulden-Jackson quantity) and longest-run distributions, NTT convolution
+      mod 998244353. `design.covering_array` (greedy, certified) and
+      `design.halton`/`radical_inverse` (prime bases); `stats.hypergeom_sf` and
+      `stats.fisher_exact_2x2` in integer/Fraction arithmetic; `io.stable_hash`
+      over 2^61-1. Track 3 gains `profile_classes`, `cocktail_orbits`,
+      `minimal_covers`, `minimum_cover` and `exact_coverage` (multinomial
+      inclusion-exclusion; equals `evaluate_combo` coverage on random panels and
+      weighted direct counts). Tests: `tests/test_combinatorics.py` plus
+      additions to `test_units.py`/`test_bnab_resistance.py` - brute force on
+      small cases and OEIS oracles A000045/A000073/A007318. TLA+ untouched: the
+      Track 3 helpers are pure (Hit/Resilient unchanged), and the panels are
+      2^4 subset enumerations, so antibody-permutation symmetry has nothing to
+      shrink. `ntt_convolution` and `stable_hash` have no consumer yet
+      (primitives, like the BLUP).
 - [x] **Public HIV/AIDS data catalogue + fetchers (2026-12-18).**
       `docs/public_hiv_data_sources.md` catalogues the sequence, immunology,
       resistance, cohort, surveillance, omics and reagent resources with their

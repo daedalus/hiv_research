@@ -20,13 +20,14 @@ src/
   main.py               # single entry point: python -m src.main <track>
   lib/                  # shared helpers, grouped by domain
     paths.py            # data/ and outputs/ locations
-    io.py               # FASTA I/O, NCBI fetches, git clones, downloads
+    io.py               # FASTA I/O, NCBI fetches, git clones, downloads, stable hashing
     align.py            # pairwise-alignment mappings onto a reference
     env.py              # Env reference data, cached sequences, conservation
     structure.py        # PDB download, parsing, contacts, SASA
-    stats.py            # rank AUC, exact paired tests, power bounds, BH q-values
+    stats.py            # rank AUC, exact paired tests, power bounds, BH q-values, exact hypergeometric/Fisher
     validation.py       # feature attribution and ensemble comparison, controls first
-    design.py           # Hadamard / Plackett-Burman screening designs
+    design.py           # Hadamard/Plackett-Burman screening, covering arrays, Halton points
+    combinatorics.py    # exact hitting sets, orbit counts, weighted automaton counts, NTT
     modeling.py         # standardisation, logistic regression, BLUP, label helpers
     dms.py              # deep-mutational-scanning dataset helpers
     plotting.py         # headless matplotlib setup
@@ -69,6 +70,7 @@ outputs/                # generated CSVs, figures, dashboard
 tests/
   test_units.py         # fast, network-free unit tests
   test_validation_toolkit.py  # exact tests, attribution, screening, Bayes estimators
+  test_combinatorics.py  # exact counting vs brute force and OEIS sequences
   test_tla_recover.py   # state-graph wedge finder
   test_reservoir_screening.py  # Plackett-Burman over the reservoir parameters
   test_ab_ledger.py     # the A/B ledger stays well formed

@@ -4,9 +4,12 @@ Run from the project root:  pytest -q
 """
 from __future__ import annotations
 
+import itertools
+import math
+
 import numpy as np
 import pytest
-from scipy.stats import chi2, fisher_exact
+from scipy.stats import chi2, fisher_exact, hypergeom
 
 from src import bnab_coverage as bc
 from src import env_conservation as ec
@@ -17,7 +20,7 @@ from src import main as cli
 from src import reservoir_model as rm
 from src import stratified_model as sm
 from src import vulnerability_model as vm
-from src.lib import align, dms, env, modeling, stats, structure
+from src.lib import align, design, dms, env, io, modeling, stats, structure
 
 
 # ---------------------------------------------------------------- Track 1
@@ -1185,3 +1188,115 @@ def test_chimera_gene_pair_counts_only_multi_gene_reads():
                 "r3": {"ENST1|x|"}}
     counts = hfd.chimera_gene_pair_counts(segments, {"ENST1": "CCR5"})
     assert counts == {("CCR5", "HIV1"): 2}
+
+
+# ------------------------------------------------ covering arrays and Halton
+def test_covering_array_covers_every_pair():
+    levels = [3, 3, 3, 3, 2]
+    arr = design.covering_array(levels, strength=2)
+    assert arr.shape[1] == len(levels)
+    for c1, c2 in itertools.combinations(range(len(levels)), 2):
+        seen = {tuple(row) for row in arr[:, [c1, c2]].tolist()}
+        assert seen == set(itertools.product(range(levels[c1]), range(levels[c2])))
+    # far fewer runs than the full grid
+    assert len(arr) < int(np.prod(levels))
+
+
+def test_covering_array_strength_k_is_full_factorial():
+    # every 3-tuple is exactly one row when strength == number of columns
+    arr = design.covering_array([2, 2, 2], strength=3)
+    assert len(arr) == 2 ** 3
+    assert {tuple(row) for row in arr.tolist()} == set(itertools.product(range(2), repeat=3))
+
+
+def test_covering_array_strength_one_uses_widest_column():
+    arr = design.covering_array([2, 3, 1], strength=1)
+    assert len(arr) == 3
+    for c, m in enumerate([2, 3, 1]):
+        assert set(arr[:, c].tolist()) == set(range(m))
+
+
+def test_covering_array_deterministic_and_validates():
+    assert np.array_equal(design.covering_array([2, 2, 2], 2),
+                          design.covering_array([2, 2, 2], 2))
+    with pytest.raises(ValueError):
+        design.covering_array([2, 2], strength=3)
+    with pytest.raises(ValueError):
+        design.covering_array([2, 0], strength=1)
+    with pytest.raises(ValueError):
+        design.covering_array([], strength=1)
+
+
+def test_radical_inverse_exact_values():
+    assert design.radical_inverse(1, 2) == 0.5
+    assert design.radical_inverse(2, 2) == 0.25
+    assert design.radical_inverse(3, 2) == 0.75
+    assert design.radical_inverse(1, 3) == pytest.approx(1 / 3)
+    assert design.radical_inverse(3, 3) == pytest.approx(1 / 9)
+    with pytest.raises(ValueError):
+        design.radical_inverse(-1, 2)
+    with pytest.raises(ValueError):
+        design.radical_inverse(1, 1)
+
+
+def test_halton_shape_bases_and_integration():
+    pts = design.halton(256, 2)
+    assert pts.shape == (256, 2)
+    assert ((pts >= 0) & (pts < 1)).all()
+    # dimension 0 is van der Corput base 2, dimension 1 base 3
+    assert pts[0, 0] == 0.5 and pts[1, 0] == 0.25 and pts[2, 0] == 0.75
+    assert pts[0, 1] == pytest.approx(1 / 3)
+    # deterministic QMC estimate of int x^2 y^2 over [0,1)^2 = 1/9
+    est = float(np.mean((pts ** 2).prod(axis=1)))
+    assert abs(est - 1 / 9) < 5e-3
+    assert np.array_equal(pts, design.halton(256, 2))
+    with pytest.raises(ValueError):
+        design.halton(0, 2)
+    with pytest.raises(ValueError):
+        design.halton(4, 2, bases=[2])
+
+
+# ------------------------------------------------- exact hypergeometric tests
+def test_hypergeom_sf_exact_and_matches_scipy():
+    cases = [(3, 10, 5, 20), (1, 5, 2, 5), (5, 5, 5, 5), (7, 30, 15, 60)]
+    for k, n, K, N in cases:
+        expected = float(hypergeom.sf(k - 1, N, K, n)) if k > 0 else 1.0
+        assert stats.hypergeom_sf(k, n, K, N) == pytest.approx(expected, rel=1e-12)
+    # the tail is 1 at k=0 and 0 beyond the support
+    assert stats.hypergeom_sf(0, 10, 5, 20) == 1.0
+    assert stats.hypergeom_sf(6, 10, 5, 20) == 0.0
+    # telescoping the tail gives a total mass of 1
+    total = sum(stats.hypergeom_sf(i, 10, 5, 20) - stats.hypergeom_sf(i + 1, 10, 5, 20)
+                for i in range(6))
+    assert total == pytest.approx(1.0)
+    with pytest.raises(ValueError):
+        stats.hypergeom_sf(1, 21, 5, 20)
+
+
+def test_fisher_exact_matches_scipy_and_extremes():
+    for table in ([[1, 9], [11, 3]], [[8, 2], [1, 5]], [[3, 0], [0, 3]],
+                  [[5, 0], [0, 7]]):
+        (a, b), (c, d) = table
+        assert stats.fisher_exact_2x2(a, b, c, d) == pytest.approx(
+            fisher_exact(table)[1], rel=1e-10, abs=1e-15)
+    # fully discordant 2x2: both extreme tables are equally likely
+    assert stats.fisher_exact_2x2(0, 5, 5, 0) == pytest.approx(2 / 252)
+    # degenerate margins carry no information
+    assert stats.fisher_exact_2x2(0, 0, 0, 0) == 1.0
+    assert stats.fisher_exact_2x2(3, 0, 3, 0) == 1.0
+    with pytest.raises(ValueError):
+        stats.fisher_exact_2x2(-1, 2, 3, 4)
+
+
+# ---------------------------------------------------------- stable hashing
+def test_stable_hash_is_polynomial_hash():
+    base, mod = io.HASH_BASE, io.HASH_MOD
+    assert io.stable_hash(b"") == 0
+    # independently derived: Horner over b"abc"
+    assert io.stable_hash(b"abc") == ((97 * base + 98) * base + 99) % mod
+    # the algebraic property that motivates it: concatenation composes
+    x, y = b"hiv", b"research"
+    assert (io.stable_hash(x + y)
+            == (io.stable_hash(x) * pow(base, len(y), mod) + io.stable_hash(y)) % mod)
+    assert io.stable_hash(b"abc") != io.stable_hash(b"cba")
+    assert 0 <= io.stable_hash(b"\xff" * 100) < mod

@@ -126,3 +126,94 @@ def test_empty_combo_is_zero():
 def test_invalid_inputs_raise(bad):
     with pytest.raises(ValueError):
         bc.resistance_bounds(_toy_panel(), (0, 1), **bad)
+
+
+# ------------------------------------- profile classes, exact covers, orbits
+def _profile_ids(panel):
+    """Class index per bnAb from profile_classes (for canonical forms)."""
+    ids = {}
+    for c, members in enumerate(bc.profile_classes(panel)):
+        for i in members:
+            ids[i] = c
+    return ids
+
+
+def test_profile_classes_groups_identical_rows():
+    panel = _toy_panel()
+    assert bc.profile_classes(panel) == [[0, 1], [2], [3]]
+
+
+def test_minimal_covers_toy_panel():
+    panel = _toy_panel()
+    covers = bc.minimal_covers(panel)
+    # s0 is hit by A1,A2,B1; s1 by A1,A2; s2/s3 by B1,B2
+    assert {frozenset(c) for c in covers} == {
+        frozenset({0, 2}), frozenset({0, 3}),
+        frozenset({1, 2}), frozenset({1, 3})}
+    assert bc.minimum_cover(panel) in covers
+
+
+def test_minimal_covers_matches_brute_force():
+    panel = bc.synth_panel(seed=5, n_strains=8)
+    sub = bc.Panel(panel.bnabs[:6], panel.classes[:6], panel.strains,
+                   panel.ic50[:6], panel.strain_epitopes)
+    # drop strains no bnAb neutralises: they make covering impossible and the
+    # equality test vacuous
+    hit = sub.ic50 < bc.THRESHOLD
+    keep = hit.any(axis=0)
+    sub = bc.Panel(sub.bnabs, sub.classes,
+                   [s for s, k in zip(sub.strains, keep) if k],
+                   sub.ic50[:, keep], sub.strain_epitopes[keep])
+    covers = bc.minimal_covers(sub)
+    assert covers  # the filtered panel is coverable
+    covering = [c for r in range(7)
+                for c in itertools.combinations(range(6), r)
+                if bc.evaluate_combo(sub, c)["coverage"] == 1.0]
+    minimal = {frozenset(c) for c in covering
+               if not any(set(u) < set(c) for u in covering)}
+    assert {frozenset(c) for c in covers} == minimal
+
+
+def test_minimal_covers_empty_when_a_strain_escapes_everything():
+    ic50 = np.array([[0.1, 50.0], [50.0, 50.0]])
+    panel = bc.Panel(["A", "B"], ["X", "Y"], ["s0", "s1"], ic50,
+                     np.zeros((2, 2), bool))
+    assert bc.minimal_covers(panel) == []
+    assert bc.minimum_cover(panel) is None
+
+
+def test_exact_coverage_matches_direct_count():
+    panel = bc.synth_panel(seed=2, n_strains=10)
+    rng = np.random.default_rng(0)
+    w = rng.random(len(panel.strains))
+    for k in (1, 2, 3):
+        for combo in itertools.combinations(range(6), k):
+            assert bc.exact_coverage(panel, combo) == pytest.approx(
+                bc.evaluate_combo(panel, combo)["coverage"])
+            hit = (panel.ic50[list(combo)] < bc.THRESHOLD).any(axis=0)
+            assert bc.exact_coverage(panel, combo, weights=w) == pytest.approx(
+                float(w[hit].sum() / w.sum()))
+
+
+def test_exact_coverage_groups_interchangeable_bnabs():
+    panel = _toy_panel()
+    # combo (0, 1) has two identical profiles: one class of size 2
+    assert bc.exact_coverage(panel, [0, 1]) == pytest.approx(
+        bc.evaluate_combo(panel, [0, 1])["coverage"])
+    # ordered classes keep the inclusion-exclusion signs right
+    assert bc.exact_coverage(panel, [0, 2]) == pytest.approx(
+        bc.evaluate_combo(panel, [0, 2])["coverage"])
+    with pytest.raises(ValueError):
+        bc.exact_coverage(panel, [0], weights=[1.0, 1.0])
+
+
+def test_cocktail_orbits_matches_brute_force():
+    panel = _toy_panel()
+    ids = _profile_ids(panel)
+    for k in range(5):
+        orbits = {tuple(sorted(ids[i] for i in combo))
+                  for combo in itertools.combinations(range(len(panel.bnabs)), k)}
+        assert bc.cocktail_orbits(panel, k) == len(orbits)
+    # identical bnAbs collapse the space of essentially different cocktails
+    assert bc.cocktail_orbits(panel, 2) < len(list(
+        itertools.combinations(range(len(panel.bnabs)), 2)))

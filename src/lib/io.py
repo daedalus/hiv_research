@@ -53,3 +53,23 @@ def ensure_git_repo(url: str, path: str) -> str:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         subprocess.run(["git", "clone", "--depth", "1", "-q", url, path], check=True)
     return path
+
+
+# Content hashing for cache keys: a polynomial hash over the Mersenne prime
+# 2^61-1 keeps the map algebraic (hash(x + y) composes) and reproducible across
+# processes, unlike the salted builtin hash().
+HASH_MOD = (1 << 61) - 1
+HASH_BASE = 1_000_003
+
+
+def stable_hash(data: bytes) -> int:
+    """Deterministic polynomial hash of bytes, in [0, 2^61 - 1).
+
+    Horner's rule over HASH_BASE modulo the Mersenne prime HASH_MOD:
+    hash(x + y) == hash(x) * HASH_BASE^len(y) + hash(y) (mod HASH_MOD), the
+    property cache keys and k-mer dedup can rely on. Not cryptographic.
+    """
+    h = 0
+    for b in data:
+        h = (h * HASH_BASE + b) % HASH_MOD
+    return h

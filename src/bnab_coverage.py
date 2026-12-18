@@ -23,6 +23,16 @@ circulating strains resistant to each bnAb, it brackets expected coverage
 between independent resistance (optimistic) and fully shared resistance
 (pessimistic, worst case).
 
+Exact combinatorial helpers complete the picture: profile_classes() groups
+bnAbs that neutralise exactly the same strains (interchangeable for every
+metric), cocktail_orbits() counts essentially distinct cocktails after that
+grouping (Burnside/multiset coefficient), minimal_covers()/minimum_cover()
+enumerate or optimise cocktails that cover every strain (hitting sets over
+the strain hypergraph), and exact_coverage() recomputes a combo's coverage by
+inclusion-exclusion over profile classes - an exact identity check on
+evaluate_combo, with prod(n_c + 1) - 1 terms instead of 2^k - 1. These are
+pure helpers: the Hit/Resilient logic that Coverage.tla verifies is untouched.
+
 Usage:
     python -m src.main bnab_coverage
 Outputs:
@@ -31,12 +41,13 @@ Outputs:
 from __future__ import annotations
 
 import itertools
+import math
 import os
 from dataclasses import dataclass
 
 import numpy as np
 
-from .lib import paths, plotting
+from .lib import combinatorics, paths, plotting
 
 CLASSES = ["CD4bs", "V2 apex", "V3 glycan", "MPER", "gp120-gp41 interface"]
 # probability a strain carries an intact epitope for each class
@@ -223,6 +234,110 @@ def resistance_bounds(panel: Panel, combo, resistance, weights=None,
     pes = np.where(hit.any(axis=0), 1.0 - shared, 0.0)
     out["coverage_pessimistic"] = float((w * pes).sum() / wsum)
     return out
+
+
+def profile_classes(panel: Panel, thresh: float = THRESHOLD) -> list[list[int]]:
+    """Group bnAbs whose neutralisation profile is identical across strains.
+
+    Members of a class are interchangeable for coverage and durability (they
+    hit exactly the same strains), so exhaustive search can treat each class
+    once instead of each member. Order follows first appearance; a missing
+    IC50 compares False, as everywhere in Track 3.
+    """
+    hit = panel.ic50 < thresh
+    groups: dict[tuple, list[int]] = {}
+    for i in range(len(panel.bnabs)):
+        groups.setdefault(tuple(hit[i].tolist()), []).append(i)
+    return list(groups.values())
+
+
+def _strain_edges(panel: Panel, thresh: float) -> set[frozenset]:
+    """Sensitive-bnAb set per strain, deduplicated (NaN is not sensitivity)."""
+    hit = panel.ic50 < thresh
+    return {frozenset(np.flatnonzero(hit[:, s]).tolist())
+            for s in range(len(panel.strains))}
+
+
+def minimal_covers(panel: Panel, thresh: float = THRESHOLD) -> list[frozenset]:
+    """Every minimal bnAb combination covering all strains.
+
+    A combination covers a strain when some member neutralises it, so it must
+    hit the sensitive set of every strain: the minimal covers are exactly the
+    minimal transversals of that hypergraph. Strains with identical sensitive
+    sets are one edge; a strain nobody neutralises makes coverage impossible
+    and returns []. Exponential in the worst case (the output itself can be).
+    """
+    return combinatorics.minimal_transversals(_strain_edges(panel, thresh))
+
+
+def minimum_cover(panel: Panel, thresh: float = THRESHOLD) -> frozenset | None:
+    """A smallest minimal cover (None when no combination covers all strains)."""
+    try:
+        return combinatorics.minimum_hitting_set(_strain_edges(panel, thresh))
+    except ValueError:  # a strain is hit by no bnAb
+        return None
+
+
+def cocktail_orbits(panel: Panel, k: int, thresh: float = THRESHOLD) -> int:
+    """Distinct k-bnAb cocktails up to interchangeability of identical profiles.
+
+    Within a profile class any choice is equivalent, so the count is the
+    Burnside number: coefficient of x^k in prod_c (1 + x + ... + x^{n_c}).
+    Far below C(n_bnabs, k) when the panel has redundant antibodies.
+    """
+    return combinatorics.orbit_subset_count(
+        [len(c) for c in profile_classes(panel, thresh)], k)
+
+
+def exact_coverage(panel: Panel, combo, weights=None,
+                   thresh: float = THRESHOLD) -> float:
+    """Coverage by inclusion-exclusion over profile classes.
+
+    P(covered) = sum over non-empty class vectors j of
+    prod_c C(n_c, j_c) (-1)^(|j|+1) W(j), where the combo's bnAbs are grouped
+    into classes of identical hit profiles (n_c members) and W(j) is the
+    strain-weighted fraction on which every class with j_c > 0 hits. This is
+    the multinomial expansion of the same union probability that
+    evaluate_combo counts directly, with prod(n_c + 1) - 1 terms instead of
+    2^k - 1: an exact identity check (and a term-shrinking rewrite), not a
+    faster count - direct coverage is already O(k * strains).
+    """
+    combo = list(combo)
+    if not combo:
+        return 0.0
+    w = (np.ones(len(panel.strains)) if weights is None
+         else np.asarray(weights, dtype=float))
+    if w.shape != (len(panel.strains),):
+        raise ValueError("weights must give one value per strain")
+    if (w < 0).any() or w.sum() <= 0:
+        raise ValueError("weights must be non-negative with a positive sum")
+    w = w / w.sum()
+    hit = panel.ic50[combo] < thresh     # (k, n_strains), NaN compares False
+
+    # classes of interchangeable bnAbs: identical hit rows inside the combo
+    class_ids: dict[tuple, int] = {}
+    sizes: list[int] = []
+    class_rows: list[np.ndarray] = []
+    for row in hit:
+        key = tuple(row.tolist())
+        if key not in class_ids:
+            class_ids[key] = len(sizes)
+            sizes.append(0)
+            class_rows.append(row)
+        sizes[class_ids[key]] += 1
+    hit_classes = np.array(class_rows)  # (m, n_strains)
+
+    total = 0.0
+    for j in itertools.product(*(range(m + 1) for m in sizes)):
+        support = [c for c, jc in enumerate(j) if jc > 0]
+        if not support:
+            continue
+        w_hit = float(w[hit_classes[support].all(axis=0)].sum())
+        coeff = (-1) ** (sum(j) + 1)
+        for jc, m in zip(j, sizes):
+            coeff *= math.comb(m, jc)
+        total += coeff * w_hit
+    return total
 
 
 def rank_all(panel: Panel, k: int, top: int = 10) -> list[dict]:
