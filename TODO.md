@@ -43,6 +43,11 @@ Living task list for the hiv_research project. Update on every work session.
 - [ ] Consumers for the Beta-Binomial BLUP and Dirichlet-Multinomial alpha
       (library primitives today; no track needs them yet).
 ## Done
+- [x] **Fusion matching formalized.** `formal/FusionMatch.tla`: matching semantics,
+      tp/fp/fn accounting and Berge's equivalence via alternating reachability;
+      `FusionMatchPanel` checks a maximum and a non-maximum matching on the same
+      greedy-trap graph (TLC green). Differential test of `match_pairs` against
+      scipy's Hopcroft-Karp on random graphs. Coverage: 6/11 (with parallel work).
 - [x] **Track 1b selection formalized.** `formal/EnvRobust.tla`: exact-fraction
       min over well clusters with data, the shortlist, and the stretch
       partition; invariants I1-I9 (plain cluster monotonicity is false - a new

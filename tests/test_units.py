@@ -1126,6 +1126,28 @@ def test_regression_match_pairs_is_maximum_not_greedy():
     assert hfd.match_pairs(called, expected, loci) == (2, 0, 0)
 
 
+def test_match_pairs_is_maximum_matching_against_scipy():
+    # independent oracle: Hopcroft-Karp (scipy) on random compatibility graphs
+    from scipy.sparse import csr_matrix
+    from scipy.sparse.csgraph import maximum_bipartite_matching
+    rng = np.random.default_rng(0)
+    genes = ["g1", "g2", "g3", "g4", "g5"]
+    # disjoint loci, so a pair matches iff both symbols agree
+    loci = {g: ("chr1", i * 100, i * 100 + 50) for i, g in enumerate(genes)}
+    for _ in range(80):
+        exp = {tuple(sorted(str(x) for x in rng.choice(genes, 2, replace=False)))
+               for _ in range(rng.integers(1, 5))}
+        calls = {tuple(sorted(str(x) for x in rng.choice(genes, 2, replace=False)))
+                 for _ in range(rng.integers(1, 5))}
+        tp, fp, fn = hfd.match_pairs(calls, exp, loci)
+        E, C = sorted(exp), sorted(calls)
+        adj = np.array([[hfd._pair_matches(e, c, loci) for c in C] for e in E])
+        ref = (int((maximum_bipartite_matching(csr_matrix(adj)) != -1).sum())
+               if adj.any() else 0)
+        assert tp == ref
+        assert (fp, fn) == (len(calls) - tp, len(exp) - tp)
+
+
 def test_gene_loci_merges_transcripts(tmp_path):
     path = tmp_path / "anno.tab"
     path.write_text("name\tname2\tchrom\ttxStart\ttxEnd\n"
