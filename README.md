@@ -267,6 +267,14 @@ same reads) confirms both junctions: 24 chimeric reads for CCR5-HIV1 and 18 for
 HIV1-TPMT (`outputs/hiv_fusion_independent.csv`). A background-only control
 yields zero calls and zero false positives.
 
+On real patient-derived CD4 T cells (GSE126230 SortSeq, run SRR8545439),
+HIV-1 reads align to the HIV-aware reference (605 per 1M mapped reads), but no
+HIV-host chimeric reads were found: 0 in 2M split-aligned reads, and 0 among
+3,015 HIV-associated reads by minimap2 SA tags, by disjoint host/HIV interval
+analysis, or as JAFFA candidates. The negative is consistent with these
+junctions being rare enough to require the study's full 71-sample depth; it is
+not evidence of absence.
+
 ## Formal verification (TLA+)
 
 The discrete logic of `src/bnab_coverage.py` is specified in `formal/Coverage.tla`

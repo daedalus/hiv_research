@@ -6,12 +6,16 @@ Living task list for the hiv_research project. Update on every work session.
 - (none)
 
 ## Queued
+- [ ] Deeper real data: the full SRP184507 study (71 samples) or a productively
+      infected sample; SRR8545439 alone is too shallow for HIV-host junctions.
 - [ ] Obtain real HIV-infected cell or patient RNA-seq (public GEO/ArrayExpress or
       collaboration data) and run it through Track 5; calibrate the `aligns`
       confidence criterion against real reads.
 - [ ] Investigate order-dependent flake in
-      `test_permute_within_preserves_group_counts` (failed once in a full run,
-      passes in isolation and on reruns).
+      `test_permute_within_preserves_group_counts` (failed once with
+      AttributeError in a full run, passes in isolation and on reruns). Most
+      plausible cause: `src/escape_validation.py` was mid-edit by the parallel
+      agent during that run; not reproducible since. Reopen if it recurs.
 - [ ] Feed the real bnAb panel into Track 3 coverage optimisation.
 - [ ] Lean backend for the TLA+ fragment (`tla_lean.py` port): needs a Lean 4
       toolchain, and a check that `Coverage.tla` fits the emitted fragment.
@@ -19,6 +23,14 @@ Living task list for the hiv_research project. Update on every work session.
       (library primitives today; no track needs them yet).
 
 ## Done
+- [x] **Track 5 real-data check (negative).** SRR8545439 (GSE126230 SortSeq,
+      patient CD4 T cells): HIV reads align to the HIV-aware reference, but 0
+      HIV-host chimeric reads by minimap2 SA tags, interval analysis or JAFFA.
+      Data on NFS, symlinked from `data/jaffa/real/`.
+- [x] **Multi-structure replication of the VRC01 contact validation.**
+      `tools/vrc01_structure_replication.py`: on 15 RCSB VRC01-class Env complexes
+      the de-noised set is contact-enriched in 14/15 (fold 4.8-9.2) and the pooled
+      set in 0/15. HYPOTHESES row 43.
 - [x] **Claims audit vs outputs and registry (2026-12-18).** Every README numeric
       claim re-checked against `outputs/` (Tracks 1c/1d/1e/1f/1g/2/5 all match);
       the mogamulizumab calibration (-59.39% HTLV-1 proviral load, 24 weeks)
