@@ -98,7 +98,9 @@ Living task list for the hiv_research project. Update on every work session.
       tolerance is +0.0462 vs a joint-shuffle null +0.0051 +/- 0.0377 (p 0.125
       one-sided). The independent-shuffle p 0.018 is anti-conservative. 80%
       power needs 0.094, so 7 antibodies cannot separate the two readings -
-      recorded as need more info, not a breakthrough.
+      recorded as need more info, not a breakthrough. TRO.11 (`--dataset tro11`,
+      5 antibodies): mean +0.0168 vs null +0.0005 +/- 0.0412 (p 0.344), same
+      sign, no replication (min detectable 0.102).
 - [x] **CATNAP transfer structure (2026-12-18).**
       `tools/catnap_transfer.py` + `tests/test_catnap_transfer.py` (11): on the
       common panel, bnAb breadth measured on half the strains predicts the

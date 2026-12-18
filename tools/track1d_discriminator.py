@@ -20,10 +20,10 @@ quartiles (an independent shuffle per antibody is anti-conservative because it
 breaks their shared structure).
 
 Usage:
-    python tools/track1d_discriminator.py [--permutations 400]
+    python tools/track1d_discriminator.py [--permutations 400] [--dataset bf520|tro11]
 
 Outputs:
-    outputs/track1d_discriminator.csv
+    outputs/track1d_discriminator_<dataset>.csv
 """
 from __future__ import annotations
 
@@ -97,13 +97,20 @@ def _write_csv(name: str, rows: list[dict]) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--permutations", type=int, default=N_PERM)
+    ap.add_argument("--dataset", choices=("bf520", "tro11"), default="bf520",
+                    help="strain whose DMS tables to use (default bf520)")
     args = ap.parse_args()
     paths.ensure_dir(paths.OUT)
 
-    repo_paths = dms.ensure_repos()
+    if args.dataset == "tro11":
+        repo = dms.ensure_tro11()
+        tol = dms.mutation_tolerance(repo)
+        esc = dms.tro11_escape_matrix(repo)
+    else:
+        repo_paths = dms.ensure_repos()
+        tol = dms.mutation_tolerance(repo_paths["007"])
+        esc = dms.escape_matrix(repo_paths["cd4"])
     uni = env.load_fair_universe().set_index("hxb2_pos")
-    tol = dms.mutation_tolerance(repo_paths["007"])
-    esc = dms.escape_matrix(repo_paths["cd4"])
     df = (esc.join(tol[["median_effect"]])
              .join(uni[["cluster_robustness"]])).dropna()
     x = df["median_effect"].to_numpy()
@@ -137,7 +144,7 @@ def main() -> None:
     rows.append({"antibody": "NULL", "n": args.permutations, "n_hot": "",
                  "unconditional_auc": null.mean(), "stratified_auc": null.std(),
                  "interaction": p_one})
-    print(f"wrote {_write_csv('track1d_discriminator.csv', rows)}")
+    print(f"wrote {_write_csv(f'track1d_discriminator_{args.dataset}.csv', rows)}")
 
 
 if __name__ == "__main__":
