@@ -12,8 +12,8 @@ readings), **illustrative** (model-dependent, not a measurement).
 Multiplicity caveat: the hypotheses were tested sequentially, each conditioned
 on the previous outcome, with no family-wise or FDR control across the ledger.
 "Proved" means a controlled test held, not a corrected discovery; the chance
-that some claim reached p < 0.05 across the 76 experimental hypotheses
-(104 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
+that some claim reached p < 0.05 across the 81 experimental hypotheses
+(109 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
 (`kind=literature`) are lookups, not tests run here.
 
 Evidence stage (`stage` column): **exploratory** = the test was chosen after
@@ -57,6 +57,42 @@ What this does **not** show:
 - 3NGB resolves a gp120-core fragment; VRC01 contacts outside it are
   untestable here.
 - Escape positions are not protection: no immunogenicity or efficacy claim.
+
+## Track 3 - exact search and identifiability (2026-12-18)
+
+Question: exact minimum covers already exist (`tools/bnab_exact_covers.py`).
+Which Track 3 statements survive that exactness - are the durability winners
+optimal over the whole bnAb set, and is "cocktail X is best" identifiable
+under strain resampling?
+
+Method: `tools/bnab_identifiability.py` on the documented working panel
+(2025 and 2020 releases) and on the exactly shared common block. Minimum
+covers are the shared Berge enumeration; for k = 2, 3 every bnAb set is
+scored in closed form with pairwise and triple intersection counts (no
+breadth prefix, no combination budget), and near-optima are counted exactly.
+Uncertainty is a 300-rep strain bootstrap; the class-pair claim adds a
+class-label permutation null that keeps the class sizes and the
+co-neutralisation matrix.
+
+| # | Claim | Evidence | Status |
+|---|-------|----------|--------|
+| 1 | The heuristic's k=2 and k=3 durability winners are exact optima over the whole bnAb set | Pair and triple full enumeration: 10E8+VRC07 0.8735 (2025) / 0.8780 (2020); 10E8+PGDM1400+VRC01 0.9802 (2025), 10E8+PGDM1400+VRC07 0.9797 (2020) - the same winners `tools/bnab_real_cocktails.py` reported | proved |
+| 2 | The minimum full-coverage cocktail size is identifiable | k*=3 on both working panels (940 / 1,076 covers, 761 / 685 up to interchangeable profiles, 207 / 133 bnAbs in some cover), but the strain bootstrap gives k*=2 in 63.7% / 77.0% and 2 / 3 strains are pivotal; the common block is k*=2 with k*=1 in 22.0% | negative |
+| 3 | The durability optimum is sharply isolated | 1 triple within 0.005 of the maximum (2025), 4 (2020); bootstrap winner frequency 0.797 / 0.497 with 35 / 45 distinct tied triples - the value is sharper than the membership | proved exact values; exploratory |
+| 4 | CD4bs+MPER is exceptionally complementary | It is the top class pair (0.8735 / 0.8780; strain-bootstrap winner 98.7% / 99.0%), but the class-label null selects it in 6.7% of shuffles and the observed value is below the null mean (z -1.66 / -1.55) | negative |
+| 5 | A perfect-durability cocktail exists on the common block | 10E8+CAP256.J3LS+N6 has coverage 1 and resilience 1, but at least 100 triples lie within 0.001 of the maximum, so the identity is not identifiable | proved existence; negative identity |
+
+What this does **not** show:
+
+- Not a clinical claim: CATNAP is a curated panel, not a registry of
+  circulating strains, and its IC50s come from heterogeneous assays.
+- The 2020 and 2025 releases are cumulative, so cross-release agreement is not
+  independent replication.
+- The strain bootstrap treats strains as exchangeable; they carry subtype and
+  phylogenetic structure, so the intervals are optimistic about new strains.
+- Epitope classes are CATNAP binding-type strings (a quarter are ambiguous);
+  coarse-graining them does not change the exact k=2/k=3 winners, but the
+  resilience of other combinations can be inflated by class splitting.
 
 ## Earlier tracks (one line each; details in README.md)
 

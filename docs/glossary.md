@@ -85,6 +85,7 @@ No entry here is a clinical claim.
 | **Goulden-Jackson cluster method** | Generating-function method for exact motif statistics with overlaps (words avoiding a set of bad words). The code evaluates the same quantity by the equivalent Aho-Corasick transfer matrix. |
 | **Halton sequence / quasi-Monte Carlo** | Deterministic low-discrepancy points from radical inverses in pairwise-coprime bases (the first primes); replaces random Monte Carlo sampling of a parameter box. QMC error is reported as measured, never from the Koksma-Hlawka bound alone. |
 | **hitting set / minimal transversal** | A set meeting every edge of a hypergraph, minimal when no subset does. Track 3's cocktails covering all strains are exactly the hitting sets of the strain -> sensitive-bnAb hypergraph. |
+| **pivotal strain** | Track 3: a strain whose removal alone lowers the minimum covering-cocktail size, so the cover number is set by a few viruses rather than by the panel as a whole. |
 | **hypergeometric test** | Null distribution of an overlap between two fixed-size sets; used for contact enrichment and for ground-truth independence. |
 | **inclusion-exclusion (IE)** | P(union) from intersections: sum over non-empty subsets with alternating signs. `exact_coverage` groups subsets by profile class, so the sum has prod(n_c + 1) - 1 terms instead of 2^k - 1. |
 | **NTT (number-theoretic transform)** | FFT over a finite field (here mod 998244353, primitive root 3): exact integer convolution with no float rounding. Unwired until a float-rounding failure justifies it. |

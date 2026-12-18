@@ -66,6 +66,7 @@ tools/
   hivoligodb_analysis.py # cross-checks it against Track 1 Env conservation
   fetch_hivdb.py        # caches Stanford HIVdb genotype-phenotype tables under data/hivdb/
   fetch_unaids.py       # caches the newest UNAIDS AIDSinfo downloads under data/unaids/
+  bnab_identifiability.py # exact CATNAP cocktail optima and identifiability checks
 outputs/                # generated CSVs, figures, dashboard
 tests/
   test_units.py         # fast, network-free unit tests
@@ -97,6 +98,7 @@ python -m src.main hiv_fusion_detect --summary <summary> --truth <truth.csv> --t
 python tools/fetch_hivdb.py               # Stanford HIVdb phenotype tables (once)
 python tools/fetch_unaids.py --list       # available UNAIDS AIDSinfo downloads
 python tools/fetch_unaids.py              # latest UNAIDS estimates (once)
+python tools/bnab_identifiability.py      # exact CATNAP cocktail search (needs data/catnap)
 pytest -q                                 # or: make test (CI runs the same)
 formal/run_tlc.sh                         # TLA+ model check (CI runs it too; needs java)
 ```
@@ -367,6 +369,12 @@ distribution - worst case `1 - min f` (nested resistance attains it for all
 strains at once), best case `1 - max(0, sum f - |H| + 1)` - and reports the
 independence value `1 - prod f` separately as a model estimate, not an
 endpoint. An exhaustive coupling check and TLA+ P5-P7 verify the bounds.
+Exact search over the full bnAb set (`tools/bnab_identifiability.py`)
+certifies those durability winners, but the cover number is not identifiable:
+a 300-rep strain bootstrap gives k*=2 in 64% (2025) and 77% (2020) of
+resamples with only 2-3 pivotal strains, while the durability optimum itself
+is sharply isolated (1 triple within 0.005 in 2025) - so optimise durability
+rather than chase full coverage.
 
 **Track 4 - Trial dashboard.** Curates the 2026 HVTN/IAVI/ACTG pipeline into a
 queryable table and produces a markdown briefing plus charts. Counts are
@@ -475,7 +483,7 @@ model-checks its invariants with TLC.
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 76 experimental hypotheses (104 ledger rows; the rest are
+  exploratory: 81 experimental hypotheses (109 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they

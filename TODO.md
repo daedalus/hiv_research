@@ -47,7 +47,19 @@ Living task list for the hiv_research project. Update on every work session.
       toolchain, and a check that `Coverage.tla` fits the emitted fragment.
 - [ ] Consumers for the Beta-Binomial BLUP and Dirichlet-Multinomial alpha
       (library primitives today; no track needs them yet).
+- [ ] Track 3: exact k=4 durability. C(350,4) is ~6e8, so full enumeration
+      needs branch and bound with a durability upper bound; only then can the
+      saturation point of the durability curve be certified.
 ## Done
+- [x] **Track 3 identifiability of the exact cocktail search (2026-12-18).**
+      `tools/bnab_identifiability.py`: exact pair/triple durability over the
+      whole bnAb set with intersection counts, near-optimum counts, strain
+      bootstrap of the cover number and of the winners, and a class-label
+      permutation null. The heuristic's durability winners are exact; k*=3 but
+      k*=2 in 64-77% of bootstraps (2-3 pivotal strains); 1 (2025) / 4 (2020)
+      triples within 0.005 of the optimum; CD4bs+MPER is stable to resampling
+      but not above its label null (z -1.66 / -1.55). Tests
+      `tests/test_bnab_identifiability.py` (13).
 - [x] **Sharp resistance bounds (2026-12-18).** `resistance_bounds` reported a
       bracket whose ends were not the sharp Frechet bounds: the "worst case"
       1 - max f is unattainable (P(all fail) <= min f) and independence
