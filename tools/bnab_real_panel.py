@@ -22,10 +22,11 @@ stability from a split-half repeat of every pair measurement.
 
 Usage:
     python tools/bnab_real_panel.py [--permutations 10000] [--seed 0]
+        [--panel data/catnap/panel_matrix.csv] [--out-prefix bnab_real]
 
 Outputs:
-    outputs/bnab_real_pairs.csv, outputs/bnab_real_classes.csv,
-    outputs/bnab_real_summary.csv
+    outputs/<prefix>_pairs.csv, outputs/<prefix>_classes.csv,
+    outputs/<prefix>_summary.csv
 """
 import argparse
 import itertools
@@ -77,9 +78,12 @@ def load_panel(path: str = PANEL_PATH) -> Panel:
 
 
 def pair_excess(ic50: np.ndarray, measured: np.ndarray, a: int, b: int,
-                thresh: float = THRESHOLD, min_common: int = MIN_COMMON) -> dict | None:
+                thresh: float = THRESHOLD, min_common: int = MIN_COMMON,
+                strain_mask: np.ndarray | None = None) -> dict | None:
     """Union-coverage excess over independence for one bnAb pair, or None."""
     common = measured[a] & measured[b]
+    if strain_mask is not None:
+        common = common & strain_mask
     n = int(common.sum())
     if n < min_common:
         return None
@@ -216,9 +220,10 @@ def _write_csv(name: str, rows: list[dict]) -> None:
                 r[k] if isinstance(r[k], str) else f"{r[k]:.6g}" for k in keys) + "\n")
 
 
-def run(permutations: int = N_PERM, seed: int = SEED) -> None:
+def run(permutations: int = N_PERM, seed: int = SEED, panel_path: str = PANEL_PATH,
+        out_prefix: str = "bnab_real") -> None:
     paths.ensure_dir(paths.OUT)
-    panel = load_panel()
+    panel = load_panel(panel_path)
     rows = pair_rows(panel)
     if not rows:
         raise RuntimeError("no comparable pairs - is the CATNAP matrix complete?")
@@ -243,10 +248,27 @@ def run(permutations: int = N_PERM, seed: int = SEED) -> None:
     groups: dict[bytes, list[dict]] = {}
     for r in rows:
         groups.setdefault((measured[r["a"]] & measured[r["b"]]).tobytes(), []).append(r)
-    largest = max(groups.values(), key=len)
+    shared_key, largest = max(groups.items(), key=lambda kv: len(kv[1]))
+    shared = np.frombuffer(shared_key, dtype=bool)
+    # two disjoint strain halves of that set: the contrast must hold in each
+    order = np.random.default_rng(seed).permutation(int(shared.sum()))
+    positions = np.flatnonzero(shared)
+    half_contrasts = []
+    for part in (order[: len(order) // 2], order[len(order) // 2:]):
+        mask = np.zeros(len(shared), bool)
+        mask[positions[part]] = True
+        sub = []
+        for r in largest:
+            rr = pair_excess(panel.ic50, measured, r["a"], r["b"],
+                             min_common=1, strain_mask=mask)
+            if rr is not None:
+                rr.update(a=r["a"], b=r["b"], a_class=r["a_class"],
+                          b_class=r["b_class"], same=r["same"])
+                sub.append(rr)
+        half_contrasts.append(matched_contrast(sub))
 
-    _write_csv("bnab_real_pairs.csv", rows)
-    _write_csv("bnab_real_classes.csv", class_table(rows))
+    _write_csv(f"{out_prefix}_pairs.csv", rows)
+    _write_csv(f"{out_prefix}_classes.csv", class_table(rows))
     summary = [
         {"metric": "n_bnabs", "value": len(labels)},
         {"metric": "n_pairs", "value": len(rows)},
@@ -267,13 +289,15 @@ def run(permutations: int = N_PERM, seed: int = SEED) -> None:
         {"metric": "split_half_classes", "value": half["n_classes"]},
         {"metric": "largest_shared_strain_set_pairs", "value": len(largest)},
         {"metric": "largest_shared_strain_set_contrast", "value": matched_contrast(largest)},
+        {"metric": "largest_set_half1_contrast", "value": half_contrasts[0]},
+        {"metric": "largest_set_half2_contrast", "value": half_contrasts[1]},
     ]
     for t, value in by_thresh.items():
         summary.append({"metric": f"matched_contrast_at_ic50_{t:g}", "value": value})
     for c, value in loo.items():
         summary.append({"metric": f"matched_contrast_without_{c.replace(' ', '_')}",
                         "value": value})
-    _write_csv("bnab_real_summary.csv", summary)
+    _write_csv(f"{out_prefix}_summary.csv", summary)
 
     print(f"{len(labels)} bnAbs, {len(rows)} pairs ({len(same)} same-class)")
     print(f"matched same-minus-different contrast {observed:+.4f} "
@@ -284,7 +308,8 @@ def run(permutations: int = N_PERM, seed: int = SEED) -> None:
     print(f"split-half Spearman: pairs {half['pair_spearman']:.3f}, "
           f"class pairs {half['class_spearman']:.3f} ({half['n_classes']} groups)")
     print(f"largest shared strain set: {len(largest)} pairs, "
-          f"contrast {matched_contrast(largest):+.4f}")
+          f"contrast {matched_contrast(largest):+.4f}; "
+          f"disjoint halves {half_contrasts[0]:+.4f} / {half_contrasts[1]:+.4f}")
     print(f"threshold sensitivity (IC50 1/10/50): "
           + " / ".join(f"{v:+.4f}" for v in by_thresh.values()))
     print(f"{'class pair':32s} {'n':>5s} {'mean e':>8s} {'frac<0':>7s}")
@@ -297,8 +322,12 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--permutations", type=int, default=N_PERM)
     ap.add_argument("--seed", type=int, default=SEED)
+    ap.add_argument("--panel", default=PANEL_PATH, help="panel_matrix.csv to analyse")
+    ap.add_argument("--out-prefix", default="bnab_real",
+                    help="prefix for outputs/bnab_real_*.csv")
     args = ap.parse_args()
-    run(permutations=args.permutations, seed=args.seed)
+    run(permutations=args.permutations, seed=args.seed, panel_path=args.panel,
+        out_prefix=args.out_prefix)
 
 
 if __name__ == "__main__":

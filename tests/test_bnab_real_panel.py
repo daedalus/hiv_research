@@ -61,6 +61,19 @@ def test_pair_excess_exact():
     assert other["excess"] == pytest.approx(1 / 12)
 
 
+def test_pair_excess_strain_mask_restricts_the_comparison():
+    # the same pair measured on half the strains: n follows the mask, and a
+    # mask leaving no common strain returns None
+    panel = _toy_panel()
+    m = panel.measured()
+    mask = np.zeros(6, bool)
+    mask[:3] = True
+    r = br.pair_excess(panel.ic50, m, 0, 1, min_common=1, strain_mask=mask)
+    assert r["n"] == 3
+    assert r["breadth_a"] == 1.0   # A1 hits all three masked strains
+    assert br.pair_excess(panel.ic50, m, 0, 1, strain_mask=np.zeros(6, bool)) is None
+
+
 def test_pair_excess_needs_common_strains():
     panel = _toy_panel()
     m = panel.measured()

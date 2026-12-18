@@ -273,8 +273,10 @@ different-class pairs (permutation p = 1e-4), and the redundancy is
 class-specific: V2 apex (-0.087) and V3 glycan (-0.079) pairs overlap far
 more than CD4bs (-0.026) or MPER (-0.018) pairs. Diversity across epitope
 classes still wins, but "class" is a weaker guarantee for some classes than
-the synthetic panel assumed. The ranking runs on the synthetic panel until a
-ranking subset is chosen.
+the synthetic panel assumed. The contrast replicates in the 2020 CATNAP
+release (-0.0334, p = 1e-4) and in both disjoint strain halves; CATNAP is
+cumulative, so this is not independent measurement replication. The ranking
+runs on the synthetic panel until a ranking subset is chosen.
 `resistance_bounds()` adds resistance-aware coverage: given the fraction of
 circulating strains resistant to each bnAb (e.g. CAPRISA 012C), it brackets
 expected coverage between independent resistance (optimistic) and fully shared

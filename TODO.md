@@ -40,9 +40,13 @@ Living task list for the hiv_research project. Update on every work session.
       than breadth-matched different-class pairs (matched contrast -0.0272,
       jackknife SE 0.0030, 95% CI [-0.0332, -0.0213]; permutation null
       -0.0002 +/- 0.0009, p = 0.0001 with 10,000 permutations; IC50 1/10/50
-      sensitivity -0.029/-0.027/-0.024; split-half class-pair Spearman 0.976).
+      sensitivity -0.029/-0.027/-0.024; largest shared strain set -0.022;
+      split-half class-pair Spearman 0.976).
       Redundancy is class-specific: V2 apex -0.087, V3 glycan -0.079, CD4bs
-      -0.026, MPER -0.018. Tests: `tests/test_bnab_real_panel.py`;
+      -0.026, MPER -0.018. Replicated in the 2020 CATNAP release (-0.0334,
+      p = 0.0001) and in both disjoint strain halves; stage promoted to
+      replicated with the cumulative-database caveat (97.3% of 2020
+      measurements are also in 2024). Tests: `tests/test_bnab_real_panel.py`;
       HYPOTHESES.csv (CATNAP redundancy entry); counts updated.
 - [x] **Track 2: explicit-virion SSA, parameter ensemble, ATI comparison
       (2026-12-18).**

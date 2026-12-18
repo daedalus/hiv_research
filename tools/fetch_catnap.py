@@ -19,7 +19,8 @@ used. The snapshot date is written to PROVENANCE.txt, so a real matrix is
 never mistaken for the current release.
 
 Usage:
-    python tools/fetch_catnap.py [--source auto|live|archive] [--force]
+    python tools/fetch_catnap.py [--source auto|live|archive]
+        [--snapshot 2024|2020] [--outdir DIR] [--force]
 
 Outputs (data/catnap/, gitignored):
     raw/{assay,abs,viruses}.txt     the downloaded tables, verbatim
@@ -48,17 +49,23 @@ MAINTENANCE_MARKER = "under maintenance"
 LINK_RE = re.compile(r'href="([^"]*(?:assay|abs|viruses)_(\d{4}-\d{2}-\d{2})\.txt[^"]*)"')
 USER_AGENT = "hiv_research-fetch/1.0 (+https://github.com/daedalus/hiv_research)"
 # Pinned Wayback snapshots (raw `id_` content) of the LANL download.cgi files,
-# used only when the live site serves its maintenance page.
-ARCHIVE = {
-    "assay": ("2024-09-29", "https://web.archive.org/web/20240929223559id_/"
-              "https://www.hiv.lanl.gov/cgi-bin/common_code/download.cgi"
-              "?/scratch/NEUTRALIZATION/assay.txt"),
-    "abs": ("2024-05-27", "https://web.archive.org/web/20240527180514id_/"
+# used only when the live site serves its maintenance page. The 2020 snapshot
+# predates the 2024 one and lets the Track 3b analysis be replicated on an
+# earlier release of the same database.
+_WAYBACK = ("https://web.archive.org/web/{stamp}id_/"
             "https://www.hiv.lanl.gov/cgi-bin/common_code/download.cgi"
-            "?/scratch/NEUTRALIZATION/abs.txt"),
-    "viruses": ("2024-09-29", "https://web.archive.org/web/20240929161831id_/"
-                "https://www.hiv.lanl.gov/cgi-bin/common_code/download.cgi"
-                "?/scratch/NEUTRALIZATION/viruses.txt"),
+            "?/scratch/NEUTRALIZATION/{name}.txt")
+ARCHIVE = {
+    "2024": {
+        "assay": ("2024-09-29", _WAYBACK.format(stamp="20240929223559", name="assay")),
+        "abs": ("2024-05-27", _WAYBACK.format(stamp="20240527180514", name="abs")),
+        "viruses": ("2024-09-29", _WAYBACK.format(stamp="20240929161831", name="viruses")),
+    },
+    "2020": {
+        "assay": ("2020-10-25", _WAYBACK.format(stamp="20201025014355", name="assay")),
+        "abs": ("2020-10-28", _WAYBACK.format(stamp="20201028140940", name="abs")),
+        "viruses": ("2020-10-22", _WAYBACK.format(stamp="20201022004657", name="viruses")),
+    },
 }
 # CATNAP's smallest allowed value (its docs): the floor for a log mean.
 MIN_POSITIVE = 1e-5
@@ -99,9 +106,15 @@ def _absolute(href: str) -> str:
     return href
 
 
-def fetch_raw(kind: str, source: str, outdir: str, force: bool) -> tuple[str, str, str]:
+DEFAULT_SNAPSHOT = "2024"
+
+
+def fetch_raw(kind: str, source: str, outdir: str, force: bool,
+              snapshot: str = DEFAULT_SNAPSHOT) -> tuple[str, str, str]:
     """Download one table; returns (path, url, source label). Cached unless forced."""
-    path = os.path.join(outdir, "raw", f"{kind}.txt")
+    # the default snapshot keeps the plain name; others get their own cache
+    name = f"{kind}.txt" if snapshot == DEFAULT_SNAPSHOT else f"{snapshot}_{kind}.txt"
+    path = os.path.join(outdir, "raw", name)
     if os.path.exists(path) and not force:
         return path, "cached", "cache"
     urls = {}
@@ -115,8 +128,8 @@ def fetch_raw(kind: str, source: str, outdir: str, force: bool) -> tuple[str, st
     if kind in urls:
         url, label = urls[kind], "live"
     elif source in ("auto", "archive"):
-        day, url = ARCHIVE[kind]
-        label = f"archive {day}"
+        day, url = ARCHIVE[snapshot][kind]
+        label = f"archive {snapshot} ({day})"
     else:
         raise RuntimeError(f"no source for {kind}")
     payload = fetch(url)
@@ -150,6 +163,11 @@ def geomean(values: list[float]) -> float:
     return math.exp(sum(logs) / len(logs))
 
 
+def binding_type(meta: dict) -> str:
+    """Binding type under either CATNAP column name (the 2020 file uses 'Type')."""
+    return meta.get("Binding Type") or meta.get("Type") or "unknown"
+
+
 def long_rows(assay: list[dict], abs_meta: dict[str, dict],
               virus_meta: dict[str, dict]) -> list[dict]:
     """One row per IC50 measurement, with the relevant metadata joined in."""
@@ -162,7 +180,7 @@ def long_rows(assay: list[dict], abs_meta: dict[str, dict],
         out.append({
             "antibody": ab, "virus": virus,
             "ic50": ic50, "censoring": censoring,
-            "binding_class": abs_meta.get(ab, {}).get("Binding Type", "unknown"),
+            "binding_class": binding_type(abs_meta.get(ab, {})),
             "virus_subtype": virus_meta.get(virus, {}).get("Subtype", ""),
             "virus_tier": virus_meta.get(virus, {}).get("Tier", ""),
             "reference": r.get("Reference", ""),
@@ -217,6 +235,8 @@ def write_provenance(sources: dict[str, tuple[str, str]], outdir: str) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--source", choices=("auto", "live", "archive"), default="auto")
+    ap.add_argument("--snapshot", choices=tuple(ARCHIVE), default=DEFAULT_SNAPSHOT,
+                    help="Wayback release to use when the live site is down")
     ap.add_argument("--outdir", default=OUTDIR)
     ap.add_argument("--force", action="store_true", help="re-download cached files")
     args = ap.parse_args()
@@ -224,7 +244,8 @@ def main() -> None:
 
     paths, sources = {}, {}
     for kind in KINDS:
-        path, url, label = fetch_raw(kind, args.source, args.outdir, args.force)
+        path, url, label = fetch_raw(kind, args.source, args.outdir, args.force,
+                                    args.snapshot)
         paths[kind] = path
         sources[kind] = (url, label)
         print(f"{kind}: {label}")
