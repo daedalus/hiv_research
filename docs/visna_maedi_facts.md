@@ -338,21 +338,56 @@ seed 0), and measures nucleotide 20-mer sharing. Outputs:
 
 | VMV protein | len | aligned | identity | z vs shuffle |
 |-------------|-----|---------|----------|--------------|
-| pol | 1101 | 917 | 38.6% | 250.3 |
-| gag | 442 | 399 | 29.8% | 47.3 |
-| env | 983 | 229 | 27.5% | 26.8 |
-| tat | 94 | 17 | 47.1% | 1.8 |
+| pol | 1101 | 917 | 38.6% | 176.5 |
+| gag | 442 | 399 | 29.8% | 55.5 |
+| env | 983 | 229 | 27.5% | 27.1 |
+| tat | 94 | 17 | 47.1% | 1.5 |
 | rev | 167 | 25 | 24.0% | -0.8 |
-| vif | 230 | 62 | 24.2% | -3.3 |
+| vif | 230 | 62 | 24.2% | -1.7 |
 
 - Protein-level homology is strong for *pol*, *gag* and *env*; *tat*,
   *rev* and *vif* are not distinguishable from the null (the 47.1%
   identity of *tat* covers 17 residues and is what shuffling produces).
-  The *tat* result is a caution for hypothesis H2, not evidence either
-  way about the protein's function.
+- On the Tat-vs-Vpr question: VMV Tat scores z +1.5 against HIV Tat and
+  z -1.7 against HIV Vpr (`outputs/vmv_hiv_allpairs.csv`), so sequence
+  homology supports neither assignment; the "Vpr-like" reading rests on
+  functional evidence (cell-cycle arrest), not sequence.
 - Nucleotide-level sharing is zero: 0 of 9,081 VMV 20-mers occur in HXB2
   on either strand (shuffled HXB2 control: also 0). The detectable
   relationship is at the protein-domain level only.
+
+### 12.6 Codon-level selection at glycan sequons (measured, exploratory)
+
+`tools/lentiviral_glycan_dnds.py` maps Env nucleotide sequences (VMV:
+the nuccore set; HIV-1: 300 evenly sampled Env records fetched by
+`tools/fetch_hiv_env_sequences.py`) onto the reference Env protein,
+keeping codons, scores each reference/query codon pair with Nei-Gojobori
+(path-averaged differences), and accumulates pS and pN per reference
+position. Positions are split into sequon codons (N and S/T of N-X-S/T)
+and the rest, stratified by identity to the reference, and the group
+difference is tested by permutation with coverage-matched controls (500
+draws). Outputs: `outputs/lentiviral_dnds_{positions,groups}.csv`.
+
+| virus | stratum | sequon omega | rest omega | delta (pN-pS) | permutation p |
+|-------|---------|--------------|------------|----------------|----------------|
+| VMV | all | 0.510 | 0.466 | +0.037 | 0.26 |
+| VMV | identity 0.35-0.55 | 0.618 | 0.523 | +0.087 | 0.11 |
+| VMV | identity 0.75-1.0 | 0.178 | 0.201 | -0.025 | 0.64 |
+| HIV-1 | all | 0.561 | 0.542 | -0.010 | 0.62 |
+| HIV-1 | identity 0.55-0.75 | 0.508 | 0.509 | -0.014 | 0.59 |
+| HIV-1 | identity 0.75-1.0 | 0.596 | 0.568 | -0.014 | 0.67 |
+
+- Reading: glycan-site codons are under purifying selection
+  (omega well below 1) in both viruses, but no stratum shows a difference
+  from the rest of Env that survives (minimum p 0.11, VMV low-identity
+  stratum). The aggregate test of "sequons evolve under a different
+  selection regime" is negative in both viruses. The HIV-1 0.35-0.55
+  stratum has 2 usable sequon positions and is not interpretable.
+- Limits: Nei-Gojobori saturates at high divergence (pS 0.7-0.8 in the
+  low-identity strata), positions mix different pairwise distances, and
+  the aggregate averages over 58-62 sequon codons - positive selection at
+  individual codons would be diluted. Absence of an aggregate difference
+  does not exclude site-level selection.
 
 ### 12.5 Glycan sequon co-preservation (measured, exploratory)
 
@@ -404,7 +439,7 @@ ledger.
 | H7 | Maedi-visna is a validated model for HIV pathogenesis/cure | Compare tropism, immune response, outcome | need more info |
 | H8 | Coarse-wool breeds are more susceptible than fine-wool | Breed studies, confounders controlled | need more info |
 | H9 | The "Tat" activity is a Vpr function at the HIV vpr genomic position; positional homology resolves H2 | Map VMV ORFs onto HIV genome coordinates; assay cell-cycle arrest | open |
-| H10 | Env mannosylation sites are conserved by MR-entry constraint, not immune evasion, so they evolve unlike HIV N-glycans | Compare glycan-site conservation and dN/dS in VMV vs HIV Env; correlate with MR binding | need more info (not decidable with available sequences; §12.5) |
+| H10 | Env mannosylation sites are conserved by MR-entry constraint, not immune evasion, so they evolve unlike HIV N-glycans | Compare glycan-site conservation and dN/dS in VMV vs HIV Env; correlate with MR binding | need more info (no sequon-specific difference measured, §12.5-12.6) |
 
 ## Sources
 

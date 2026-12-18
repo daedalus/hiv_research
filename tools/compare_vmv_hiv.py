@@ -34,7 +34,7 @@ from Bio.Align import PairwiseAligner
 EUTILS = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
 HXB2 = "NC_001802.1"
 K = 20
-SHUFFLES = 10
+SHUFFLES = 50
 SEED = 0
 
 
@@ -119,15 +119,20 @@ def main():
     rng = random.Random(SEED)
     os.makedirs(args.out_dir, exist_ok=True)
     with open(os.path.join(args.out_dir, "vmv_hiv_proteins.csv"), "w",
-              newline="") as fh:
+              newline="") as fh, open(os.path.join(
+                  args.out_dir, "vmv_hiv_allpairs.csv"), "w", newline="") as fh_all:
         writer = csv.writer(fh)
         writer.writerow(["vmv_protein", "vmv_len", "hxb2_hit", "aligned",
                          "identity_pct", "score", "null_mean", "null_sd", "z"])
+        writer_all = csv.writer(fh_all)
+        writer_all.writerow(["vmv_protein", "hxb2_hit", "aligned",
+                             "identity_pct", "score", "z"])
         for name in sorted(vmv):
             seq = vmv[name]
+            pairs = {hname: score_pair(aligner, seq, h)
+                     for hname, h in hiv.items()}
             (score, ident, length), hit = max(
-                (score_pair(aligner, seq, h), hname)
-                for hname, h in hiv.items())
+                (value, hname) for hname, value in pairs.items())
             null = []
             for _ in range(SHUFFLES):
                 shuffled = list(seq)
@@ -141,6 +146,11 @@ def main():
                              round(100 * ident / max(length, 1), 1),
                              round(score, 1), round(mean, 1), round(sd, 1),
                              round(z, 1)])
+            for hname, (s, i, ln) in pairs.items():
+                writer_all.writerow([name, hname, ln,
+                                     round(100 * i / max(ln, 1), 1),
+                                     round(s, 1),
+                                     round((s - mean) / sd, 1) if sd else ""])
 
     vmv_nt = str(next(SeqIO.parse(args.vmv_gb, "genbank")).seq).upper()
     hiv_nt = str(next(SeqIO.parse(genome_path, "fasta")).seq).upper()
