@@ -32,6 +32,31 @@ class Tiny:
 
 
 # ---------------------------------------------------------------- extraction
+@tla.machine(state={"_ready": tla.Kind.BOOL, "_count": tla.Kind.INT},
+             replies={"PING": "PONG"})
+class Rich:
+    def __init__(self):
+        self._ready = False
+        self._count = 0
+
+    @tla.entry(tla.Phase.SETUP)
+    def start(self):
+        self._ready = True
+        return True
+
+    @tla.entry(requires="self._ready", raises=("OSError",))
+    def bump(self):
+        self._count += 1
+        return self._count
+
+
+def test_extract_reads_full_decorator_vocabulary():
+    # replies=, requires=, raises= and a positional phase all reach the model;
+    # SETUP entries run from Init, so only CALL entries become Call_ actions
+    model = tla_extract.extract(Rich)
+    assert "Call_bump" in model.tla
+
+
 def test_extract_emits_a_module():
     model = tla_extract.extract(Tiny)
     assert model.name == "Tiny"

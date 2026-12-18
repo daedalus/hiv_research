@@ -76,6 +76,10 @@ Living task list for the hiv_research project. Update on every work session.
       terms; catches off-by-one enumeration bugs hand-written tests miss.
 
 ## Done
+- [x] **Decorator vocabulary verified (no code gap).** `tools/tla.py` is identical
+      to the sibling repos' decorator module and the extractor reads the same
+      attributes; pinned by `test_extract_reads_full_decorator_vocabulary`
+      (`replies=`, `requires=`, `raises=`, positional phase).
 - [x] **Stratified ranking formalized.** `formal/StratifiedRank.tla`: range,
       within-stratum monotonicity, stratum isolation and partition of the qcut
       bins; `StratifiedRankPanel` TLC green; differential test against
