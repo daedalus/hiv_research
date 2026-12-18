@@ -330,7 +330,11 @@ Antibody sequence features: VH length associates with breadth (rho +0.22,
 p = 1e-4, n = 663; +0.22 after clonal de-duplication, within-class mean
 +0.31), while CDR3 lengths do not (VH +0.06, VL -0.11) - exploratory and
 correlational, not a mechanism (`tools/antibody_features.py`). The ranking
-runs on the synthetic panel until a ranking subset is chosen.
+now also runs on a real common panel: the largest exactly shared CATNAP strain
+block (163 bnAbs x 208 strains), where the best pair reaches durability 0.976
+[0.957, 0.995] and several triples reach 1.000 (full coverage, every covered
+strain held by >=2 classes) - see `tools/bnab_real_ranking.py` and
+`outputs/bnab_real_ranking.csv`.
 `resistance_bounds()` adds resistance-aware coverage: given the fraction of
 circulating strains resistant to each bnAb (e.g. CAPRISA 012C), it brackets
 expected coverage between independent resistance (optimistic) and fully shared

@@ -34,13 +34,15 @@ Living task list for the hiv_research project. Update on every work session.
       AttributeError in a full run, passes in isolation and on reruns). Most
       plausible cause: `src/escape_validation.py` was mid-edit by the parallel
       agent during that run; not reproducible since. Reopen if it recurs.
-- [ ] Select a CATNAP subset for Track 3 ranking: `data/catnap/panel_matrix.csv`
-      (927 bnAbs x 2354 strains) is far too large for exhaustive `rank_all`;
-      define a documented panel rule, then wire it into the coverage ranking.
 - [ ] Lean backend for the TLA+ fragment (`tla_lean.py` port): needs a Lean 4
       toolchain, and a check that `Coverage.tla` fits the emitted fragment.
 - [ ] Consumers for the Beta-Binomial BLUP and Dirichlet-Multinomial alpha
       (library primitives today; no track needs them yet).
+- [ ] HIVoligoDB integration: fetch the SQLite catalogue
+      (`tools/fetch_hivoligodb.py`) and validate it
+      (`tools/hivoligodb_analysis.py`: score formula, primer vs window
+      conservation, Env primers vs Track 1). The published MSA sequences are
+      not in the DB, so window metrics cannot be recomputed from alignments.
 
 ## Done
 - [x] **Cocktail line closed: no external panel (2026-12-18).** The
