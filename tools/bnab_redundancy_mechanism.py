@@ -56,6 +56,10 @@ CLONAL_CUT = 0.9
 FAMILY_CUT = 0.9      # Env identity for a strain family
 MIN_BLOCK_PAIRS = 50  # pairs needed for a per-subtype block contrast
 SUBTYPE_MIN_COMMON = 30  # common strains for a pair inside one subtype block
+MIN_N_PROFILE = 60     # measured sequenced strains for a positional profile
+MIN_ALLELE = 5         # carriers for an allele to enter the association
+MIN_SHARED_SEQ = 50    # common sequenced strains for a pair's profile correlation
+N_PROFILE_PERM = 5     # resistance permutations behind each pair's z score
 N_PERM = 10_000
 SEED = 0
 
@@ -343,6 +347,123 @@ def family_challenges(panel, strata, rows: list[dict], labels: dict[int, str],
             "n_families": int(len(np.unique(families)))}
 
 
+def alignment_codes(seqs: dict[str, str],
+                    strains: list[str]) -> tuple[np.ndarray, list[str]]:
+    """(strain x position allele codes, strain names); gaps and X are -1."""
+    names = [s for s in strains if s in seqs]
+    aln = np.stack([np.frombuffer(seqs[s].upper().encode(), dtype="S1")
+                    for s in names])
+    codes = np.full(aln.shape, -1, dtype=np.int32)
+    for p in range(aln.shape[1]):
+        col = aln[:, p]
+        ok = (col != b"-") & (col != b".") & (col != b"X") & (col != b"*")
+        _, inv = np.unique(col[ok], return_inverse=True)
+        codes[ok, p] = inv
+    return codes, names
+
+
+def association_profile(resist: np.ndarray, measured: np.ndarray,
+                        codes: np.ndarray, min_n: int = MIN_N_PROFILE,
+                        min_allele: int = MIN_ALLELE) -> np.ndarray:
+    """Per-position adjusted R^2 of resistance explained by allele."""
+    out = np.full(codes.shape[1], np.nan)
+    for p in range(codes.shape[1]):
+        c_all = codes[:, p]
+        ok = measured & (c_all >= 0)
+        n = int(ok.sum())
+        if n < min_n:
+            continue
+        c, r = c_all[ok], resist[ok].astype(float)
+        counts = np.bincount(c)
+        if (counts >= min_allele).sum() < 2:
+            continue
+        mean = r.mean()
+        sst = ((r - mean) ** 2).sum()
+        if sst == 0:
+            continue
+        sums = np.bincount(c, weights=r)
+        means = np.divide(sums, counts, out=np.zeros_like(sums), where=counts > 0)
+        ssb = (counts * (means - mean) ** 2).sum()
+        k = int((counts > 0).sum())
+        out[p] = 1 - (1 - ssb / sst) * (n - 1) / max(n - k, 1)
+    return out
+
+
+def profile_corr(x: np.ndarray, y: np.ndarray, min_positions: int = 50) -> float:
+    """Pearson correlation of two positional profiles over shared positions."""
+    ok = np.isfinite(x) & np.isfinite(y)
+    if ok.sum() < min_positions:
+        return float("nan")
+    xa, ya = x[ok] - x[ok].mean(), y[ok] - y[ok].mean()
+    den = np.sqrt((xa * xa).sum() * (ya * ya).sum())
+    return float((xa * ya).sum() / den) if den else float("nan")
+
+
+def positional_rows(panel, codes: np.ndarray, subm: np.ndarray,
+                    strain_cols: np.ndarray,
+                    permutations: int = N_PROFILE_PERM,
+                    seed: int = SEED) -> tuple[list[dict], list[dict]]:
+    """Per pair: profile correlation, and its z against permuted resistance."""
+    rng = np.random.default_rng(seed)
+    measured = panel.measured()
+    eligible = [i for i in range(len(panel.bnabs))
+                if measured[i].sum() >= brp.MIN_STRAINS
+                and brp.coarse_class(panel.classes[i])]
+    profiles, permuted = {}, {}
+    for i in eligible:
+        resist = (panel.ic50[i, strain_cols] < THRESHOLD) & subm[i]
+        profiles[i] = association_profile(resist, subm[i], codes)
+        permuted[i] = [association_profile(rng.permutation(resist), subm[i], codes)
+                       for _ in range(permutations)]
+    corr_rows, z_rows = [], []
+    for r in brp.pair_rows(panel):
+        a, b = r["a"], r["b"]
+        if (subm[a] & subm[b]).sum() < MIN_SHARED_SEQ:
+            continue
+        observed = profile_corr(profiles[a], profiles[b])
+        null = [profile_corr(profiles[a], p) for p in permuted[b]]
+        null = [x for x in null if np.isfinite(x)]
+        if not np.isfinite(observed) or len(null) < 3:
+            continue
+        corr_rows.append(dict(r, excess=observed))
+        z_rows.append(dict(r, excess=(observed - np.mean(null))
+                           / max(np.std(null), 1e-3)))
+    return corr_rows, z_rows
+
+
+def positional_link(panel, labels: dict[int, str],
+                    permutations: int = N_PERM, seed: int = SEED) -> dict:
+    """Does the class excess concentrate on shared Env positions?
+
+    First on all sequenced strains, then on one representative per strain
+    family as the phylogenetic control.
+    """
+    seqs = strain_sequences(panel)
+    if not seqs:
+        return {}
+    codes, names = alignment_codes(seqs, list(panel.strains))
+    index = {s: i for i, s in enumerate(panel.strains)}
+    cols = np.array([index[s] for s in names])
+    measured = panel.measured()
+    families = family_ids(seqs, list(panel.strains))[cols]
+    _, first = np.unique(families, return_index=True)
+    out = {}
+    for tag, keep in (("", np.arange(len(names))),
+                      ("family_reps", first)):
+        label = f"_{tag}" if tag else ""
+        corr_rows, z_rows = positional_rows(
+            panel, codes[keep], measured[:, cols[keep]], cols[keep], seed=seed)
+        out[f"positional_corr_contrast{label}"] = brp.matched_contrast(corr_rows)
+        z_contrast, z_p = perm_p(z_rows, labels, permutations, seed)
+        out[f"positional_z_contrast{label}"] = z_contrast
+        out[f"positional_z_perm_p{label}"] = z_p
+        out[f"positional_pairs{label}"] = len(z_rows)
+        if not tag:
+            _, se = brp.jackknife_contrast(z_rows, sorted(labels))
+            out["positional_z_jackknife_se"] = se
+    return out
+
+
 def subtype_blocks(panel, strata, meta: str) -> dict:
     """Matched stratified contrast inside each subtype with enough pairs."""
     names = subtype_names(panel, meta)
@@ -390,6 +511,7 @@ def challenges(panel, difficulty, strata, rows: list[dict], strat: list[dict],
     out.update(family_challenges(panel, strata, rows, labels,
                                  args.permutations, args.seed))
     out.update(subtype_blocks(panel, strata, args.meta))
+    out.update(positional_link(panel, labels, args.permutations, args.seed))
     return out
 
 

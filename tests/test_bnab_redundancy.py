@@ -215,3 +215,40 @@ def test_perm_p_is_seeded_and_bounded():
     assert obs == pytest.approx(-0.2)
     assert 0 < p <= 1
     assert mech.perm_p(rows, labels, permutations=50, seed=0) == (obs, p)
+
+
+# ------------------------------------------------ positional link
+def test_alignment_codes_marks_gaps_unknown():
+    codes, names = mech.alignment_codes({"s0": "AC-D", "s1": "ACXD", "s2": "ACGD"},
+                                        ["s0", "s1", "s2", "s3"])
+    assert names == ["s0", "s1", "s2"]
+    assert codes[0, 2] == -1 and codes[1, 2] == -1  # gap and X are unknown
+    assert codes[2, 2] >= 0
+    assert codes[0, 0] == codes[1, 0] == codes[2, 0]
+    assert codes[2, 2] != codes[0, 2]
+
+
+def test_association_profile_hand_derived():
+    # allele 0 -> resistant, allele 1 -> sensitive: R^2 = 1 at position 0
+    codes = np.array([[0, 0], [0, 0], [1, 0], [1, 0]])
+    resist = np.array([1, 1, 0, 0], bool)
+    prof = mech.association_profile(resist, np.ones(4, bool), codes,
+                                    min_n=2, min_allele=1)
+    assert prof[0] == pytest.approx(1.0, abs=0.05)
+    assert np.isnan(prof[1])              # constant position
+
+
+def test_profile_corr_identical_is_one():
+    x = np.array([0.1, 0.2, 0.3, 0.4] * 20)
+    assert mech.profile_corr(x, x) == pytest.approx(1.0)
+    assert np.isnan(mech.profile_corr(x, np.array([np.nan] * 80)))
+
+
+def test_regression_absent_allele_does_not_nan_the_profile():
+    # allele code 1 is absent among the measured strains; the old means
+    # division produced NaN and silently dropped a perfectly informative site
+    codes = np.array([[0], [0], [2], [2]])
+    resist = np.array([0, 0, 1, 1], bool)
+    prof = mech.association_profile(resist, np.ones(4, bool), codes,
+                                    min_n=2, min_allele=1)
+    assert np.isfinite(prof[0]) and prof[0] > 0.9
