@@ -45,6 +45,12 @@ Living task list for the hiv_research project. Update on every work session.
       needs branch and bound with a durability upper bound; only then can the
       saturation point of the durability curve be certified.
 ## Done
+- [x] **Independent subtype annotation attempt (2026-12-18).**
+      Nearest-reference assignment from the labelled Env nucleotide panel:
+      68/104 labelled, B-reliable only (23/23 B notes agree; A/C ->
+      recombinants). Balanced shortlist 194 vs uniform 211, only 10 positions
+      off the notes-only balanced one: the shortlist's subtype dependence is
+      label-source-robust. A curated LANL set is still needed for blocker 13.
 - [x] **Cross-track: subtype-balanced shortlist vs DMS.**
       `tools/shortlist_dms_balance.py` + `tests/test_shortlist_dms_balance.py`:
       balanced 192 vs uniform 215 positions; against the BF520 labels AUC
