@@ -104,15 +104,16 @@ Method: for the linearised process (target cells fixed), the probability
 generating function of (L, I, V) stays a product, so
 P(extinct by t | L, I, V) = q_L(t)^L q_I(t)^I q_V(t)^V with q the solution of a
 3-D backward ODE from q(0) = 0 (`src.reservoir_model.extinction_q`,
-`exact_extinction`). Validated against the Gillespie SSA on small states, and
+`exact_extinction`). Validated against the Gillespie SSA on small states and
+against an independent master-equation solution (agreement 1e-11), and
 applied to every scenario at 1 mL and body scale (`tools/reservoir_exact.py`).
 
 | # | Claim | Evidence | Status |
 |---|-------|----------|--------|
-| 1 | The exact extinction probability is a product of per-cell probabilities | The generator maps product-form functions to product form; the ODE is solved to 1e-12; the pure-death case matches its closed form and the initial slopes are the loss rates; the SSA CI contains the exact value in all 3 validation cases (e.g. edit 0.02, 5L: SSA 0.0200 [0.0147, 0.0271] vs exact 0.0243) | proved |
+| 1 | The exact extinction probability is a product of per-cell probabilities | The generator maps product-form functions to product form; the ODE is solved to 1e-12; the pure-death case matches its closed form and the initial slopes are the loss rates; the SSA CI contains the exact value in all 3 validation cases (e.g. edit 0.02, 5L: SSA 0.0200 [0.0147, 0.0271] vs exact 0.0241), and an independent master-equation oracle agrees to 1e-11 (regression test `test_regression_extinction_keeps_surviving_parents` fixed a real parent-dropping error in the first ODE) | proved |
 | 2 | At horizons long compared with I/V clearance, only L-directed mechanisms matter | q_I = q_V = 1 to machine precision by 730 days, so P = (1 - exp(-lambda_L t))^N with lambda_L = deltaL + edit + (1-lock)(r+lra): killing infected cells (ADCC, kill_boost) cannot change the cure probability | proved (linearised model) |
 | 3 | Body-scale cure is governed by an exact threshold | 50% cure needs lambda_L t = ln(N/ln 2), i.e. 0.0163/day for N=1e5 and t=730: CRISPR (0.0215) and Combination (0.0165) cross it, while reactivation or killing strategies (<=0.0065) do not | proved (model); parameters illustrative |
-| 4 | The exact values change the SSA's body-scale statements | SSA: shock-and-kill upper bound 2.73e-6, CRISPR 1.0, ART bound underflows. Exact: 2.5e-6, ~1.0, 1e-9987; expected cure days CRISPR 2.1, Combination 60, shock-and-kill 1211, ART 7679, block-and-lock 23527 | no conclusion reverses; the bounds become finite exponents |
+| 4 | The exact values change the SSA's body-scale statements | SSA: shock-and-kill upper bound 2.73e-6, CRISPR 1.0, ART bound underflows. Exact: 2.5e-6, ~1.0, 1e-10001; expected cure days CRISPR 2.1, Combination 60, shock-and-kill 1211, ART 7679, block-and-lock 23527 | no conclusion reverses; the bounds become finite exponents |
 
 What this does **not** show:
 

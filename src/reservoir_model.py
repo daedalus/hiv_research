@@ -557,9 +557,12 @@ def extinction_rhs(t: float, q, P: Params, T: float):
     """Backward-equation RHS for the per-cell extinction probabilities.
 
     dq_L/dt = (deltaL+edit)(1-q_L) + (1-lock)(r+lra)(q_I-q_L)
-    dq_I/dt = (deltaI+kill+ab+edit)(1-q_I) + p(q_V-q_I)
-    dq_V/dt = c(1-q_V) + beta[alpha(q_L-q_V) + (1-alpha)(q_I-q_V)]
-    with beta = (1-art) k T. At q = 0 the slope is the per-cell loss rates.
+    dq_I/dt = (deltaI+kill+ab+edit)(1-q_I) + p q_I (q_V-1)
+    dq_V/dt = c(1-q_V) + beta q_V [alpha(q_L-1) + (1-alpha)(q_I-1)]
+    with beta = (1-art) k T. I -> V and V + T -> cell leave the parent in
+    place, so a surviving parent contributes its own q times the child's
+    (q_I q_V, q_V q_L), not the child's alone. At q = 0 the slope is the
+    per-cell loss rates.
     """
     q_l, q_i, q_v = q
     beta = (1.0 - P.art) * P.k * T
@@ -567,9 +570,10 @@ def extinction_rhs(t: float, q, P: Params, T: float):
         (P.deltaL + P.edit) * (1.0 - q_l)
         + (1.0 - P.lock) * (P.r + P.lra) * (q_i - q_l),
         (P.deltaI + P.kill_boost + P.ab_kill + P.edit) * (1.0 - q_i)
-        + P.p * (q_v - q_i),
+        + P.p * q_i * (q_v - 1.0),
         P.c * (1.0 - q_v)
-        + beta * (P.alpha * (q_l - q_v) + (1.0 - P.alpha) * (q_i - q_v)),
+        + beta * q_v * (P.alpha * (q_l - 1.0)
+                        + (1.0 - P.alpha) * (q_i - 1.0)),
     ]
 
 

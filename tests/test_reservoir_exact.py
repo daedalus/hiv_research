@@ -1,10 +1,13 @@
 """Tests for the exact extinction solution of the reservoir model (Track 2)."""
 from __future__ import annotations
 
+import itertools
 import math
 
 import numpy as np
 import pytest
+from scipy.sparse import lil_matrix
+from scipy.sparse.linalg import expm_multiply
 
 from src import reservoir_model as rm
 
@@ -88,3 +91,69 @@ def test_expected_cure_days_is_harmonic_over_rate():
     assert rm.expected_cure_days(P, (T, 10.0, 0.0, 0.0)) > 2000.0
     faster = rm.Params(deltaL=5e-4, edit=0.02, lock=1.0)
     assert rm.expected_cure_days(faster, (T, 10.0, 0.0, 0.0)) < 1000.0
+
+
+def _master_rates(P, T, l, i, v):
+    """Hand transcription of the SSA's event rates with T held fixed."""
+    beta = (1.0 - P.art) * P.k * T
+    return {
+        "inf": beta * v,                        # V + T -> L (alpha) or I
+        "ld": (P.deltaL + P.edit) * l,          # L -> dead
+        "li": (1.0 - P.lock) * (P.r + P.lra) * l,  # L -> I
+        "id": (P.deltaI + P.kill_boost + P.edit + P.ab_kill) * i,  # I -> dead
+        "iv": P.p * i,                         # I -> V
+        "vc": P.c * v,                         # V -> cleared
+    }
+
+
+def _master_extinct(P, T, init, days, cap):
+    """Exact P(extinct by ``days``) from the truncated master equation.
+
+    Independent oracle: solves the Markov chain's master equation with
+    expm_multiply instead of the product-form ODE. Returns the absorbing
+    probability and the mass that leaked past ``cap`` (truncation error).
+    """
+    states = list(itertools.product(range(cap[0] + 1), range(cap[1] + 1),
+                                    range(cap[2] + 1)))
+    index = {s: n for n, s in enumerate(states)}
+    Q = lil_matrix((len(states), len(states)))
+    for s, col in index.items():
+        l, i, v = s
+        if s == (0, 0, 0):
+            continue                            # absorbing
+        rr = _master_rates(P, T, l, i, v)
+        Q[col, col] = -sum(rr.values())
+        moves = [((l - 1, i, v), rr["ld"]), ((l - 1, i + 1, v), rr["li"]),
+                 ((l, i - 1, v), rr["id"]), ((l, i, v + 1), rr["iv"]),
+                 ((l, i, v - 1), rr["vc"]),
+                 ((l + 1, i, v), rr["inf"] * P.alpha),
+                 ((l, i + 1, v), rr["inf"] * (1 - P.alpha))]
+        for tgt, rate in moves:
+            if rate <= 0:
+                continue
+            if tgt in index:
+                Q[index[tgt], col] += rate
+            else:
+                Q[col, col] -= rate             # leaked past the cap
+    p = np.zeros(len(states))
+    p[index[tuple(init)]] = 1.0
+    pt = expm_multiply(Q.tocsr() * days, p)
+    return pt[index[(0, 0, 0)]], 1.0 - pt.sum()
+
+
+def test_regression_extinction_keeps_surviving_parents():
+    # In the SSA, I -> V and V + T -> cell leave the parent in place, so the
+    # backward equation carries q_parent * q_child, not q_child. The pre-fix
+    # ODE dropped the surviving parent and was exact only in the q_parent = 1
+    # limit; the master equation is the exact finite-horizon oracle.
+    cases = [
+        (rm.Params(p=5.0, c=10.0, art=1.0), (2, 1, 1), 20.0, (6, 4, 12)),
+        (rm.Params(p=5.0, c=10.0, art=0.995), (2, 1, 1), 20.0, (6, 4, 12)),
+    ]
+    for P, init, days, cap in cases:
+        T = P.lam / P.dT
+        want, leak = _master_extinct(P, T, init, days, cap)
+        assert leak < 1e-8                      # truncation is negligible
+        q = rm.extinction_q(P, T, days)
+        got = q[0] ** init[0] * q[1] ** init[1] * q[2] ** init[2]
+        assert got == pytest.approx(want, abs=1e-6)
