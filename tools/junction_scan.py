@@ -93,6 +93,10 @@ def main():
     ap.add_argument("--threads", type=int, default=8, help="alignment threads (lower = less RAM)")
     ap.add_argument("--index-cap", default=None,
                     help="minimap2 -I value (e.g. 1G) to cap reference index RAM")
+    ap.add_argument("--min-seg-len", type=int, default=0,
+                    help="drop SAM segments aligning fewer than this many query bases")
+    ap.add_argument("--min-mapq", type=int, default=0,
+                    help="drop SAM segments below this MAPQ (applies to SA segments too)")
     args = ap.parse_args()
     os.makedirs(args.workdir, exist_ok=True)
     w = args.workdir
@@ -133,7 +137,8 @@ def main():
 
     # 4. gene-pair counts (Track 5 parsing)
     tx = hfd.transcript_genes(args.tab)
-    segments = hfd.parse_sam_segments(sub_sam)
+    segments = hfd.parse_sam_segments(sub_sam, min_seg_len=args.min_seg_len,
+                                      min_mapq=args.min_mapq)
     counts = hfd.chimera_gene_pair_counts(segments, tx)
     with open(args.out, "w") as out:
         out.write("gene1,gene2,reads\n")

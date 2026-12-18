@@ -1111,6 +1111,26 @@ def test_parse_sam_segments_collects_primary_and_sa(tmp_path):
         "r1": {"ENST1|g1|", "ENST2|g2|"}}
 
 
+def test_aligned_query_length_ignores_clips_and_deletions():
+    assert hfd.aligned_query_length("8S27M16S") == 27
+    assert hfd.aligned_query_length("10M5D10M") == 20
+
+
+def test_parse_sam_segments_quality_filters(tmp_path):
+    sam = tmp_path / "a.sam"
+    sam.write_text("@HD\tVN:1.0\n"
+                   "r1\t0\tENST1|g1|\t1\t60\t50M\t*\t0\t0\tACGT\tIIII"
+                   "\tSA:Z:ENST2|g2|,100,+,50M,60,0;\n"
+                   "r2\t0\tENST3|g3|\t1\t0\t27M\t*\t0\t0\tACGT\tIIII"
+                   "\tSA:Z:ENST4|g4|,100,+,27M,0,0;\n")
+    assert hfd.parse_sam_segments(str(sam)) == {
+        "r1": {"ENST1|g1|", "ENST2|g2|"},
+        "r2": {"ENST3|g3|", "ENST4|g4|"}}
+    # strict: r2's 27bp MAPQ-0 segments are dropped entirely
+    assert hfd.parse_sam_segments(str(sam), min_seg_len=40, min_mapq=20) == {
+        "r1": {"ENST1|g1|", "ENST2|g2|"}}
+
+
 def test_reference_genes_maps_hiv_and_host_names():
     genes = hfd.reference_genes({"HIV1_gag|HIV1|", "ENST1|x|"}, {"ENST1": "CCR5"})
     assert genes == {"HIV1", "CCR5"}

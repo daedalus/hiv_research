@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import csv
 import os
+import re
 
 # Genes that come from the added viral contig (chrHIV), not the human genome.
 VIRAL_GENES = frozenset({"HIV1"})
@@ -175,11 +176,24 @@ def match_pairs(called: set[tuple[str, str]], expected: set[tuple[str, str]],
     return tp, len(calls) - tp, len(exp_rows) - tp
 
 
-def parse_sam_segments(path: str) -> dict[str, set[str]]:
+_CIGAR_RE = re.compile(r"(\d+)([MIDNSHP=X])")
+
+
+def aligned_query_length(cigar: str) -> int:
+    """Query bases aligned by a CIGAR (M/I/=/X consume query, D/N do not)."""
+    return sum(int(n) for n, op in _CIGAR_RE.findall(cigar) if op in "MI=X")
+
+
+def parse_sam_segments(path: str, min_seg_len: int = 0,
+                       min_mapq: int = 0) -> dict[str, set[str]]:
     """Read name -> set of reference names (primary + SA supplementary hits).
 
     Split alignments are how an independent aligner (minimap2) reports a
     chimeric read, so this is the orthogonal view of a fusion.
+
+    min_seg_len / min_mapq drop weak segments (defaults keep everything).
+    Without them, a 27bp MAPQ-0 hit inside a repeat counts as evidence and
+    inflates HIV-host pair counts by orders of magnitude.
     """
     segments: dict[str, set[str]] = {}
     with open(path) as fh:
@@ -189,13 +203,21 @@ def parse_sam_segments(path: str) -> dict[str, set[str]]:
             fields = line.rstrip("\n").split("\t")
             if len(fields) < 11 or fields[2] == "*":
                 continue
-            refs = segments.setdefault(fields[0], set())
-            refs.add(fields[2])
+            refs: set[str] = set()
+            if (aligned_query_length(fields[5]) >= min_seg_len
+                    and int(fields[4]) >= min_mapq):
+                refs.add(fields[2])
             for field in fields[11:]:
                 if field.startswith("SA:Z:"):
                     for entry in field[5:].split(";"):
-                        if entry:
-                            refs.add(entry.split(",")[0])
+                        if not entry:
+                            continue
+                        parts = entry.split(",")
+                        if (aligned_query_length(parts[3]) >= min_seg_len
+                                and int(parts[4]) >= min_mapq):
+                            refs.add(parts[0])
+            if refs:
+                segments.setdefault(fields[0], set()).update(refs)
     return segments
 
 
