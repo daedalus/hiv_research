@@ -79,6 +79,36 @@ def test_resolve_imports_module_class(tmp_path, monkeypatch):
         tla_extract._resolve("no_colon")
 
 
+# ---------------------------------------------------------------- coverage
+def test_coverage_maps_bnab_coverage():
+    hits = tla_extract.modeled()
+    assert "bnab_coverage" in hits
+    assert "Coverage" in hits["bnab_coverage"]
+
+
+def test_coverage_models_are_real_files():
+    models = {m for ms in tla_extract.modeled().values() for m in ms}
+    assert models
+    assert all((tla_extract.TLA_DIR / f"{m}.tla").is_file() for m in models)
+
+
+def test_coverage_falsification_empty_dir(tmp_path, monkeypatch):
+    # control against itself: with no .tla files nothing is modeled
+    monkeypatch.setattr(tla_extract, "TLA_DIR", tmp_path)
+    assert tla_extract.modeled() == {}
+    out = tla_extract.coverage_report()
+    assert "NOT MODELED" in out
+    assert "  bnab_coverage" in out
+    assert f"0/{len(tla_extract.problems())} tracks modeled" in out
+
+
+def test_coverage_filter_and_cli(capsys):
+    assert tla_extract.main(["--coverage", "bnab"]) == 0
+    out = capsys.readouterr().out
+    assert "bnab_coverage: Coverage" in out
+    assert "reservoir_model" not in out
+
+
 # ---------------------------------------------------------------- TLC
 JAR = tla_extract.find_jar()
 

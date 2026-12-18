@@ -2633,17 +2633,77 @@ def _bound(text: str) -> int:
     return n
 
 
+# ---------------------------------------------------------------- coverage
+# Which src/ tracks have a TLA+ model: derived from the formal/*.tla comment
+# headers, which name the module they model (e.g. Coverage.tla names
+# src/bnab_coverage.py). File granularity: "modeled" means some model reaches
+# the track, not every function.
+ROOT = Path(__file__).resolve().parents[1]
+SRC_DIR = ROOT / "src"
+TLA_DIR = ROOT / "formal"
+_COMMENT = re.compile(r"\(\*.*?\*\)|\\\*[^\n]*", re.S)  # (* block *) and \* line
+_WORD = re.compile(r"[A-Za-z_]\w*")
+_STATEFUL = re.compile(  # a track touching threads, processes, signals or shm
+    r"^\s*(?:import|from) (?:threading|signal|subprocess|multiprocessing|mmap)\b"
+    r"|\bos\.fork\b|\bshmat\b|\bpthread_",
+    re.M,
+)
+
+
+def problems() -> list[str]:
+    """Track modules under src/ (main and package files are not tracks)."""
+    return sorted(p.stem for p in SRC_DIR.glob("*.py")
+                  if p.name not in ("__init__.py", "main.py"))
+
+
+def modeled() -> dict[str, set[str]]:
+    """Track -> names of the TLA+ models whose header reaches it."""
+    out: dict[str, set[str]] = {}
+    for model in sorted(TLA_DIR.glob("*.tla")):
+        words = set(_WORD.findall(" ".join(_COMMENT.findall(model.read_text()))))
+        for track in problems():
+            if track in words:
+                out.setdefault(track, set()).add(model.stem)
+    return out
+
+
+def coverage_report(pattern: str = "") -> str:
+    """Modeled tracks with their models, then the unmodeled ones.
+
+    A ``*`` marks an unmodeled track that handles threads, processes, signals
+    or shared memory.
+    """
+    hits = modeled()
+    shown = [t for t in problems() if pattern in t]
+    lines = ["MODELED"]
+    lines += [f"  {t}: {', '.join(sorted(hits[t]))}" for t in shown if t in hits]
+    lines.append("NOT MODELED")
+    for track in shown:
+        if track in hits:
+            continue
+        stateful = _STATEFUL.search((SRC_DIR / f"{track}.py").read_text())
+        lines.append(f"  {track}{'*' if stateful else ''}")
+    done = sum(t in hits for t in shown)
+    lines.append(f"{done}/{len(shown)} tracks modeled")
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("machine", nargs="?", help="module:Class of a @tla.machine class")
+    ap.add_argument("--coverage", nargs="?", const="", metavar="FILTER",
+                    help="report which src/ tracks have a TLA+ model (optional substring filter)")
     ap.add_argument("--out", type=Path, help="output dir (default outputs/tla/<machine>/)")
     ap.add_argument("--check", action="store_true", help="run TLC on every invariant")
     ap.add_argument("--max-procs", type=_bound, default=Bounds.max_procs)
     ap.add_argument("--max-calls", type=_bound, default=Bounds.max_calls)
     ap.add_argument("--jar", type=Path, default=None)
     args = ap.parse_args(argv)
+    if args.coverage is not None:
+        print(coverage_report(args.coverage))
+        return 0
     if args.machine is None:
-        ap.error("a machine is required (module:Class)")
+        ap.error("a machine is required unless --coverage is given")
     try:
         return _main(args)
     except ViolationError as e:

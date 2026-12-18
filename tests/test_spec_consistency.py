@@ -92,3 +92,79 @@ def test_spec_invariants_hold_in_python():
                     # P1, P2: monotonicity
                     assert hit[k1] <= hit[k2]
                     assert res[k1] <= res[k2]
+
+
+# ---------------------------------------------------------------- resistance bounds
+def spec_resistance_covered(N, r, D, combo, strain):
+    """Direct transcription of Coverage.tla's resistance-bounds operators.
+
+    Returns (optimistic, pessimistic, sensitive) covered numerators over
+    D^|hitters|, exactly as the spec defines them.
+    """
+    hitters = [a for a in combo if (a, strain) in N]
+    if not hitters:
+        return 0, 0, 0
+    denom = D ** len(hitters)
+    prod = 1
+    for a in hitters:
+        prod *= r[a]
+    mx = max(r[a] for a in hitters)
+    return denom - prod, denom - mx * D ** (len(hitters) - 1), denom
+
+
+def test_resistance_bounds_match_spec():
+    """resistance_bounds equals the spec transcription for f = r/D."""
+    rng = random.Random(7)
+    D = 4
+    for _ in range(40):
+        strains, antibodies, N, cls = random_panel(rng)
+        panel = make_panel(strains, antibodies, N, cls)
+        r = {a: rng.randint(0, D) for a in antibodies}
+        weights = np.array([rng.random() + 0.01 for _ in strains])
+        index = {a: i for i, a in enumerate(antibodies)}
+        combos = [c for k in range(len(antibodies) + 1)
+                  for c in itertools.combinations(antibodies, k)]
+        f = np.array([r[a] / D for a in antibodies])
+        for combo in combos:
+            got = bc.resistance_bounds(panel, tuple(index[a] for a in combo), f, weights)
+            opt = pes = 0.0
+            for w, s in zip(weights, strains):
+                o, p, _ = spec_resistance_covered(N, r, D, combo, s)
+                den = D ** len([a for a in combo if (a, s) in N])  # D^0 = 1
+                opt += w * o / den
+                pes += w * p / den
+            wsum = weights.sum()
+            assert np.isclose(got["coverage_optimistic"], opt / wsum)
+            assert np.isclose(got["coverage_pessimistic"], pes / wsum)
+
+
+def test_resistance_invariants_hold_in_python():
+    """P5-P7 re-checked on random panels (TLC checks them on Panel3)."""
+    rng = random.Random(11)
+    D = 4
+    for _ in range(40):
+        strains, antibodies, N, cls = random_panel(rng)
+        panel = make_panel(strains, antibodies, N, cls)
+        r = {a: rng.randint(0, D) for a in antibodies}
+        r2 = {a: rng.randint(r[a], D) for a in antibodies}
+        weights = np.array([rng.random() + 0.01 for _ in strains])
+        index = {a: i for i, a in enumerate(antibodies)}
+        f = np.array([r[a] / D for a in antibodies])
+        f2 = np.array([r2[a] / D for a in antibodies])
+        for k in range(len(antibodies) + 1):
+            for combo in itertools.combinations(antibodies, k):
+                idx = tuple(index[a] for a in combo)
+                b1 = bc.resistance_bounds(panel, idx, f, weights)
+                b2 = bc.resistance_bounds(panel, idx, f2, weights)
+                # P5: the two assumptions bracket the resistance-free coverage
+                assert b1["coverage_pessimistic"] <= b1["coverage_optimistic"] + 1e-12
+                assert b1["coverage_optimistic"] <= b1["coverage_sensitive"] + 1e-12
+                # P7: more resistance never increases coverage
+                assert b2["coverage_optimistic"] <= b1["coverage_optimistic"] + 1e-12
+                assert b2["coverage_pessimistic"] <= b1["coverage_pessimistic"] + 1e-12
+        # P6: zero resistance reproduces the sensitive coverage (evaluate_combo
+        # is unweighted, so compare with uniform weights)
+        zero = bc.resistance_bounds(panel, tuple(range(len(antibodies))), np.zeros(len(antibodies)))
+        exact = bc.evaluate_combo(panel, tuple(range(len(antibodies))))
+        assert np.isclose(zero["coverage_optimistic"], exact["coverage"])
+        assert np.isclose(zero["coverage_pessimistic"], exact["coverage"])

@@ -43,6 +43,15 @@ Living task list for the hiv_research project. Update on every work session.
       (library primitives today; no track needs them yet).
 
 ## Done
+- [x] **`tla_extract.py --coverage`.** Ported from quadfix's `tla_coverage.py`:
+      `--coverage [FILTER]` reports which src/ tracks have a TLA+ model (from the
+      formal header comments), marks stateful unmodeled tracks with `*`, tested in
+      `tests/test_tla_extract.py`. Current report: 1/11 tracks modeled.
+- [x] **Resistance bounds formalized.** `Coverage.tla` gains P5-P7 (bracket,
+      zero-resistance identity, resistance monotonicity) over integer numerators;
+      `CoveragePanel3` exercises them, TLC green; hand transcription in
+      `tests/test_spec_consistency.py` matches `resistance_bounds`.
+- [x] **Glossary.** P5-P7, coverage report and resistance bounds entries.
 - [x] **Track 3: real-panel cocktail ranking (2026-12-18).**
       `tools/bnab_real_cocktails.py` on the CATNAP matrix (927 x 2354;
       documented rule keeps 350 bnAbs x 253 well-measured strains after a

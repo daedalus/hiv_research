@@ -44,6 +44,61 @@ P4_ResilientIsMultiClass ==
     \A c \in SUBSET A :
         Resilient(c) = { s \in S : Cardinality(ClassesHit(c, s)) >= 2 }
 
+\* ---- resistance bounds (src/bnab_coverage.py: resistance_bounds) ----
+\* f[a] = r[a]/D is the fraction of circulating strains resistant to
+\* antibody a. Only antibodies that neutralise a strain can fail on it, so
+\* for the hitters H(s, c) the failure probability is bracketed by
+\*   optimistic  prod r[a] / D^|H|   (resistance independent across bnAbs)
+\*   pessimistic max  r[a] / D      (resistance fully shared)
+\* The operators below use the common denominator D^|H| and return the
+\* covered-strain numerators, exactly the bracket's integer arithmetic.
+CONSTANTS r, r2, D
+
+ASSUME ResistanceInRange == \A a \in A : /\ r[a] \in 0..D
+                                   /\ r[a] <= r2[a]
+                                   /\ r2[a] \in 0..D
+
+Hitters(c, s) == { a \in c : <<a, s>> \in N }
+
+RECURSIVE Prod(_)
+Prod(T) == IF T = {} THEN 1
+           ELSE LET x == CHOOSE y \in T : TRUE IN x * Prod(T \ {x})
+
+Max(T) == CHOOSE m \in T : \A x \in T : x <= m
+
+\* everyone neutralises: no failure possible
+Denom(c, s) == D^Cardinality(Hitters(c, s))
+
+OptCovered(rr, c, s) == Denom(c, s) - Prod({ rr[a] : a \in Hitters(c, s) })
+
+PessCovered(rr, c, s) ==
+    IF Hitters(c, s) = {} THEN 0
+    ELSE Denom(c, s) - Max({ rr[a] : a \in Hitters(c, s) })
+                          * D^(Cardinality(Hitters(c, s)) - 1)
+
+SensCovered(c, s) == IF Hitters(c, s) = {} THEN 0 ELSE Denom(c, s)
+
+\* P5 the two assumptions bracket the resistance-free coverage
+P5_BoundsBracket ==
+    \A c \in SUBSET A, s \in S : /\ PessCovered(r, c, s) <= OptCovered(r, c, s)
+                                /\ OptCovered(r, c, s) <= SensCovered(c, s)
+
+\* P6 zero resistance reproduces the sensitive coverage exactly
+P6_ZeroResistance ==
+    (\A a \in A : r[a] = 0) =>
+        \A c \in SUBSET A, s \in S : /\ OptCovered(r, c, s) = SensCovered(c, s)
+                                   /\ PessCovered(r, c, s) = SensCovered(c, s)
+
+\* P7 more resistance never increases covered strains
+P7_ResistanceMonotone ==
+    \A c \in SUBSET A, s \in S : /\ OptCovered(r2, c, s) <= OptCovered(r, c, s)
+                                /\ PessCovered(r2, c, s) <= PessCovered(r, c, s)
+
+InvRes ==
+    /\ P5_BoundsBracket
+    /\ P6_ZeroResistance
+    /\ P7_ResistanceMonotone
+
 Inv ==
     /\ P1_CoverageMonotone
     /\ P2_ResilienceMonotone

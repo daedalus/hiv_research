@@ -19,11 +19,17 @@ Suscept ==
 
 ClassOf == "a1" :> "X" @@ "a2" :> "X" @@ "a3" :> "Y" @@ "a4" :> "Y"
 
+\* no resistance for the base invariants; the bounds are checked on Panel3
+RZero == [ a \in Antibodies |-> 0 ]
+
 INSTANCE Coverage WITH
     S <- Strains,
     A <- Antibodies,
     N <- Suscept,
-    cls <- ClassOf
+    cls <- ClassOf,
+    r <- RZero,
+    r2 <- RZero,
+    D <- 4
 
 \* trivial one-state machine so TLC evaluates the constant invariant
 VARIABLE dummy

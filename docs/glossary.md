@@ -83,6 +83,7 @@ No entry here is a clinical claim.
 | **permutation test** | Null built by relabelling or shuffling, recomputing the statistic each time; the +1 correction is used. |
 | **Plackett-Burman design** | Two-level screening design that estimates main effects in few runs; used to rank reservoir parameters, not to optimise them. |
 | **power** | Probability of rejecting under an assumed effect and consistency rate; the ceiling at small n (e.g. 7 antibodies) is reported honestly. |
+| **resistance bounds** | Track 3: coverage when strains may resist the bnAbs, bracketed between independent resistance (optimistic) and fully shared resistance (pessimistic); per strain only neutralisers can fail, the strain-weighted mean is reported, and zero resistance reproduces `evaluate_combo` coverage. |
 | **R0** | Basic reproduction number of the virus in the reservoir model. |
 | **RMSE / MAE** | Root-mean-square and mean absolute error of a coverage prediction. |
 | **sensitivity sweep** | Re-run the whole comparison with one parameter scaled (0.25x/4x) and rank-correlate against baseline. |
@@ -101,9 +102,11 @@ No entry here is a clinical claim.
 | **TLC** | Explicit-state model checker for TLA+, pinned by `formal/run_tlc.sh` (`TLA_VERSION`). |
 | **invariant / property** | A predicate required in every reachable state. The coverage spec checks P1-P4 over *all* antibody combinations. |
 | **P1-P4** | P1 coverage monotone in antibodies; P2 resilient coverage monotone; P3 resilient => covered; P4 resilient iff hit by >=2 distinct epitope classes. P4 justifies `durability = |Resilient| / |S|`. |
+| **P5-P7** | Resistance-bounds invariants: P5 the pessimistic/optimistic assumptions bracket the resistance-free coverage; P6 zero resistance reproduces it exactly; P7 more resistance never increases coverage. Checked by TLC on `CoveragePanel3` and re-checked in Python. |
 | **AG EF** | CTL path formula: from every reachable state ("AG"), some path ("EF") reaches a goal. `formal/tla_recover.py` checks it on a TLC state dump. |
 | **wedge** | A reachable state with no remaining path to a goal; the failure a bounded run hides. The tool prints the shortest trace. |
 | **panel (TLA+ panel)** | A concrete small instance (`CoveragePanel*.tla/.cfg`) that TLC can exhaustively check. |
+| **coverage report** | `tools/tla_extract.py --coverage`: which `src/` tracks have a TLA+ model, derived from the module names in the `formal/*.tla` comment headers. File granularity; a `*` marks an unmodeled track that handles threads, processes, signals or shm. |
 | **differential test** | Cross-check two implementations of the same semantics against each other over random inputs (`tests/test_spec_consistency.py`: Python vs. the TLA+ operators transcribed by hand). |
 | **regression test** | A test named `test_regression_<description>` pinned to a bug that was actually fixed. |
 
