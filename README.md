@@ -243,7 +243,11 @@ classes and antibodies neutralise only if their target is present. Ranks bnAb
 combinations by coverage and by escape resilience (whether a covered strain is
 held by more than one epitope class). It accepts a real neutralisation matrix
 from CSV; unmeasured IC50 cells are kept missing (NaN) and are never read as
-resistance. Diversity across epitope classes wins, as the field expects.
+resistance. `tools/fetch_catnap.py` downloads the real CATNAP tables into
+`data/catnap/` (gitignored) and writes a panel matrix that `load_matrix`
+accepts: 927 bnAbs x 2354 strains, 99,058 measured IC50 cells. The ranking
+still runs on the synthetic panel until a ranking subset is chosen.
+Diversity across epitope classes wins, as the field expects.
 `resistance_bounds()` adds resistance-aware coverage: given the fraction of
 circulating strains resistant to each bnAb (e.g. CAPRISA 012C), it brackets
 expected coverage between independent resistance (optimistic) and fully shared

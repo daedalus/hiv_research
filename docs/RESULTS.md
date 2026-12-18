@@ -70,7 +70,7 @@ What this does **not** show:
 | 1f | Best combination is exposure alone (0.527); no formulation rescues the heuristic | negative |
 | 1g | exposure+tolerance score: BF520 0.606 [0.562, 0.655] 7/7; TRO.11 within-strain 0.814 [0.682, 0.936] 5/5; frozen BF520->TRO.11 0.190 [0.069, 0.324] 0/5; contacts 0.531 | strain-specific: does not transfer |
 | 2 | Reservoir ODE: strategy ranking stable to reservoir parameters (min Spearman 0.94, a tie swap) but less so to intervention strength (0.83); cell-level SSA extinction is near-binary per mL but collapses at body scale (shock-and-kill 0.995 -> 0.00); ADCC killing does not reduce the latent reservoir under ART | illustrative model (literature-scale parameters) |
-| 3 | bnAb combination coverage + resistance bounds + TLA+ invariants P1-P4 | representative panel, not a registry |
+| 3 | bnAb combination coverage + resistance bounds + TLA+ invariants P1-P4; real CATNAP matrix fetched (927 bnAbs x 2354 strains, 99,058 measured cells) but ranking still on the synthetic panel | representative panel, not a registry |
 | 4 | 2026 trial pipeline dashboard | descriptive |
 
 ## Prior work

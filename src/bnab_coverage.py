@@ -94,8 +94,11 @@ def synth_panel(seed: int = 7, n_strains: int = 200) -> Panel:
 
 
 def _fmt_ic50(value: float) -> str:
-    """Write a missing IC50 as NA so a round trip keeps it missing."""
-    return "NA" if not np.isfinite(value) else f"{value:.3f}"
+    """Write a missing IC50 as NA so a round trip keeps it missing.
+
+    %g keeps real potencies (some IC50s are below 1e-3) from rounding to 0.
+    """
+    return "NA" if not np.isfinite(value) else f"{value:.6g}"
 
 
 def _parse_ic50(token: str) -> float:
@@ -104,10 +107,15 @@ def _parse_ic50(token: str) -> float:
 
 
 def save_matrix(panel: Panel, path: str) -> None:
-    with open(path, "w") as fh:
-        fh.write("bnab,class," + ",".join(panel.strains) + "\n")
+    import csv
+
+    # csv.writer quotes names that contain commas (real CATNAP antibody names
+    # do); a plain join would shift every later column by one.
+    with open(path, "w", newline="") as fh:
+        writer = csv.writer(fh, lineterminator="\n")
+        writer.writerow(["bnab", "class", *panel.strains])
         for i, (ab, cl) in enumerate(zip(panel.bnabs, panel.classes)):
-            fh.write(f"{ab},{cl}," + ",".join(_fmt_ic50(v) for v in panel.ic50[i]) + "\n")
+            writer.writerow([ab, cl, *(_fmt_ic50(v) for v in panel.ic50[i])])
 
 
 def load_matrix(path: str) -> Panel:

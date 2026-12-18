@@ -16,13 +16,26 @@ Living task list for the hiv_research project. Update on every work session.
       AttributeError in a full run, passes in isolation and on reruns). Most
       plausible cause: `src/escape_validation.py` was mid-edit by the parallel
       agent during that run; not reproducible since. Reopen if it recurs.
-- [ ] Feed the real bnAb panel into Track 3 coverage optimisation.
+- [ ] Select a CATNAP subset for Track 3 ranking: `data/catnap/panel_matrix.csv`
+      (927 bnAbs x 2354 strains) is far too large for exhaustive `rank_all`;
+      define a documented panel rule, then wire it into the coverage ranking.
 - [ ] Lean backend for the TLA+ fragment (`tla_lean.py` port): needs a Lean 4
       toolchain, and a check that `Coverage.tla` fits the emitted fragment.
 - [ ] Consumers for the Beta-Binomial BLUP and Dirichlet-Multinomial alpha
       (library primitives today; no track needs them yet).
 
 ## Done
+- [x] **Real CATNAP neutralisation data (2026-12-18).** `tools/fetch_catnap.py`
+      downloads the CATNAP assay/antibody/virus tables (live LANL first; the
+      site is under maintenance, so pinned Wayback snapshots from 2024-05/09
+      were used and recorded in `PROVENANCE.txt`). It writes
+      `data/catnap/ic50_long.csv` (one row per measurement with censoring and
+      metadata) and `data/catnap/panel_matrix.csv` for `load_matrix`:
+      927 bnAbs x 2354 strains, 99,058 measured cells, unmeasured = NA,
+      replicates = geometric mean, censored bounds kept and flagged.
+      `save_matrix` now quotes names with commas and writes 6 significant
+      digits. Tests: `tests/test_fetch_catnap.py`. Blocker 2 resolved;
+      selecting a ranking subset remains queued.
 - [x] **External review fixes (2026-12-18).** Track 2: `dT` now uses the
       ART-blocked infection term (`inf_eff`); regression test
       `test_regression_art_blocks_target_cell_depletion`. Documented reservoir
