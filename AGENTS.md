@@ -105,6 +105,13 @@ number.
 55. Always create TODOs. Commit and push after tests pass; don't re-run tests after pushing. Do not add already completed items to TODOs only pending, we dont want a false sense of accomplishment, and update TODOs on completion.
 56. When claming a breakthrough always make sure to measure significance, uncertainity and exhaustively challenge the claim itself first.
 57. Notify `ntfy.sh/hiv_research_breakthrough` (`curl -d "<message>" https://ntfy.sh/hiv_research_breakthrough`) when a breakthrough claim is established - a proved claim with significance and uncertainty measured. Do not notify for routine commits or provisional results.
+58. Every time we need to fetch data, make a fetcher script and keep it under tools/.
+
+## Research soundness
+
+* Software correctness: Does the implementation calculate what it claims?
+* Scientific validity: Do the calculations support the biological conclusions?
+* Research significance: Does the work produce genuinely useful new knowledge?
 
 
 ## Workflow: finish a task
