@@ -61,6 +61,11 @@ Living task list for the hiv_research project. Update on every work session.
       Vpr (96) than Tat (86). Position favours the Villet 2003 Vpr reading;
       homology is null both ways and the reported Tat activity is
       unexplained. Tests `tests/test_visna_orf_colinearity.py` (5).
+- [x] **Reference-anchored mapping formalized.** `formal/EnvMap.tla`: the
+      alignment-column walk as a state machine; I1 bounds, I2 order-preserving,
+      I3 exact prefix-count set, I4 counters, I5 distinct reference positions.
+      `EnvMapPanel` TLC green; differential test against `align.aligned_pairs`
+      plus a cached-Env invariant run. No new bug.
 - [x] **Cure-probability frontier (2026-12-18).**
       `tools/cure_frontier.py` + `tests/test_cure_frontier.py` (5): 72-point
       intervention grid with the exact body-scale extinction. The 730-day 50%

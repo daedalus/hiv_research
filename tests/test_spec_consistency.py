@@ -17,15 +17,19 @@ from __future__ import annotations
 
 import itertools
 import random
+from pathlib import Path
 
 import numpy as np
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
 
 import pandas as pd
 
 from src import bnab_coverage as bc
 from src import env_vulnerability as ev
 from src import dms_validation as dv
-from src.lib import stats
+from src.lib import align, io, stats
 
 
 def spec_semantics(strains, antibodies, N, cls, combo):
@@ -457,3 +461,63 @@ def test_dms_quartile_spec_invariants_in_python():
         assert 4 * sum(high) >= n           # I3: at least a quarter
         if len(set(values)) == 1:           # I4: constant data labels everything
             assert all(h == 1.0 for h in high) and all(l == 1.0 for l in low)
+
+
+# ---------------------------------------------------------------- env map
+HAS_ENV_DATA = (ROOT / "data" / "env_sequences.fasta").exists() \
+    and (ROOT / "data" / "hxb2" / "hxb2_cds_aa.fasta").exists()
+
+
+def spec_pairs(columns, ref_len, query_len):
+    """Transcription of EnvMap.tla's I3: positions counted from the prefix.
+
+    Deliberately the naive O(n^2) count, not the running counters the code uses.
+    """
+    out = set()
+    for j in range(1, len(columns) + 1):
+        rc, qc = columns[j - 1]
+        if rc == "-" or qc == "-":
+            continue
+        r = sum(c[0] != "-" for c in columns[:j]) - 1
+        q = sum(c[1] != "-" for c in columns[:j]) - 1
+        assert 0 <= r < ref_len and 0 <= q < query_len
+        out.add((r, q))
+    return out
+
+
+def test_env_map_matches_spec():
+    """align.aligned_pairs equals the spec's prefix-count definition of the pairs."""
+    aligner = align.make_aligner()
+    rng = random.Random(19)
+    for _ in range(60):
+        ref = "".join(rng.choice("ARNDCQEGHILKMFPSTWYV")
+                      for _ in range(rng.randint(3, 15)))
+        query = "".join(rng.choice("ARNDCQEGHILKMFPSTWYVXB?")
+                        for _ in range(rng.randint(1, 14)))
+        sanitized = align.sanitize(query)
+        aln = aligner.align(ref, sanitized)[0]
+        columns = list(zip(aln[0], aln[1]))
+        actual = {(rp, qp) for rp, qp, _, _ in
+                  align.aligned_pairs(aligner, ref, sanitized)}
+        assert actual == spec_pairs(columns, len(ref), len(sanitized))
+        # I2: strictly order-preserving (TLC checks it on the panel)
+        pairs = sorted(actual)
+        assert all(r1 < r2 and q1 < q2
+                   for (r1, q1), (r2, q2) in zip(pairs, pairs[1:]))
+
+
+@pytest.mark.skipif(not HAS_ENV_DATA, reason="cached Env data not present")
+def test_env_map_invariants_on_cached_env():
+    """I1, I2 and I5 on every cached Env sequence mapped onto HXB2."""
+    seqs = [s for _, s in io.read_fasta(str(ROOT / "data" / "env_sequences.fasta"))]
+    ref = next(s for rid, s in io.read_fasta(
+        str(ROOT / "data" / "hxb2" / "hxb2_cds_aa.fasta")) if "NP_057856.1" in rid)
+    aligner = align.make_aligner()
+    for seq in seqs:
+        positions = sorted(align.map_to_reference(aligner, ref, seq))
+        assert positions and all(0 <= p < len(ref) for p in positions)  # I1
+        pairs = sorted((rp, qp) for rp, qp, _, _ in
+                       align.aligned_pairs(aligner, ref, align.sanitize(seq)))
+        assert len({r for r, _ in pairs}) == len(pairs)                  # I5
+        assert all(r1 < r2 and q1 < q2
+                   for (r1, q1), (r2, q2) in zip(pairs, pairs[1:]))       # I2
