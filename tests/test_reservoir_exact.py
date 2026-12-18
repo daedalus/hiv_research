@@ -183,3 +183,132 @@ def test_ati_bound_holds_and_is_not_predictive():
     # inverting the bound gives a positive lower bound on the reservoir
     assert all(r["implied_min_reservoir"] > 0 for r in rows)
     assert rex.rank_power(len(rows)) > 0.05   # n=2 cannot reject
+
+
+# ------------------------------------- lognormal reservoir distribution
+def test_lognormal_extinction_matches_monte_carlo():
+    rng = np.random.default_rng(0)
+    m, sigma, q, reps = 2.0, 0.7, 0.6, 400_000
+    mu = math.log(m) - 0.5 * sigma * sigma
+    draws = rng.lognormal(mu, sigma, reps)
+    values = q ** draws
+    mc, se = values.mean(), values.std(ddof=1) / math.sqrt(reps)
+    assert rm.lognormal_extinction(m, sigma, q) == pytest.approx(mc, abs=4 * se)
+
+
+def test_lognormal_extinction_degenerate_is_q_power():
+    # sigma = 0: L is exactly its mean, so E[q^L] = q^mean
+    assert rm.lognormal_extinction(3.0, 0.0, 0.5) == pytest.approx(0.5 ** 3)
+    assert rm.lognormal_extinction(0.0, 0.7, 0.5) == 1.0
+
+
+def test_regression_normal_mgf_is_not_the_lognormal_extinction():
+    # exp(mu ln q + sigma^2 ln(q)^2/2) is the MGF of a NORMAL L, not of the
+    # lognormal the SSA draws: it is off by 5x here ...
+    m, sigma, q = 11.292, 0.7, 0.6651
+    mu = math.log(m) - 0.5 * sigma * sigma
+    normal_mgf = math.exp(mu * math.log(q) + 0.5 * sigma * sigma * math.log(q) ** 2)
+    exact = rm.lognormal_extinction(m, sigma, q)
+    assert normal_mgf > 5 * exact
+    # ... and near q = 1 it returns a probability above 1, which is impossible
+    m2, q2 = 0.293, 0.9913
+    mu2 = math.log(m2) - 0.5 * sigma * sigma
+    near_one = math.exp(mu2 * math.log(q2) + 0.5 * 0.49 * math.log(q2) ** 2)
+    assert near_one > 1
+    assert 0.0 < rm.lognormal_extinction(0.293, 0.7, 0.9913) < 1.0
+
+
+def test_exact_extinction_lognormal_sigma_shifts_only_the_reservoir():
+    P = rm.Params(art=rm.ART_BLOCK, edit=0.02)
+    y0 = (T, 5.0, 2.0, 3.0)
+    days = 730.0
+    base = rm.exact_extinction(P, y0, days)
+    wide = rm.exact_extinction(P, y0, days, reservoir_sigma=0.7)
+    q = rm.extinction_q(P, T, days)
+    expected = (math.log10(rm.lognormal_extinction(5.0, 0.7, q[0]))
+                + 2 * math.log10(q[1]) + 3 * math.log10(q[2]))
+    assert wide["log10_p"] == pytest.approx(expected)
+    assert wide["log10_p"] != base["log10_p"]
+
+
+# ------------------------------------- blind sigma prediction of the SSA
+def test_predicted_extinct_sigma_zero_is_deterministic():
+    q = np.array([0.5, 0.8, 0.9])
+    continuous, rounded = rex.predicted_extinct(3.0, 1.0, 2.0, q, 0.0, draws=1000)
+    want = 0.5 ** 3 * 0.8 * 0.9 ** 2
+    assert continuous == pytest.approx(want)
+    assert rounded == pytest.approx(want)
+
+
+def test_predicted_extinct_zero_reservoir_is_certain():
+    q = np.array([0.5, 0.8, 0.9])
+    assert rex.predicted_extinct(0.0, 0.0, 0.0, q, 2.0) == (1.0, 1.0)
+
+
+def test_holds_respects_interval_and_bounds():
+    assert rex.holds(0.5, {"method": "ssa", "ci_lo": 0.4, "ci_hi": 0.6})
+    assert not rex.holds(0.7, {"method": "ssa", "ci_lo": 0.4, "ci_hi": 0.6})
+    assert rex.holds(0.5, {"method": "bound", "ci_lo": 0.0, "ci_hi": 0.6}) is None
+
+
+def test_acceptance_needs_all_three_conditions():
+    good = ([{"holds": True, "predicted_rounded": 0.5, "ssa_p": 0.5}] * 16
+            + [{"holds": None, "predicted_rounded": 0.0, "ssa_p": 0.0}] * 2)
+    assert rex.acceptance(good)["accepted"]
+    off = [dict(r, predicted_rounded=0.9) for r in good[:8]] + good[8:]
+    assert not rex.acceptance(off)["accepted"]      # one cell off by 0.4
+    assert not rex.acceptance(good[:10])["accepted"]  # too few measured cells
+
+
+# ------------------------------------- pre-registered 50% cure threshold
+def test_rounded_extinction_sigma_zero_is_q_power():
+    assert rex.rounded_extinction(4.0, 0.0, 0.5, draws=100) == pytest.approx(0.5 ** 4)
+
+
+def test_lognormal_cure_threshold_inverts_the_rounded_probability(monkeypatch):
+    days = 730.0
+    monkeypatch.setattr(
+        rex.rm, "extinction_q",
+        lambda P, T, d: np.array([1 - math.exp(-P.deltaL * d), 1.0, 1.0]))
+    rate = rex.lognormal_cure_threshold(100.0, days, 0.7)
+    q = 1 - math.exp(-rate * days)
+    assert rex.rounded_extinction(100.0, 0.7, q) == pytest.approx(0.5, abs=0.01)
+    # the fixed-N formula ignores the spread and lands on a different rate
+    assert rate != pytest.approx(rex.rm.cure_threshold_rate(100.0, days))
+
+
+# ------------------------------------- pre-registered master-equation oracle
+def test_mixture_weights_sum_and_degenerate_case():
+    w_l, w_v, tail_l, tail_v = rex.mixture_weights(2.0, 0.0, 1.0, 6, 12)
+    assert w_l[2] == pytest.approx(1.0) and tail_l == 0.0
+    assert w_v.sum() + tail_v == pytest.approx(1.0)
+    w_l, _, tail_l, _ = rex.mixture_weights(2.0, 0.7, 1.0, 6, 12)
+    assert w_l.sum() + tail_l == pytest.approx(1.0)
+
+
+def test_master_extinction_monotone_and_certain_at_zero():
+    P = rm.Params(**rex.ORACLE_PARAMS)
+    T = P.lam / P.dT
+    M = rex.master_extinction(P, T, 20.0)
+    assert M.shape == (rex.ORACLE_CAP[0] + 1, rex.ORACLE_CAP[2] + 1)
+    assert np.all(np.diff(M[:, 0]) <= 1e-12)     # more cells, less extinction
+    M0 = rex.master_extinction(P, T, 20.0, i0=0)
+    assert M0[0, 0] == pytest.approx(1.0, abs=1e-9)  # starting absorbed
+
+
+# ------------------------------------- pre-registered extinction-time check
+def test_lognormal_draws_degenerate():
+    assert np.all(rex.lognormal_draws(3.0, 0.0, draws=10) == 3.0)
+    assert np.all(rex.lognormal_draws(0.0, 0.7, draws=10) == 0.0)
+
+
+def test_extinction_time_cdf_matches_horizon_probability():
+    latent = rex.lognormal_draws(30.0, 0.7, seed=0)
+    rate = 0.005
+    q = 1 - math.exp(-rate * rm.CURE_DAYS)
+    assert rex.extinction_time_cdf(rm.CURE_DAYS, latent, rate) == pytest.approx(
+        rex.rounded_extinction(30.0, 0.7, q, seed=0))
+    values = [rex.extinction_time_cdf(t, latent, rate)
+              for t in (1.0, 10.0, 100.0, rm.CURE_DAYS)]
+    assert values == sorted(values)                  # monotone in time
+    assert rex.extinction_time_cdf(0.0, latent, rate) == 0.0
