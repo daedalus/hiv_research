@@ -50,6 +50,13 @@ Living task list for the hiv_research project. Update on every work session.
       balanced 192 vs uniform 215 positions; against the BF520 labels AUC
       0.454/0.454 (intolerant, p 1.0) and 0.481/0.490 (escape, p 0.51).
       Balancing does not improve the shortlist as a DMS predictor.
+- [x] **ATI immune-control calibration attempt (2026-12-18).**
+      `tools/ati_immune_control.py` + `tests/test_ati_immune_control.py` (5):
+      no constant knob reproduces RIO's median and rebound fraction. Killing
+      leaves the median at 3.7 d for e <= 0.1; neutralisation f=0.5 matches
+      the fraction (88% vs 89%) at median 7.3 d, f=0.9 reaches median 14.6 d
+      with only 18% rebounded. The mismatch stays structural; recorded as a
+      disproved hypothesis, not a breakthrough.
 - [x] **Track 1d discriminator attempt (2026-12-18).**
       `tools/track1d_discriminator.py` + `tests/test_track1d_discriminator.py` (5):
       the interaction of escape-hot labels with conservation on DMS mutation
