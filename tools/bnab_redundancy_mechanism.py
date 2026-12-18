@@ -63,6 +63,7 @@ MIN_N_PROFILE = 60     # measured sequenced strains for a positional profile
 MIN_ALLELE = 5         # carriers for an allele to enter the association
 MIN_SHARED_SEQ = 50    # common sequenced strains for a pair's profile correlation
 N_PROFILE_PERM = 5     # resistance permutations behind each pair's z score
+TREE_CUTS = (0.05, 0.10, 0.15, 0.20)  # p-distance cuts for tree clades
 TOP_POSITIONS = 20    # top positions per class in the epitope control
 MIN_CLASS_MEMBERS = 5  # bnAbs behind a class mean profile
 N_PERM = 10_000
@@ -589,6 +590,68 @@ def positional_link(panel, labels: dict[int, str],
     return out
 
 
+def p_distance_matrix(codes: np.ndarray) -> np.ndarray:
+    """Pairwise p-distance over shared non-gap positions."""
+    n = len(codes)
+    dist = np.zeros((n, n), np.float32)
+    mask = codes >= 0
+    for start in range(0, n, 64):
+        block = codes[start:start + 64]
+        bmask = mask[start:start + 64]
+        for j in range(n):
+            shared = (bmask & mask[j]).sum(axis=1)
+            match = ((block == codes[j]) & bmask & mask[j]).sum(axis=1)
+            dist[start:start + len(block), j] = 1 - match / np.maximum(shared, 1)
+    return dist
+
+
+def tree_clusters(dist: np.ndarray,
+                  cuts: tuple[float, ...] = TREE_CUTS) -> dict[float, np.ndarray]:
+    """Clade id per strain at each cut of an average-linkage (UPGMA) tree."""
+    from scipy.cluster.hierarchy import fcluster, linkage
+    from scipy.spatial.distance import squareform
+
+    z = linkage(squareform(dist, checks=False), method="average")
+    return {cut: fcluster(z, t=cut, criterion="distance") for cut in cuts}
+
+
+def group_weights(groups: np.ndarray, common: np.ndarray) -> np.ndarray:
+    """Per-strain weights making each group represented in ``common`` count once."""
+    weights = np.zeros(len(groups))
+    _, inv, counts = np.unique(groups[common], return_inverse=True,
+                               return_counts=True)
+    weights[common] = 1.0 / counts[inv]
+    return weights
+
+
+def tree_challenges(panel, strata, rows: list[dict]) -> dict:
+    """Tree-based null: weighted excess with each UPGMA clade counting once."""
+    seqs = strain_sequences(panel)
+    if not seqs:
+        return {}
+    codes, names = alignment_codes(seqs, list(panel.strains))
+    index = {s: -1 for s in panel.strains}
+    index.update({s: i for i, s in enumerate(names)})
+    dist = p_distance_matrix(codes)
+    clusters = tree_clusters(dist)
+    strain_clade = {cut: np.array([groups[index[s]] if index[s] >= 0 else -i - 1
+                                  for i, s in enumerate(panel.strains)])
+                    for cut, groups in clusters.items()}
+    measured = panel.measured()
+    out = {}
+    for cut, groups in strain_clade.items():
+        weighted = []
+        for r in rows:
+            common = measured[r["a"]] & measured[r["b"]]
+            excess = stratified_cover(panel.ic50, measured, r["a"], r["b"],
+                                      strata, min_stratum=1,
+                                      weights=group_weights(groups, common))[0]
+            weighted.append(dict(r, excess=excess))
+        out[f"tree_weighted_contrast_{cut:g}"] = brp.matched_contrast(
+            [r for r in weighted if np.isfinite(r["excess"])])
+    return out
+
+
 def subtype_blocks(panel, strata, meta: str) -> dict:
     """Matched stratified contrast inside each subtype with enough pairs."""
     names = subtype_names(panel, meta)
@@ -636,6 +699,7 @@ def challenges(panel, difficulty, strata, rows: list[dict], strat: list[dict],
     out.update(family_challenges(panel, strata, rows, labels,
                                  args.permutations, args.seed))
     out.update(subtype_blocks(panel, strata, args.meta))
+    out.update(tree_challenges(panel, strata, rows))
     out.update(positional_link(panel, labels, args.permutations, args.seed))
     return out
 
