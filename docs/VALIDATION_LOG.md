@@ -120,3 +120,47 @@ columns / 235 HxB2 positions; CMH 42 columns / 41 positions; 3NGB CMH 10/27
   0 = resistant, cross-checked against CATNAP VRC01 IC50s (589/591 agree when 1
   is sensitive, 2/591 when 1 is resistant); regression test
   `test_resistant_mask_pins_label_encoding`.
+
+## 2026-12-18 - Sharp resistance bounds in Track 3
+
+### Change
+`resistance_bounds` in `src/bnab_coverage.py`; the resistance operators and
+P5-P7 in `formal/Coverage.tla`; the transcription in
+`tests/test_spec_consistency.py`; new tests in `tests/test_bnab_resistance.py`.
+
+### Formula under test
+Per strain, H = neutralisers of the strain in the combo, f_i = resistance
+fraction of bnAb i, coverage = 1 - P(all hitters fail). For any joint
+distribution of failures with these marginals the classical Frechet bounds
+give `max(0, sum f - (|H|-1)) <= P(all fail) <= min f`. The upper end of
+P(all fail) is attained by nested resistance (a_i = {U < f_i}), simultaneously
+for every strain; the lower end is attained per strain by arranging failures
+disjointly. The old code instead used P(all fail) = max f ("pessimistic") and
+coverage = 1 - prod f ("optimistic").
+
+### Before
+- pessimistic = 1 - max f: for f = (0.9, 0.3) this is 0.1, but
+  P(all fail) <= min f = 0.3 forces coverage >= 0.7. The reported worst case
+  was 0.6 below anything attainable.
+- optimistic = 1 - prod f = 0.73, below the attainable 0.8, so it was not an
+  upper bound either; independence is a model point, not an endpoint.
+
+### After
+- pessimistic = 1 - min f (jointly sharp), optimistic =
+  1 - max(0, sum f - |H| + 1) (per-strain sharp), independence kept as
+  `coverage_independent`.
+- Exhaustive enumeration of every integer joint over all failure subsets
+  confirms both endpoints for f = (0.9, 0.3), (0.6, 0.6), (0.5, 0.5, 0.5) and
+  (0.8, 0.4) (`test_sharp_bounds_match_exhaustive_couplings`); regression tests
+  pin the old values as unattainable.
+- TLC: all CoveragePanel* green with the updated P5-P7.
+- Real panels (`tools/bnab_real_cocktails.py`, re-run 2026-12-18): k=2 winner
+  10E8+VRC07 bounds [0.9517, 0.9763] (old [0.9154, 0.9745]); k=3 winner
+  10E8+VRC01+PGDM1400 [0.9653, 0.9956] (old pessimistic 0.8086). The
+  documented "pessimistic flips the pick to k=2" is reversed: 0.9653 >
+  0.9517. 2020 release: k=2 [0.9625, 0.9876], k=3 probe [0.9653, 0.995].
+- Exact covers (`tools/bnab_exact_covers.py`): no 2-bnAb cover of the working
+  panel; 940 triples in 2024/25 and 1,076 in 2020, 376 shared by name. A
+  first enumeration rule (dedupe by sorted picks) was incomplete and
+  undercounted (230); the complete binary-branching rule is what ships, and
+  both are cross-checked against brute force in the unit tests.

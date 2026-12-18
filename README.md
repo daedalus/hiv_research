@@ -355,11 +355,18 @@ now also runs on a real common panel: the largest exactly shared CATNAP strain
 block (163 bnAbs x 208 strains), where the best pair reaches durability 0.976
 [0.957, 0.995] and several triples reach 1.000 (full coverage, every covered
 strain held by >=2 classes) - see `tools/bnab_real_ranking.py` and
-`outputs/bnab_real_ranking.csv`.
+`outputs/bnab_real_ranking.csv`. The exact minimum cover is also known: no
+2-bnAb cocktail covers all 253 well-measured strains and exactly 940 3-bnAb
+cocktails do (e.g. 10-1074+10E8+PG16; 1,076 on the 2020 release, 376 shared by
+name) - `tools/bnab_exact_covers.py` - so the durability winners are not
+coverage-optimal.
 `resistance_bounds()` adds resistance-aware coverage: given the fraction of
 circulating strains resistant to each bnAb (e.g. CAPRISA 012C), it brackets
-expected coverage between independent resistance (optimistic) and fully shared
-resistance (pessimistic worst case).
+expected coverage by the sharp Frechet bounds over every joint resistance
+distribution - worst case `1 - min f` (nested resistance attains it for all
+strains at once), best case `1 - max(0, sum f - |H| + 1)` - and reports the
+independence value `1 - prod f` separately as a model estimate, not an
+endpoint. An exhaustive coupling check and TLA+ P5-P7 verify the bounds.
 
 **Track 4 - Trial dashboard.** Curates the 2026 HVTN/IAVI/ACTG pipeline into a
 queryable table and produces a markdown briefing plus charts. Counts are
@@ -468,7 +475,7 @@ model-checks its invariants with TLC.
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 74 experimental hypotheses (102 ledger rows; the rest are
+  exploratory: 75 experimental hypotheses (103 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they

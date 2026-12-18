@@ -95,7 +95,7 @@ No entry here is a clinical claim.
 | **PIS / 3'PIS / PPI** | HIVoligoDB conservation metrics: percentage of identical alignment columns in the oligo window, the same over the last 5 nt at the 3' end (critical for polymerase extension), and mean pairwise identity. Their mean is the HIV score. |
 | **Plackett-Burman design** | Two-level screening design that estimates main effects in few runs; used to rank reservoir parameters, not to optimise them. |
 | **power** | Probability of rejecting under an assumed effect and consistency rate; the ceiling at small n (e.g. 7 antibodies) is reported honestly. |
-| **resistance bounds** | Track 3: coverage when strains may resist the bnAbs, bracketed between independent resistance (optimistic) and fully shared resistance (pessimistic); per strain only neutralisers can fail, the strain-weighted mean is reported, and zero resistance reproduces `evaluate_combo` coverage. |
+| **resistance bounds** | Track 3: coverage when strains may resist the bnAbs. Per strain only neutralisers can fail, so with marginals f the Frechet bounds on P(all fail) give sharp endpoints (min f and max(0, sum f - |H| + 1)); the strain-weighted mean is reported, zero resistance reproduces `evaluate_combo` coverage, and `formal/Coverage.tla` P5-P7 checks the bracket arithmetic. |
 | **step-up (BH threshold)** | The largest rank i with p_(i) < i*alpha/m; BH rejects every variant at or below it. `formal/EscapeSelection.tla` proves it equivalent to the monotone q-value rule (a non-monotone q violates it). |
 | **R0** | Basic reproduction number of the virus in the reservoir model. |
 | **RMSE / MAE** | Root-mean-square and mean absolute error of a coverage prediction. |
@@ -151,7 +151,7 @@ No entry here is a clinical claim.
 | **coverage** | Track 3: fraction of strains neutralised by at least one bnAb in a combination. |
 | **escape resilience** | Among covered strains, the fraction where losing one epitope class would not leave the strain uncovered. |
 | **durability score** | `coverage * escape_resilience`. |
-| **resistance-aware coverage** | Coverage bracketed between independent resistance (optimistic) and fully shared resistance (pessimistic worst case), given per-bnAb resistance fractions. |
+| **resistance-aware coverage** | Coverage bracketed by the sharp Frechet bounds over all joint resistance distributions with the given per-bnAb marginals: worst case `1 - min f` (nested resistance), best case `1 - max(0, sum f - |H| + 1)`. The independence value `1 - prod f` is a model estimate inside the bracket, not an endpoint. |
 | **hybrid predictor** | Triple-coverage correction that uses pair-specific overlap where a pair was measured and falls back to class means otherwise; the fallback is 3/3 pairs for held-out bnAbs. |
 | **external release validation** | Re-running a fitted model on a later CATNAP snapshot and scoring only pairs absent from the fit. The database is cumulative, so this is not independent measurement replication. |
 | **status vocabulary** | In `docs/RESULTS.md` / `HYPOTHESES.csv`: **proved** (a controlled test held), **negative** (tested, claim failed), **undecided / need more info** (evidence cannot separate readings), **illustrative** (model-dependent, not a measurement). |

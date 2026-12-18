@@ -47,11 +47,16 @@ P4_ResilientIsMultiClass ==
 \* ---- resistance bounds (src/bnab_coverage.py: resistance_bounds) ----
 \* f[a] = r[a]/D is the fraction of circulating strains resistant to
 \* antibody a. Only antibodies that neutralise a strain can fail on it, so
-\* for the hitters H(s, c) the failure probability is bracketed by
-\*   optimistic  prod r[a] / D^|H|   (resistance independent across bnAbs)
-\*   pessimistic max  r[a] / D      (resistance fully shared)
-\* The operators below use the common denominator D^|H| and return the
-\* covered-strain numerators, exactly the bracket's integer arithmetic.
+\* per strain with H = Hitters(c, s), coverage = 1 - P(all fail) and the
+\* Frechet bounds over every joint distribution of failures bracket it:
+\*   max(0, sum r[a] - (|H|-1) D) / D^|H|  <=  P(all fail)  <=  min r[a] / D
+\* The upper end of P(all fail) is attained by nested resistance
+\* (fail a iff U < f[a]), simultaneously for every strain; the lower end per
+\* strain by arranging failures disjointly. PessCovered is the worst-case
+\* coverage, OptCovered the best case, and coverage_independent
+\* (1 - prod f[a], the old "optimistic") is a model value strictly inside,
+\* not an endpoint. The operators use D^|H| and return covered-strain
+\* numerators, exactly the bracket's integer arithmetic.
 CONSTANTS r, r2, D
 
 ASSUME ResistanceInRange == \A a \in A : /\ r[a] \in 0..D
@@ -60,25 +65,34 @@ ASSUME ResistanceInRange == \A a \in A : /\ r[a] \in 0..D
 
 Hitters(c, s) == { a \in c : <<a, s>> \in N }
 
-RECURSIVE Prod(_)
-Prod(T) == IF T = {} THEN 1
-           ELSE LET x == CHOOSE y \in T : TRUE IN x * Prod(T \ {x})
+RECURSIVE Sum(_)
+Sum(T) == IF T = {} THEN 0
+          ELSE LET x == CHOOSE y \in T : TRUE IN x + Sum(T \ {x})
 
 Max(T) == CHOOSE m \in T : \A x \in T : x <= m
+
+Min(T) == CHOOSE m \in T : \A x \in T : m <= x
 
 \* everyone neutralises: no failure possible
 Denom(c, s) == D^Cardinality(Hitters(c, s))
 
-OptCovered(rr, c, s) == Denom(c, s) - Prod({ rr[a] : a \in Hitters(c, s) })
-
+\* worst case: P(all fail) = min f
 PessCovered(rr, c, s) ==
     IF Hitters(c, s) = {} THEN 0
-    ELSE Denom(c, s) - Max({ rr[a] : a \in Hitters(c, s) })
+    ELSE Denom(c, s) - Min({ rr[a] : a \in Hitters(c, s) })
                           * D^(Cardinality(Hitters(c, s)) - 1)
+
+\* best case: P(all fail) = max(0, sum f - (|H|-1))
+OptCovered(rr, c, s) ==
+    IF Hitters(c, s) = {} THEN 0
+    ELSE Denom(c, s) - Max({ 0,
+              Sum({ rr[a] : a \in Hitters(c, s) })
+              - (Cardinality(Hitters(c, s)) - 1) * D })
+              * D^(Cardinality(Hitters(c, s)) - 1)
 
 SensCovered(c, s) == IF Hitters(c, s) = {} THEN 0 ELSE Denom(c, s)
 
-\* P5 the two assumptions bracket the resistance-free coverage
+\* P5 the sharp bracket nests inside the resistance-free coverage
 P5_BoundsBracket ==
     \A c \in SUBSET A, s \in S : /\ PessCovered(r, c, s) <= OptCovered(r, c, s)
                                 /\ OptCovered(r, c, s) <= SensCovered(c, s)

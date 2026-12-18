@@ -8,6 +8,7 @@ shared resistance (pessimistic, the worst case).
 from __future__ import annotations
 
 import itertools
+import sys
 
 import numpy as np
 import pytest
@@ -62,12 +63,15 @@ def test_full_resistance_leaves_nothing():
 
 def test_bounds_bracket_and_differ_on_shared_strain():
     # combo A1+B1 with 50% resistance each: strain s0 is neutralised by both,
-    # so optimistic = 1-0.5*0.5 = 0.75, pessimistic = 1-0.5 = 0.5 there; the
-    # other three strains are held by one bnAb (0.5). Means: 0.5625 / 0.5.
+    # so worst case 1-0.5 = 0.5 and best case 1-0 = 1 there; the other three
+    # strains are held by one bnAb (0.5). Means: pessimistic 0.5 / optimistic
+    # 0.625; independence (1-0.25 on s0) is 0.5625, strictly inside.
     out = bc.resistance_bounds(_toy_panel(), (0, 2), [0.5, 0.5, 0.5, 0.5])
-    assert abs(out["coverage_optimistic"] - 0.5625) < 1e-12
+    assert abs(out["coverage_optimistic"] - 0.625) < 1e-12
     assert abs(out["coverage_pessimistic"] - 0.5) < 1e-12
-    assert out["coverage_pessimistic"] < out["coverage_optimistic"]
+    assert abs(out["coverage_independent"] - 0.5625) < 1e-12
+    assert out["coverage_pessimistic"] < out["coverage_independent"]
+    assert out["coverage_independent"] < out["coverage_optimistic"]
 
 
 def test_bounds_ordered_on_random_panels():
@@ -217,3 +221,98 @@ def test_cocktail_orbits_matches_brute_force():
     # identical bnAbs collapse the space of essentially different cocktails
     assert bc.cocktail_orbits(panel, 2) < len(list(
         itertools.combinations(range(len(panel.bnabs)), 2)))
+
+
+# ------------------------------------------------ sharp Frechet bounds
+def _coupling_range(f, D):
+    """Exhaustive min/max coverage over integer joints on all failure subsets.
+
+    A joint is a count n_S (summing to D) for every failure subset S, with
+    marginals sum_{S containing i} n_S = f_i * D. Coverage is 1 - n_full / D.
+    """
+    k = len(f)
+    mr = [round(x * D) for x in f]
+    assert all(abs(x * D - m) < 1e-9 for x, m in zip(f, mr)), "f must be a multiple of 1/D"
+    subsets = list(range(1 << k))  # includes the empty failure set
+    best = [1.0, 0.0]
+
+    def rec(s, counts, left):
+        if s == len(subsets):
+            if left:
+                return
+            if any(sum(c for sub, c in zip(subsets, counts) if sub >> i & 1) != mr[i]
+                   for i in range(k)):
+                return
+            cov = (D - counts[(1 << k) - 1]) / D
+            best[0] = min(best[0], cov)
+            best[1] = max(best[1], cov)
+            return
+        for c in range(left + 1):
+            rec(s + 1, counts + [c], left - c)
+
+    rec(0, [], D)
+    return best
+
+
+@pytest.mark.parametrize("f,D", [
+    ([0.9, 0.3], 10), ([0.6, 0.6], 5), ([0.5, 0.5, 0.5], 4), ([0.8, 0.4], 5),
+])
+def test_sharp_bounds_match_exhaustive_couplings(f, D):
+    # The theorem: attainable coverage is exactly
+    # [1 - min f, 1 - max(0, sum f - k + 1)], checked against every joint.
+    lo, hi = _coupling_range(f, D)
+    assert lo == pytest.approx(1 - min(f))
+    assert hi == pytest.approx(1 - max(0.0, sum(f) - len(f) + 1))
+
+
+def test_regression_shared_resistance_bound_uses_min_not_max():
+    # One strain neutralised by both bnAbs, f = (0.9, 0.3): fully shared /
+    # nested resistance gives P(all fail) = min f = 0.3, so coverage >= 0.7.
+    # The old formula 1 - max f = 0.1 was labelled the worst case but is
+    # unattainable (P(all fail) <= min f).
+    ic50 = np.array([[0.1], [0.1]])
+    panel = bc.Panel(["A", "B"], ["X", "Y"], ["s0"], ic50, np.zeros((1, 2), bool))
+    out = bc.resistance_bounds(panel, (0, 1), [0.9, 0.3])
+    assert out["coverage_pessimistic"] == pytest.approx(0.7)
+    assert out["coverage_optimistic"] == pytest.approx(0.8)
+    assert out["coverage_independent"] == pytest.approx(0.73)
+    assert 1 - max(0.9, 0.3) < out["coverage_pessimistic"] - 1e-12
+    assert out["coverage_independent"] < out["coverage_optimistic"] - 1e-12
+
+
+def test_nested_coupling_attains_pessimistic_on_every_strain():
+    # A_i = {U < f_i} gives P(all hitters fail) = min f for all strains at once.
+    panel = _toy_panel()
+    f = np.array([0.9, 0.7, 0.3, 0.5])
+    hit = panel.ic50[[0, 2]] < bc.THRESHOLD
+    f_combo = f[[0, 2]]
+    expected = float(np.mean(
+        [(1 - min(f_combo[j] for j in range(2) if hit[j, s]))
+         if hit[:, s].any() else 0.0
+         for s in range(len(panel.strains))]))
+    out = bc.resistance_bounds(panel, (0, 2), f)
+    assert out["coverage_pessimistic"] == pytest.approx(expected)
+
+
+def test_minimal_covers_max_size_caps_the_search():
+    panel = bc.synth_panel(seed=5, n_strains=8)
+    hit = panel.ic50 < bc.THRESHOLD
+    keep = hit.any(axis=0)
+    sub = bc.Panel(panel.bnabs, panel.classes,
+                   [s for s, k in zip(panel.strains, keep) if k],
+                   panel.ic50[:, keep], panel.strain_epitopes[keep])
+    full = bc.minimal_covers(sub)
+    capped = bc.minimal_covers(sub, max_size=2)
+    assert capped == [c for c in full if len(c) <= 2]
+
+
+def test_minimum_cocktails_reports_every_smallest_cover():
+    if "tools" not in sys.path:
+        sys.path.insert(0, "tools")
+    from bnab_exact_covers import minimum_cocktails
+
+    panel = _toy_panel()
+    size, covers = minimum_cocktails(panel)
+    assert size == 2
+    assert {frozenset(c) for c in covers} == {
+        frozenset(c) for c in bc.minimal_covers(panel)}

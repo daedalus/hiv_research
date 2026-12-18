@@ -21,21 +21,62 @@ def _minimise(sets: list[frozenset]) -> list[frozenset]:
     return kept
 
 
-def minimal_transversals(edges) -> list[frozenset]:
-    """All minimal hitting sets of a hypergraph (Berge's algorithm).
+def _bounded_minimal_hitting_sets(edges: list[frozenset], max_size: int) -> list[frozenset]:
+    """All minimal hitting sets of size <= max_size by binary branching.
+
+    Complete and duplicate-free: at each node take the smallest element x of
+    the smallest uncovered edge and decide x in or x out. An excluded element
+    never returns, so every set is generated once. Unlike a size-capped Berge
+    pass this is output-sensitive on large sparse hypergraphs (Berge keeps
+    millions of partial transversals that the cap cannot prune).
+    """
+    found: list[frozenset] = []
+
+    def search(chosen: frozenset, excluded: frozenset) -> None:
+        uncovered = [e for e in edges if not chosen & e]
+        if not uncovered:
+            found.append(chosen)
+            return
+        if len(chosen) >= max_size:
+            return
+        edge = min(uncovered, key=lambda e: len(e - excluded))
+        options = sorted(edge - excluded)
+        if not options:
+            return  # this edge can no longer be hit
+        x = options[0]
+        search(chosen | {x}, excluded)      # x in
+        search(chosen, excluded | {x})      # x out
+
+    search(frozenset(), frozenset())
+    # a pick can become redundant after a later one, so filter non-minimal
+    return _minimise(found)
+
+
+def minimal_transversals(edges, max_size: int | None = None) -> list[frozenset]:
+    """All minimal hitting sets of a hypergraph.
 
     A transversal meets every edge; it is minimal when no proper subset does.
     The empty hypergraph has the single transversal set() and an empty edge
-    makes the hypergraph unhittable (no transversals). Duplicate edges are
-    deduplicated and supersets pruned after each edge, which keeps only the
+    makes the hypergraph unhittable (no transversals).
+
+    Without ``max_size`` this is Berge's algorithm: duplicate edges are
+    deduplicated and supersets pruned after each edge, keeping only the
     minimal partial transversals - every minimal transversal extends one.
+    With ``max_size`` a binary-branching DFS enumerates only transversals up
+    to that size (Berge's intermediate partials grow to C(elements, max_size)
+    on large sparse hypergraphs, so the cap alone does not bound it).
 
     Worst case is exponential in the number of edges (the output itself can
     be); fine for the small panels this is used on.
     """
+    if max_size is not None and max_size < 1:
+        raise ValueError("max_size must be positive")
     edges = [frozenset(e) for e in edges]
     if any(not e for e in edges):
         return []
+    if max_size is not None:
+        return _bounded_minimal_hitting_sets(list(dict.fromkeys(edges)), max_size)
+
     transversals = [frozenset()]
     for edge in dict.fromkeys(edges):
         grown = []

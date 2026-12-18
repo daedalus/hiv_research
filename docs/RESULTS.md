@@ -12,8 +12,8 @@ readings), **illustrative** (model-dependent, not a measurement).
 Multiplicity caveat: the hypotheses were tested sequentially, each conditioned
 on the previous outcome, with no family-wise or FDR control across the ledger.
 "Proved" means a controlled test held, not a corrected discovery; the chance
-that some claim reached p < 0.05 across the 74 experimental hypotheses
-(102 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
+that some claim reached p < 0.05 across the 75 experimental hypotheses
+(103 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
 (`kind=literature`) are lookups, not tests run here.
 
 Evidence stage (`stage` column): **exploratory** = the test was chosen after
@@ -99,7 +99,8 @@ make tlc         # Track 3 invariants (needs java)
 | visna-maedi | Env glycan sequon co-preservation: the VMV pooled excess (+0.09) is a divergence-mixture artifact (within identity bins -0.007 and +0.003); HIV-1 shows a small excess (+0.03 to +0.04) stable across bins | negative for VMV |
 | visna-maedi | Codon-level dN/dS and site-level selection at sequons: no sequon-specific selection in VMV (omega 0.51 vs 0.47, permutation p 0.26) or HIV-1 (0.56 vs 0.54, p 0.62); site level 0/833 significant VMV positions, HIV-1 53/636 with sequon hits 7/55 vs 4.0 expected (hypergeometric P 0.16) | negative; H10 not decidable with sequence data |
 | 1d | Label-free structural score (4NCO exposure + glycan occlusion, no training): BF520-007 0.529, BF520-CD4bs 0.526, TRO.11 0.470; max-statistic p 0.080/0.063/0.843; occlusion adds nothing beyond exposure (stratified AUC 0.49-0.53) | negative; blocker 10 stays open |
-| 3 | Real-panel cocktail ranking (documented search rule; 350 bnAbs x 253 well-measured strains): k=2 10E8+VRC07 coverage 0.980, resistance bounds [0.915, 0.975], held-out 0.964 vs best single bnAb 0.487; k=3 10E8+VRC01+PGDM1400 coverage 0.996, bounds [0.809, 0.993], held-out 0.972 - the pessimistic bound flips the pick to k=2 | recommendation, not externally validated |
-| 3 | Cross-release check on the 2020 CATNAP release: k=2 replicates (coverage 0.992, bounds [0.925, 0.986], held-out 0.985); the k=3 ranking does not (different durability winner) but its pessimistic bound does (0.806 vs 0.809); the releases overlap (445/467 bnAbs, 1189/1191 strains) | cross-release stability, not independent replication |
+| 3 | Real-panel cocktail ranking (documented search rule; 350 bnAbs x 253 well-measured strains): k=2 10E8+VRC07 coverage 0.980, sharp resistance bounds [0.952, 0.976], held-out 0.964 vs best single bnAb 0.487; k=3 10E8+VRC01+PGDM1400 coverage 0.996, bounds [0.965, 0.996], held-out 0.972 - the corrected worst case no longer flips the pick to k=2 | recommendation, not externally validated |
+| 3 | Cross-release check on the 2020 CATNAP release: k=2 replicates (coverage 0.992, bounds [0.963, 0.988], held-out 0.985); the k=3 ranking does not (different durability winner), and the probe's worst case (0.965) matches 2025 (0.965); the releases overlap (445/467 bnAbs, 1189/1191 strains) | cross-release stability, not independent replication |
+| 3 | Exact minimum covers (hitting sets, capped at 3): no 2-bnAb cocktail covers the working panel; exactly 940 triples do (350 x 253), 1,076 on the 2020 release (197 x 246, 376 shared by name); the durability winners are not coverage-optimal | exact computation; the panel is a measurement-filtered subset |
 | 3 | Cocktail line closed: no external labelled neutralisation panel in the repo (bNAb-ReP labels only VRC01/VRC34.01; 10E8 absent) | blocked (blocker 20) |
 | 1b | Untargeted-patch atlas (conserved, exposed, glycan-accessible, outside all bnAb footprints): 15 candidates in 10 mostly-singleton patches; footprint permutation p 0.86 (best score) / 0.90 (count) - no enrichment beyond a random footprint. Positive control AUC 0.563 | negative |

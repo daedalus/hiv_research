@@ -19,9 +19,10 @@ For combinations of size k we report:
   - durability_score = coverage * escape_resilience
 
 resistance_bounds() adds resistance-aware coverage: given the fraction of
-circulating strains resistant to each bnAb, it brackets expected coverage
-between independent resistance (optimistic) and fully shared resistance
-(pessimistic, worst case).
+circulating strains resistant to each bnAb, it brackets expected coverage by
+the sharp Frechet bounds over all joint resistance distributions (worst case
+1 - min f, best case 1 - max(0, sum f - |H| + 1)) and reports the independence
+value separately as a model estimate.
 
 Exact combinatorial helpers complete the picture: profile_classes() groups
 bnAbs that neutralise exactly the same strains (interchangeable for every
@@ -194,12 +195,17 @@ def resistance_bounds(panel: Panel, combo, resistance, weights=None,
     ``resistance[i]`` is the fraction of circulating strains resistant to
     bnAb i (e.g. CAPRISA 012C: 0.71 for CAP256V2LS, 0.59 for VRC07-523LS,
     0.41 observed for both). Only bnAbs that neutralise a strain can fail on
-    it, so per strain the failing set is the neutralisers in the combo. Two
-    joint assumptions bracket the failure probability:
-      - optimistic: resistance is independent across bnAbs,
-            P(fail | s) = prod(f_i)
-      - pessimistic: resistance is fully shared (worst case),
-            P(fail | s) = max(f_i)
+    it, so per strain the failing set is the neutralisers H(s). With failure
+    marginals f_i and an arbitrary joint dependence, coverage
+    1 - P(all hitters fail) is bracketed sharply by the Frechet bounds on
+    P(all fail), which lies in [max(0, sum f - (|H| - 1)), min f]:
+      - coverage_pessimistic (worst case): 1 - min f. Attained by the nested
+        joint (fail i iff U < f_i), simultaneously for every strain.
+      - coverage_optimistic (best case): 1 - max(0, sum f - |H| + 1),
+        attained per strain by arranging failures as disjointly as possible.
+    coverage_independent (1 - prod f, independent failures) is the old
+    "optimistic" value: a model estimate strictly inside the bracket, not an
+    endpoint (f=(0.9, 0.3): independence 0.73, but 0.8 is attainable).
     Coverage is the strain-weighted mean; ``weights=None`` is uniform, so
     zero resistance reproduces ``evaluate_combo(...)["coverage"]``.
     """
@@ -217,22 +223,30 @@ def resistance_bounds(panel: Panel, combo, resistance, weights=None,
         raise ValueError("weights must be non-negative with a positive sum")
 
     out = {"combo": "+".join(panel.bnabs[i] for i in combo), "k": len(combo),
-           "coverage_sensitive": 0.0, "coverage_optimistic": 0.0,
-           "coverage_pessimistic": 0.0}
+           "coverage_sensitive": 0.0, "coverage_pessimistic": 0.0,
+           "coverage_optimistic": 0.0, "coverage_independent": 0.0}
     if not combo:
         return out
 
     # NaN compares False: a missing measurement is neither a hit nor a failure
     hit = panel.ic50[combo] < thresh           # (k, n_strains)
-    frac = np.where(hit, f[combo, None], 1.0)  # non-neutralisers never fail
     wsum = w.sum()
     out["coverage_sensitive"] = float((w * hit.any(axis=0)).sum() / wsum)
-    out["coverage_optimistic"] = float(
-        (w * (1.0 - frac.prod(axis=0))).sum() / wsum)
-    # worst case: one shared resistance covers every neutraliser on a strain
-    shared = np.where(hit, f[combo, None], 0.0).max(axis=0)
-    pes = np.where(hit.any(axis=0), 1.0 - shared, 0.0)
-    out["coverage_pessimistic"] = float((w * pes).sum() / wsum)
+
+    # per strain only hitters can fail; the joint dependence is unconstrained
+    f_hit = np.where(hit, f[combo, None], 0.0)
+    n_hit = hit.sum(axis=0)
+    any_hit = n_hit > 0
+    min_f = np.where(hit, f[combo, None], np.inf).min(axis=0)
+    sum_f = f_hit.sum(axis=0)
+    lower = np.where(any_hit, 1.0 - min_f, 0.0)
+    upper = np.where(any_hit, 1.0 - np.maximum(0.0, sum_f - n_hit + 1.0), 0.0)
+    out["coverage_pessimistic"] = float((w * lower).sum() / wsum)
+    out["coverage_optimistic"] = float((w * upper).sum() / wsum)
+
+    # independence model: a scenario value, not a bound
+    independent = 1.0 - np.where(hit, f[combo, None], 1.0).prod(axis=0)
+    out["coverage_independent"] = float((w * independent).sum() / wsum)
     return out
 
 
@@ -258,16 +272,20 @@ def _strain_edges(panel: Panel, thresh: float) -> set[frozenset]:
             for s in range(len(panel.strains))}
 
 
-def minimal_covers(panel: Panel, thresh: float = THRESHOLD) -> list[frozenset]:
+def minimal_covers(panel: Panel, thresh: float = THRESHOLD,
+                   max_size: int | None = None) -> list[frozenset]:
     """Every minimal bnAb combination covering all strains.
 
     A combination covers a strain when some member neutralises it, so it must
     hit the sensitive set of every strain: the minimal covers are exactly the
     minimal transversals of that hypergraph. Strains with identical sensitive
     sets are one edge; a strain nobody neutralises makes coverage impossible
-    and returns []. Exponential in the worst case (the output itself can be).
+    and returns []. ``max_size`` keeps only covers up to that size (the
+    documented exhaustive search stays bounded). Exponential in the worst
+    case (the output itself can be).
     """
-    return combinatorics.minimal_transversals(_strain_edges(panel, thresh))
+    return combinatorics.minimal_transversals(_strain_edges(panel, thresh),
+                                              max_size=max_size)
 
 
 def minimum_cover(panel: Panel, thresh: float = THRESHOLD) -> frozenset | None:

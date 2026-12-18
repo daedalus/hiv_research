@@ -107,11 +107,11 @@ def spec_resistance_covered(N, r, D, combo, strain):
     if not hitters:
         return 0, 0, 0
     denom = D ** len(hitters)
-    prod = 1
-    for a in hitters:
-        prod *= r[a]
-    mx = max(r[a] for a in hitters)
-    return denom - prod, denom - mx * D ** (len(hitters) - 1), denom
+    mn = min(r[a] for a in hitters)
+    total = sum(r[a] for a in hitters)
+    return (denom - max(0, total - (len(hitters) - 1) * D) * D ** (len(hitters) - 1),
+            denom - mn * D ** (len(hitters) - 1),
+            denom)
 
 
 def test_resistance_bounds_match_spec():
@@ -158,9 +158,12 @@ def test_resistance_invariants_hold_in_python():
                 idx = tuple(index[a] for a in combo)
                 b1 = bc.resistance_bounds(panel, idx, f, weights)
                 b2 = bc.resistance_bounds(panel, idx, f2, weights)
-                # P5: the two assumptions bracket the resistance-free coverage
+                # P5: the sharp bracket nests inside the resistance-free coverage
                 assert b1["coverage_pessimistic"] <= b1["coverage_optimistic"] + 1e-12
                 assert b1["coverage_optimistic"] <= b1["coverage_sensitive"] + 1e-12
+                # the independence model is strictly inside, never an endpoint
+                assert b1["coverage_pessimistic"] <= b1["coverage_independent"] + 1e-12
+                assert b1["coverage_independent"] <= b1["coverage_optimistic"] + 1e-12
                 # P7: more resistance never increases coverage
                 assert b2["coverage_optimistic"] <= b1["coverage_optimistic"] + 1e-12
                 assert b2["coverage_pessimistic"] <= b1["coverage_pessimistic"] + 1e-12

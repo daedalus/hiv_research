@@ -201,3 +201,13 @@ def test_ntt_convolution_edge_cases():
     assert comb.ntt_convolution([comb.NTT_MOD - 1], [comb.NTT_MOD - 1]) == [1]
     with pytest.raises(ValueError):
         comb.ntt_convolution([-1], [1])
+
+
+def test_minimal_transversals_max_size_prunes():
+    edges = [frozenset({1, 2}), frozenset({2, 3}), frozenset({3, 4})]
+    full = comb.minimal_transversals(edges)
+    for cap in (1, 2, 3):
+        assert comb.minimal_transversals(edges, max_size=cap) == [
+            t for t in full if len(t) <= cap]
+    with pytest.raises(ValueError):
+        comb.minimal_transversals(edges, max_size=0)

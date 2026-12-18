@@ -43,6 +43,27 @@ Living task list for the hiv_research project. Update on every work session.
 - [ ] Consumers for the Beta-Binomial BLUP and Dirichlet-Multinomial alpha
       (library primitives today; no track needs them yet).
 ## Done
+- [x] **Sharp resistance bounds (2026-12-18).** `resistance_bounds` reported a
+      bracket whose ends were not the sharp Frechet bounds: the "worst case"
+      1 - max f is unattainable (P(all fail) <= min f) and independence
+      1 - prod f is not the best case. Proved and implemented the sharp
+      interval [1 - min f, 1 - max(0, sum f - |H| + 1)] (nested resistance
+      attains the lower end for every strain at once), independence kept as
+      `coverage_independent`. Exhaustively checked over every integer coupling
+      for small cases; `formal/Coverage.tla` P5-P7 updated and TLC green; the
+      `tests/test_spec_consistency.py` transcription updated. Real-panel
+      re-run: the k=3 winner's worst case (0.9653) now exceeds the k=2 pick's
+      (0.9517), reversing the documented flip to k=2 (2020 release: 0.9653 vs
+      0.9625); HYPOTHESES rows 90/92/93 and docs/RESULTS.md corrected.
+- [x] **Exact minimum cocktails on the real CATNAP panel (2026-12-18).**
+      `tools/bnab_exact_covers.py` on the documented working panel: no
+      2-bnAb cocktail covers it; exactly 940 3-bnAb covers exist (e.g.
+      10-1074+10E8+PG16), 1,076 on the 2020 release (376 shared by name). The
+      durability winners (k=2 10E8+VRC07 coverage 0.9802, k=3
+      10E8+VRC01+PGDM1400 0.9960) are not coverage-optimal. Complete
+      binary-branching enumeration in `combinatorics` (a capped Berge pass
+      blows up to millions of partials; an earlier dedupe-by-sorted-pick rule
+      undercounted 940 -> 230 and was caught before documenting).
 - [x] **Fusion matching formalized.** `formal/FusionMatch.tla`: matching semantics,
       tp/fp/fn accounting and Berge's equivalence via alternating reachability;
       `FusionMatchPanel` checks a maximum and a non-maximum matching on the same
