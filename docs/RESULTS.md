@@ -89,3 +89,16 @@ make test        # pytest -q, network-free
 python -m src.main escape_validation --top-n 20   # Track 1d (needs the data/ cache)
 make tlc         # Track 3 invariants (needs java)
 ```
+
+## Session analyses added 2026-12-18
+
+| area | result | status |
+|------|--------|--------|
+| visna-maedi | Facts doc `docs/visna_maedi_facts.md` (Wikipedia oldid 1383267995 cross-referenced with Larruskain & Jugo 2013 and Crespo 2011); 487 NCBI nuccore records fetched into `data/vmv/` (14 complete genomes, RefSeq NC_001452.1); 8 literature hypotheses | documented |
+| visna-maedi | VMV vs HIV-1 (HXB2): protein homology only - pol 38.6% identity over 917 aa (z 176), gag 29.8%, env 27.5%; accessory proteins indistinguishable from the shuffled null (Tat z +1.5 vs HIV Tat, -1.7 vs Vpr); 0 of 9,081 20-mers shared | descriptive; sequence cannot settle the Tat-vs-Vpr naming |
+| visna-maedi | Env glycan sequon co-preservation: the VMV pooled excess (+0.09) is a divergence-mixture artifact (within identity bins -0.007 and +0.003); HIV-1 shows a small excess (+0.03 to +0.04) stable across bins | negative for VMV |
+| visna-maedi | Codon-level dN/dS and site-level selection at sequons: no sequon-specific selection in VMV (omega 0.51 vs 0.47, permutation p 0.26) or HIV-1 (0.56 vs 0.54, p 0.62); site level 0/833 significant VMV positions, HIV-1 53/636 with sequon hits 7/55 vs 4.0 expected (hypergeometric P 0.16) | negative; H10 not decidable with sequence data |
+| 1d | Label-free structural score (4NCO exposure + glycan occlusion, no training): BF520-007 0.529, BF520-CD4bs 0.526, TRO.11 0.470; max-statistic p 0.080/0.063/0.843; occlusion adds nothing beyond exposure (stratified AUC 0.49-0.53) | negative; blocker 10 stays open |
+| 3 | Real-panel cocktail ranking (documented search rule; 350 bnAbs x 253 well-measured strains): k=2 10E8+VRC07 coverage 0.980, resistance bounds [0.915, 0.975], held-out 0.964 vs best single bnAb 0.487; k=3 10E8+VRC01+PGDM1400 coverage 0.996, bounds [0.809, 0.993], held-out 0.972 - the pessimistic bound flips the pick to k=2 | recommendation, not externally validated |
+| 3 | Cross-release check on the 2020 CATNAP release: k=2 replicates (coverage 0.992, bounds [0.925, 0.986], held-out 0.985); the k=3 ranking does not (different durability winner) but its pessimistic bound does (0.806 vs 0.809); the releases overlap (445/467 bnAbs, 1189/1191 strains) | cross-release stability, not independent replication |
+| 3 | Cocktail line closed: no external labelled neutralisation panel in the repo (bNAb-ReP labels only VRC01/VRC34.01; 10E8 absent) | blocked (blocker 20) |
