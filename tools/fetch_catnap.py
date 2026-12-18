@@ -66,6 +66,12 @@ ARCHIVE = {
         "abs": ("2020-10-28", _WAYBACK.format(stamp="20201028140940", name="abs")),
         "viruses": ("2020-10-22", _WAYBACK.format(stamp="20201022004657", name="viruses")),
     },
+    # the latest archived release: newer than 2024 and still cumulative
+    "2025": {
+        "assay": ("2025-04-15", _WAYBACK.format(stamp="20250415130530", name="assay")),
+        "abs": ("2025-04-15", _WAYBACK.format(stamp="20250415130548", name="abs")),
+        "viruses": ("2025-04-15", _WAYBACK.format(stamp="20250415130542", name="viruses")),
+    },
 }
 # CATNAP's smallest allowed value (its docs): the floor for a log mean.
 MIN_POSITIVE = 1e-5

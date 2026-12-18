@@ -23,6 +23,7 @@ stability from a split-half repeat of every pair measurement.
 Usage:
     python tools/bnab_real_panel.py [--permutations 10000] [--seed 0]
         [--panel data/catnap/panel_matrix.csv] [--out-prefix bnab_real]
+        [--fit-panel data/catnap/panel_matrix.csv]
 
 Outputs:
     outputs/<prefix>_pairs.csv, outputs/<prefix>_classes.csv,
@@ -336,6 +337,31 @@ def triple_set(panel: Panel, bnabs, min_common: int = TRIPLE_MIN_COMMON) -> list
     return out
 
 
+def external_pair_scores(rows: list[dict], fit_panel: Panel,
+                         min_strains: int = MIN_STRAINS,
+                         min_common: int = MIN_COMMON) -> dict:
+    """Score this panel's pairs that are absent from ``fit_panel``.
+
+    The class means come entirely from the fit panel, so the scored pairs are
+    measurements the model never saw; a bnAb new in this release takes its
+    class from the current annotation.
+    """
+    fit_rows = pair_rows(fit_panel, min_strains=min_strains, min_common=min_common)
+    fit_labels = {i: coarse_class(fit_panel.classes[i])
+                  for i in {r["a"] for r in fit_rows} | {r["b"] for r in fit_rows}}
+    means = class_means([{"a": r["a"], "b": r["b"], "e_train": r["excess"]}
+                         for r in fit_rows], fit_labels)
+    seen = {tuple(sorted((r["a_name"], r["b_name"]))) for r in fit_rows}
+    new_rows = [r for r in rows
+                if tuple(sorted((r["a_name"], r["b_name"]))) not in seen]
+    observed = np.array([r["excess"] for r in new_rows])
+    predicted = np.array([means.get("|".join(sorted((r["a_class"], r["b_class"]))),
+                                   np.nan) for r in new_rows])
+    return {"n": len(new_rows), "n_fit_bnabs": len(fit_labels),
+            "breadth": score(np.zeros_like(observed), observed),
+            "class": score(predicted, observed)}
+
+
 def bnabs_out_scores(panel: Panel, rows: list[dict], labels: dict[int, str],
                      seed: int) -> dict:
     """Fit the class structure on half the bnAbs, score pairs and triples on the rest.
@@ -402,7 +428,7 @@ def _write_csv(name: str, rows: list[dict]) -> None:
 
 
 def run(permutations: int = N_PERM, seed: int = SEED, panel_path: str = PANEL_PATH,
-        out_prefix: str = "bnab_real") -> None:
+        out_prefix: str = "bnab_real", fit_panel_path: str | None = None) -> None:
     paths.ensure_dir(paths.OUT)
     panel = load_panel(panel_path)
     rows = pair_rows(panel)
@@ -477,6 +503,8 @@ def run(permutations: int = N_PERM, seed: int = SEED, panel_path: str = PANEL_PA
         "shuffled": score(lam_shuffled * s_shuffled, x_test),
     }
     held = bnabs_out_scores(panel, rows, labels, seed + 2)
+    external = (external_pair_scores(rows, load_panel(fit_panel_path))
+                if fit_panel_path else None)
     oos_rows = [{**h, "class_pair": "|".join(sorted((labels[h["a"]], labels[h["b"]]))),
                  "pred_class": float(pr)}
                 for h, pr in zip(halves, prediction)]
@@ -538,6 +566,14 @@ def run(permutations: int = N_PERM, seed: int = SEED, panel_path: str = PANEL_PA
              "value": held["pair"][name]["spearman"]},
             {"metric": f"heldout_triple_{name}_mae", "value": held["triple"][name]["mae"]},
         ])
+    if external:
+        summary.extend([
+            {"metric": "external_pair_n", "value": external["n"]},
+            {"metric": "external_fit_bnabs", "value": external["n_fit_bnabs"]},
+        ])
+        summary.extend(
+            {"metric": f"external_pair_{name}_{m}", "value": external[name][m]}
+            for name in ("breadth", "class") for m in ("mae", "rmse", "spearman"))
     _write_csv(f"{out_prefix}_summary.csv", summary)
 
     print(f"{len(labels)} bnAbs, {len(rows)} pairs ({len(same)} same-class)")
@@ -570,6 +606,13 @@ def run(permutations: int = N_PERM, seed: int = SEED, panel_path: str = PANEL_PA
           f"{held['triple']['lambda']:.3f}, MAE {held['triple']['breadth']['mae']:.4f} -> "
           f"{held['triple']['class']['mae']:.4f}, shuffled "
           f"{held['triple']['shuffled']['mae']:.4f}")
+    if external:
+        print(f"external fit ({external['n_fit_bnabs']} bnAbs on the fit panel): "
+              f"{external['n']} unseen pairs, MAE "
+              f"{external['breadth']['mae']:.4f} -> {external['class']['mae']:.4f}, "
+              f"RMSE {external['breadth']['rmse']:.4f} -> "
+              f"{external['class']['rmse']:.4f}, rho "
+              f"{external['class']['spearman']:.3f}")
     print(f"{'class pair':32s} {'n':>5s} {'mean e':>8s} {'frac<0':>7s}")
     for r in class_table(rows):
         print(f"{r['class_a'] + ' + ' + r['class_b']:32s} {r['n_pairs']:5d} "
@@ -583,9 +626,11 @@ def main() -> None:
     ap.add_argument("--panel", default=PANEL_PATH, help="panel_matrix.csv to analyse")
     ap.add_argument("--out-prefix", default="bnab_real",
                     help="prefix for outputs/bnab_real_*.csv")
+    ap.add_argument("--fit-panel", default=None,
+                    help="panel whose class means score this panel's unseen pairs")
     args = ap.parse_args()
     run(permutations=args.permutations, seed=args.seed, panel_path=args.panel,
-        out_prefix=args.out_prefix)
+        out_prefix=args.out_prefix, fit_panel_path=args.fit_panel)
 
 
 if __name__ == "__main__":

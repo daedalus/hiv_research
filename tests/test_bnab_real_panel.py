@@ -183,6 +183,18 @@ def test_triple_rows_smoke():
     assert np.isfinite(rows[0]["excess_test"])
 
 
+def test_external_pair_scores_uses_only_unseen_pairs():
+    fit = bc.Panel(["A1", "A2"], ["gp120 CD4bs", "gp120 CD4bs"],
+                   [f"s{i}" for i in range(6)],
+                   np.array([[0.1, 0.1, 0.1, 50, 50, 50],
+                             [0.1, 0.1, 50, 0.1, 50, 50]]),
+                   np.zeros((6, 2), bool))
+    rows = br.pair_rows(_toy_panel(), min_strains=1, min_common=1)
+    out = br.external_pair_scores(rows, fit, min_strains=1, min_common=1)
+    # (A1, A2) is in the fit panel; (A1, B1) and (A2, B1) are unseen
+    assert out["n"] == 2
+
+
 def test_bnabs_out_scores_smoke():
     # a 3-bnAb panel is too small to be significant, but the split must stay
     # disjoint and the scoring must not crash on an empty test side
