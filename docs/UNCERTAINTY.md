@@ -64,6 +64,10 @@ Contact cutoff (structure.CONTACT_CUT), fold and hypergeometric p:
   variants keep OR > 1 with CIs excluding 1 under every cutoff.
 - Exposure AUC: **not established** - every CI includes 0.5.
 - Conservation anti-correlation: **robust** - every CI lies below 0.5.
+- Shortlist power: at the tested sizes a Mann-Whitney AUC test has 80% power
+  for an AUC gap of 0.089 (DMS uniform, 215/135), 0.087 (balanced, 192/158) and
+  0.093 (bNAb-ReP position pool, 112/238). The negatives rule out effects at
+  AUC >= 0.59; a smaller true effect stays undetectable without more data.
 - Multiplicity: HYPOTHESES.csv holds 110 experimental hypotheses (138 ledger rows, all exploratory); the global-family contact p (0.0019) times 93 is
   about 0.17. The result is provisional, not confirmed: it is exploratory and
   has no independent replication.
