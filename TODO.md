@@ -6,6 +6,10 @@ Living task list for the hiv_research project. Update on every work session.
 - (none)
 
 ## Queued
+- [ ] Re-run Track 3b on the post-2025 CATNAP release when LANL is back (latest
+      archived: 2025-04-15, `tools/fetch_catnap.py --snapshot 2025`): repeat the
+      pair and triple validations on measurements and bnAbs not used to fit, and
+      promote only if both hold. Blocker 18.
 - [ ] Calibrate the Track 2 ATI phase: add immune control, then re-compare
       against the ATI datasets. The whole-body stochastic ATI fixes the
       fractional-cell artifact, but at realistic R0 the ensemble still
