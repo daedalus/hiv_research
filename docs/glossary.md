@@ -72,6 +72,7 @@ No entry here is a clinical claim.
 | **ensemble (parameter-distribution ensemble)** | Many parameter draws from literature-derived priors, with every scenario run on the *same* draw so comparisons are paired. |
 | **extinction probability** | P(reservoir reaches zero) in the stochastic model. A per-mL property unless explicitly scaled to body size. |
 | **excess union coverage (e)** | Track 3b: observed union coverage of a bnAb pair minus the union expected if the two were independent given their breadths, `1-(1-b_i)(1-b_j)`. Negative = redundant, positive = complementary. |
+| **strain-difficulty-stratified excess** | Track 3b: the pair excess averaged within strata of strains binned by overall neutralization difficulty (failure fraction across measured bnAbs), weighted by strain count. Removes the redundancy any two bnAbs share just because the same strains are hard to neutralize; what remains is class-specific shared escape. |
 | **Fisher exact test** | Exact test of association in a 2x2 table; Track 1d's per-column escape test. |
 | **held-out strains / held-out bnAbs** | Out-of-sample splits by the unit named. Held-out strains still share bnAbs, held-out bnAbs still share strains; neither is independent measurement replication. |
 | **jackknife** | Leave-one-unit-out spread (here one bnAb) used as a standard error. It reflects the unit it deletes, not clonal structure it keeps. |

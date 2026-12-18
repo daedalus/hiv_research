@@ -1,0 +1,328 @@
+#!/usr/bin/env python3
+"""Track 3b - is bnAb class redundancy explained by general strain difficulty?
+
+Question: same-class bnAb pairs are more redundant than breadth-matched
+different-class pairs (HYPOTHESES.csv, replicated across CATNAP releases).
+Two readings survive the breadth match: (a) bnAbs of one epitope class share
+escape pathways, or (b) hard strains resist many bnAbs at once, so any pair
+overlapping on them looks redundant. This tool separates them.
+
+Model: for a pair on its common strains, excess e = P(both hit) - b_a b_b.
+Every strain is binned by overall difficulty d = failure fraction across all
+measured bnAbs (deciles). Under a Rasch-style model, hits of two bnAbs are
+independent within a difficulty stratum, so the within-stratum excess
+measures pair-specific interaction. The stratified excess is the
+strain-count-weighted mean over strata (unknown-difficulty strains form their
+own stratum, so every pair keeps the same strains as the raw excess).
+
+Statistics: the same nearest-neighbour matching on both breadths, class-label
+permutation null, and leave-one-bnAb-out jackknife as bnab_real_panel.py.
+Challenges: 5/10/20 difficulty bins, IC50 thresholds 1/10/50, near-clonal
+pairs removed (heavy-chain 3-mer Jaccard >= 0.9), and a strain split-half
+repeat of every pair.
+
+Usage:
+    bnab_redundancy_mechanism.py [--permutations 10000] [--seed 0]
+
+Outputs:
+    outputs/bnab_redundancy_summary.csv   metric/value rows
+    outputs/bnab_redundancy_classes.csv   per-class-pair mean stratified excess
+"""
+import argparse
+import csv
+import itertools
+import os
+import sys
+
+import numpy as np
+from Bio import SeqIO
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import bnab_real_panel as brp  # noqa: E402
+from src.bnab_coverage import THRESHOLD, load_matrix  # noqa: E402
+from src.lib import paths, stats  # noqa: E402
+
+PANEL_PATH = os.path.join(paths.DATA, "catnap", "panel_matrix.csv")
+HEAVY_PATH = os.path.join(paths.DATA, "catnap", "antibody", "heavy_seqs_aa.fasta")
+VIRUS_META = os.path.join(paths.DATA, "catnap", "raw", "viruses.txt")
+MIN_MEASURED = 10       # measured bnAbs for a strain's difficulty to be defined
+N_BINS = 10            # difficulty deciles
+MIN_STRATUM = 2        # a stratum needs this many common strains to count
+KMER = 3
+CLONAL_CUT = 0.9
+N_PERM = 10_000
+SEED = 0
+
+
+def strain_difficulty(panel, min_measured: int = MIN_MEASURED) -> np.ndarray:
+    """Failure fraction per strain over its measured bnAbs (NaN if too sparse)."""
+    measured = panel.measured()
+    failed = (panel.ic50 >= THRESHOLD) & measured
+    n_meas = measured.sum(axis=0)
+    d = np.full(len(panel.strains), np.nan)
+    ok = n_meas >= min_measured
+    d[ok] = failed[:, ok].sum(axis=0) / n_meas[ok]
+    return d
+
+
+def difficulty_strata(d: np.ndarray, n_bins: int = N_BINS) -> np.ndarray:
+    """Quantile bin per strain; -1 for strains with undefined difficulty."""
+    strata = np.full(len(d), -1, dtype=int)
+    ok = np.isfinite(d)
+    if ok.any() and n_bins > 1:
+        edges = np.quantile(d[ok], np.linspace(0, 1, n_bins + 1)[1:-1])
+        strata[ok] = np.searchsorted(edges, d[ok], side="right")
+    return strata
+
+
+def stratified_excess(ic50, measured, a: int, b: int, strata: np.ndarray,
+                      thresh: float = THRESHOLD,
+                      min_stratum: int = MIN_STRATUM) -> float:
+    """Strain-weighted within-stratum union excess for one bnAb pair."""
+    return stratified_cover(ic50, measured, a, b, strata, thresh,
+                            min_stratum)[0]
+
+
+def stratified_cover(ic50, measured, a: int, b: int, strata: np.ndarray,
+                     thresh: float = THRESHOLD,
+                     min_stratum: int = MIN_STRATUM) -> tuple[float, float]:
+    """(stratified excess, fraction of common strains in counted strata)."""
+    common = measured[a] & measured[b]
+    total = weight = 0.0
+    for q in np.unique(strata[common]):
+        cells = common & (strata == q)
+        n = int(cells.sum())
+        if n < min_stratum:
+            continue
+        ha = ic50[a, cells] < thresh
+        hb = ic50[b, cells] < thresh
+        ba, bb = ha.mean(), hb.mean()
+        excess = (ha | hb).mean() - (1.0 - (1.0 - ba) * (1.0 - bb))
+        total += n * excess
+        weight += n
+    n_common = int(common.sum())
+    return (float(total / weight) if weight else float("nan"),
+            float(weight / n_common) if n_common else float("nan"))
+
+
+def subtype_codes(panel, path: str = VIRUS_META) -> np.ndarray:
+    """Integer subtype code per strain (-1 when metadata is missing)."""
+    if not os.path.exists(path):
+        return np.full(len(panel.strains), -1, dtype=int)
+    meta = list(csv.reader(open(path), delimiter="\t"))
+    subtype = {r[0]: r[1] for r in meta[1:] if len(r) > 1}
+    codes: dict[str, int] = {}
+    return np.array([codes.setdefault(subtype[s], len(codes)) if s in subtype else -1
+                     for s in panel.strains])
+
+
+def pair_rows_stratified(panel, strata, thresh: float = THRESHOLD,
+                         min_strains: int = brp.MIN_STRAINS,
+                         min_common: int = brp.MIN_COMMON,
+                         strain_mask: np.ndarray | None = None) -> list[dict]:
+    """One row per comparable pair with raw and stratified excess."""
+    measured = panel.measured()
+    if strain_mask is not None:
+        measured = measured & strain_mask[None, :]
+    eligible = [i for i in range(len(panel.bnabs))
+                if measured[i].sum() >= min_strains and brp.coarse_class(panel.classes[i])]
+    classes = {i: brp.coarse_class(panel.classes[i]) for i in eligible}
+    rows = []
+    for a, b in itertools.combinations(eligible, 2):
+        raw = brp.pair_excess(panel.ic50, measured, a, b, thresh, min_common)
+        if raw is None:
+            continue
+        strat, cover = stratified_cover(panel.ic50, measured, a, b, strata, thresh)
+        known = measured[a] & measured[b] & (strata >= 0)
+        raw.update(a=a, b=b, a_name=panel.bnabs[a], b_name=panel.bnabs[b],
+                   a_class=classes[a], b_class=classes[b],
+                   same=classes[a] == classes[b], excess_strat=strat,
+                   cover=cover, known_frac=known.sum() / max(raw["n"], 1))
+        rows.append(raw)
+    return rows
+
+
+def swap_excess(rows: list[dict], key: str = "excess_strat") -> list[dict]:
+    """Copies of the rows with `excess` replaced by another measure."""
+    return [dict(r, excess=r[key]) for r in rows if np.isfinite(r[key])]
+
+
+def contrast_report(rows: list[dict], labels: dict[int, str],
+                    permutations: int = N_PERM, seed: int = SEED) -> dict:
+    """Matched contrast with permutation null and jackknife interval."""
+    observed = brp.matched_contrast(rows)
+    null = brp.permutation_null(rows, labels, permutations, seed)
+    finite = null[np.isfinite(null)]
+    # two-sided, as in bnab_real_panel.py
+    p = (1.0 + float(np.sum(np.abs(finite) >= abs(observed)))) / (1.0 + len(finite))
+    _, se = brp.jackknife_contrast(rows, sorted(labels))
+    return {"contrast": observed, "perm_p": p,
+            "null_mean": float(finite.mean()), "null_sd": float(finite.std()),
+            "jackknife_se": se,
+            "ci95_lo": observed - 1.96 * se, "ci95_hi": observed + 1.96 * se}
+
+
+def half_excess(panel, row: dict, strata, rng) -> tuple[float, float]:
+    """Stratified excess of one pair on two random halves of its strains."""
+    measured = panel.measured()
+    common = np.flatnonzero(measured[row["a"]] & measured[row["b"]])
+    order = rng.permutation(len(common))
+    out = []
+    for strains in (common[order[: len(order) // 2]],
+                    common[order[len(order) // 2:]]):
+        mask = np.zeros(len(panel.strains), bool)
+        mask[strains] = True
+        out.append(stratified_excess(panel.ic50, measured & mask,
+                                     row["a"], row["b"], strata))
+    return out[0], out[1]
+
+
+def class_repeats(rows: list[dict], first: list[float],
+                  second: list[float]) -> tuple[float, int]:
+    """Spearman of the two halves' class-pair means, and the number of pairs."""
+    by_class: dict[tuple[str, str], tuple[list, list]] = {}
+    for r, x1, x2 in zip(rows, first, second):
+        if not (np.isfinite(x1) and np.isfinite(x2)):
+            continue
+        key = tuple(sorted((r["a_class"], r["b_class"])))
+        by_class.setdefault(key, ([], []))
+        by_class[key][0].append(x1)
+        by_class[key][1].append(x2)
+    groups = [k for k, (v1, _) in by_class.items() if len(v1) >= brp.MIN_GROUP]
+    if not groups:
+        return float("nan"), 0
+    return stats.spearman([np.mean(by_class[k][0]) for k in groups],
+                          [np.mean(by_class[k][1]) for k in groups]), len(groups)
+
+
+def split_half_stratified(panel, rows: list[dict], strata, seed: int = SEED) -> dict:
+    """Repeat every pair's stratified excess on two random strain halves."""
+    rng = np.random.default_rng(seed)
+    repeats = [half_excess(panel, r, strata, rng) for r in rows]
+    first, second = [x for x, _ in repeats], [y for _, y in repeats]
+    ok = [(x, y) for x, y in zip(first, second) if np.isfinite(x) and np.isfinite(y)]
+    class_rho, n_classes = class_repeats(rows, first, second)
+    return {"pair_spearman": stats.spearman([x for x, _ in ok], [y for _, y in ok]),
+            "class_spearman": class_rho,
+            "n_pairs": len(ok), "n_classes": n_classes}
+
+
+def heavy_sequences(known: set[str], path: str = HEAVY_PATH) -> dict[str, str]:
+    """bnAb name -> heavy-chain sequence, matched by longest name prefix."""
+    if not os.path.exists(path):
+        return {}
+    seqs = {}
+    for rec in SeqIO.parse(path, "fasta"):
+        body = rec.id.split("_heavy_chain")[0]
+        hits = [n for n in known if body == n or body.startswith(n + "_")]
+        if hits:
+            seqs[max(hits, key=len)] = str(rec.seq)
+    return seqs
+
+
+def kmer_set(seq: str, k: int = KMER) -> set[str]:
+    return {seq[i:i + k] for i in range(len(seq) - k + 1)}
+
+
+def near_clonal(name_a: str, name_b: str, seqs: dict[str, str],
+                k: int = KMER, cut: float = CLONAL_CUT) -> bool:
+    """True when two heavy chains are within the clonal k-mer cutoff."""
+    if name_a not in seqs or name_b not in seqs:
+        return False
+    ka, kb = kmer_set(seqs[name_a], k), kmer_set(seqs[name_b], k)
+    return bool(ka and kb and len(ka & kb) / len(ka | kb) >= cut)
+
+
+def class_table(rows: list[dict], key: str = "excess_strat") -> list[dict]:
+    groups: dict[tuple[str, str], list[float]] = {}
+    for r in rows:
+        groups.setdefault(tuple(sorted((r["a_class"], r["b_class"]))), []).append(r[key])
+    return [{"class_a": c1, "class_b": c2, "n_pairs": len(v),
+             "mean_excess": float(np.mean(v))}
+            for (c1, c2), v in sorted(groups.items())]
+
+
+def _write_csv(path: str, rows: list[dict]) -> None:
+    with open(path, "w", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def challenges(panel, difficulty, strata, rows: list[dict], strat: list[dict],
+               args) -> dict:
+    """Contrast under analysis-choice changes, clonal removal and split-half."""
+    out = {}
+    for bins in (5, 20):
+        alt = swap_excess(pair_rows_stratified(
+            panel, difficulty_strata(difficulty, bins)), "excess_strat")
+        out[f"strat_contrast_bins{bins}"] = brp.matched_contrast(alt)
+    for thresh in (1.0, 50.0):
+        alt = swap_excess(pair_rows_stratified(panel, strata, thresh),
+                          "excess_strat")
+        out[f"strat_contrast_ic50_{thresh:g}"] = brp.matched_contrast(alt)
+    # the unadjusted unknown-difficulty stratum could carry the residual
+    defined = swap_excess(pair_rows_stratified(
+        panel, strata, strain_mask=np.isfinite(difficulty)), "excess_strat")
+    out["strat_contrast_defined_only"] = brp.matched_contrast(defined)
+    # subtype is a separate strain-level confound from difficulty
+    subtype = swap_excess(pair_rows_stratified(
+        panel, subtype_codes(panel, args.meta)), "excess_strat")
+    out["subtype_contrast"] = brp.matched_contrast(subtype)
+    seqs = heavy_sequences({r["a_name"] for r in rows} | {r["b_name"] for r in rows})
+    non_clonal = [r for r in strat
+                  if not near_clonal(r["a_name"], r["b_name"], seqs)]
+    out.update(n_heavy_sequences=len(seqs), n_nonclonal_pairs=len(non_clonal),
+               strat_contrast_nonclonal=brp.matched_contrast(non_clonal))
+    out.update({f"split_half_{k}": v
+                for k, v in split_half_stratified(panel, rows, strata,
+                                                  args.seed).items()})
+    return out
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--panel", default=PANEL_PATH)
+    ap.add_argument("--meta", default=VIRUS_META,
+                    help="strain metadata table for the subtype challenge")
+    ap.add_argument("--out-dir", default=paths.OUT)
+    ap.add_argument("--permutations", type=int, default=N_PERM)
+    ap.add_argument("--seed", type=int, default=SEED)
+    args = ap.parse_args()
+    panel = load_matrix(args.panel)
+    os.makedirs(args.out_dir, exist_ok=True)
+    difficulty = strain_difficulty(panel)
+    strata = difficulty_strata(difficulty)
+    measured = panel.measured()
+    eligible = [i for i in range(len(panel.bnabs))
+                if measured[i].sum() >= brp.MIN_STRAINS and brp.coarse_class(panel.classes[i])]
+    labels = {i: brp.coarse_class(panel.classes[i]) for i in eligible}
+    rows = pair_rows_stratified(panel, strata)
+    raw = swap_excess(rows, "excess")
+    strat = swap_excess(rows, "excess_strat")
+
+    summary = [{"metric": "n_bnabs", "value": len(labels)},
+               {"metric": "n_pairs", "value": len(rows)},
+               {"metric": "strains_with_difficulty",
+                "value": int(np.isfinite(difficulty).sum())},
+               {"metric": "strains", "value": len(panel.strains)},
+               {"metric": "mean_known_frac",
+                "value": float(np.mean([r["known_frac"] for r in rows]))},
+               {"metric": "mean_cover", "value": float(np.mean([r["cover"] for r in rows]))}]
+    for name, subset in (("raw", raw), ("strat", strat)):
+        report = contrast_report(subset, labels, args.permutations, args.seed)
+        summary += [{"metric": f"{name}_{k}", "value": v}
+                    for k, v in report.items()]
+    summary += [{"metric": k, "value": v}
+                for k, v in challenges(panel, difficulty, strata,
+                                       rows, strat, args).items()]
+    _write_csv(os.path.join(args.out_dir, "bnab_redundancy_summary.csv"), summary)
+    _write_csv(os.path.join(args.out_dir, "bnab_redundancy_classes.csv"),
+               class_table(rows))
+    for row in summary:
+        print(row)
+
+
+if __name__ == "__main__":
+    main()

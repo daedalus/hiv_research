@@ -14,6 +14,11 @@ Living task list for the hiv_research project. Update on every work session.
       (690 records): the dN/dS analysis pools all groups, and HIV-2 groups
       A-H differ in pathogenesis. Fetch group labels (LANL or GenBank
       isolate fields) before any group-stratified claim.
+- [ ] Phylogenetic null for the Track 3b class-redundancy excess: the
+      strain-difficulty decile strata remove a one-dimensional confound but not
+      strain relatedness. A tree-aware null (or per-subtype strain blocks with
+      enough density) would test whether the remaining -0.018 is escape sharing
+      or strain family structure.
 - [ ] Re-run Track 3b on the post-2025 CATNAP release when LANL is back (latest
       archived: 2025-04-15, `tools/fetch_catnap.py --snapshot 2025`): repeat the
       pair and triple validations on measurements and bnAbs not used to fit, and
