@@ -180,12 +180,53 @@ def accumulate(maps, ref_codons, bins=None):
             if diffs is None:
                 continue
             row = stats.setdefault(p, {"cover": 0, "S": 0.0, "N": 0.0,
-                                       "Sd": 0.0, "Nd": 0.0})
+                                       "Sd": 0.0, "Nd": 0.0,
+                                       "Sd1": 0, "Nd1": 0})
             row["cover"] += 1
             row["S"] += s_sites
             row["N"] += 3 - s_sites
             row["Sd"] += diffs[0]
             row["Nd"] += diffs[1]
+            # integer counts from unambiguous single-difference codons,
+            # for the site-level selection test
+            if len([i for i in range(3) if ref_c[i] != query_c[i]]) == 1:
+                row["Sd1"] += int(diffs[0])
+                row["Nd1"] += int(diffs[1])
+    return stats
+
+
+def site_tests(stats):
+    """Per-position binomial test of omega != 1 (FEL-like), then BH q.
+
+    Under omega = 1 a change is nonsynonymous with probability N/(N+S);
+    positive selection is an excess of nonsynonymous changes. Only
+    single-difference codon pairs (integer counts) are used.
+    """
+    from math import comb
+
+    def binom_upper(k, n, q):
+        if n == 0:
+            return 1.0
+        return sum(comb(n, i) * q ** i * (1 - q) ** (n - i) for i in range(k, n + 1))
+
+    tested = []
+    for p, row in stats.items():
+        n = row["Sd1"] + row["Nd1"]
+        if row["cover"] < MIN_COVER or n < 5:
+            row["site_p"] = ""
+            row["site_q"] = ""
+            continue
+        q = row["N"] / (row["N"] + row["S"])
+        row["site_p"] = min(1.0, binom_upper(row["Nd1"], n, q))
+        tested.append(p)
+    # Benjamini-Hochberg q-values, walking from the largest p down
+    m = len(tested)
+    ranked = sorted(tested, key=lambda p: stats[p]["site_p"])
+    q_min = 1.0
+    for i in range(m, 0, -1):
+        p = ranked[i - 1]
+        q_min = min(q_min, stats[p]["site_p"] * m / i)
+        stats[p]["site_q"] = round(q_min, 4)
     return stats
 
 
@@ -294,6 +335,7 @@ def main():
                 ("identity %.2f-%.2f" % (lo, hi), (lo, hi))
                 for lo, hi in zip(MAX_BIN_EDGES, MAX_BIN_EDGES[1:])]:
             stats = accumulate(maps, ref_codons, bins)
+            site_tests(stats)
             for p in sorted(stats):
                 row = stats[p]
                 if row["cover"] < MIN_COVER:
@@ -301,8 +343,9 @@ def main():
                 position_rows.append({
                     "virus": name, "stratum": label, "ref_pos": p + 1,
                     "group": "sequon" if p in sequon_positions else "other",
-                    "cover": row["cover"], **{k: round(v, 3) for k, v in row.items()
-                                              if k != "cover"}})
+                    "cover": row["cover"],
+                    **{k: (round(v, 3) if isinstance(v, float) else v)
+                       for k, v in row.items() if k != "cover"}})
             for group, positions in (
                     ("sequon", sorted(sequon_positions)),
                     ("other", sorted(p for p in stats if p not in sequon_positions))):
@@ -320,6 +363,12 @@ def main():
                                    "S": "", "N": "", "Sd": "", "Nd": "",
                                    "pS": "", "pN": "", "omega": "", **perm})
                 print(group_rows[-1])
+            hits = [p for p, r in stats.items()
+                    if r.get("site_q", "") != "" and r["site_q"] < 0.05]
+            print({"virus": name, "stratum": label, "site_q<0.05": len(hits),
+                   "sequon_hits": sum(1 for p in hits if p in sequon_positions),
+                   "positions_tested": sum(1 for r in stats.values()
+                                           if r.get("site_q", "") != "")})
 
     with open(os.path.join(args.out_dir, "lentiviral_dnds_positions.csv"),
               "w", newline="") as fh:
