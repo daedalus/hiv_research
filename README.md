@@ -380,7 +380,11 @@ strain held by >=2 classes) - see `tools/bnab_real_ranking.py` and
 `outputs/bnab_real_ranking.csv`. The class-redundancy results do not depend on
 our regex class mapping: with VALANCE's curated epitope labels the contrast is
 -0.0302 (95% CI [-0.0389, -0.0215], permutation p = 1e-4), the class ordering
-is unchanged and the held-out validations improve (`--class-table`). The exact minimum cover is also known: no
+is unchanged and the held-out validations improve (`--class-table`).
+Measured cocktails (43 regimens with all components in the panel) match the
+union of their components on 97.2% of strains, validating the model's core
+assumption; the class matrix does not predict their deviation from
+independence (rho +0.11, p 0.47; power 0.42) - `tools/bnab_regimen_validation.py`. The exact minimum cover is also known: no
 2-bnAb cocktail covers all 253 well-measured strains and exactly 940 3-bnAb
 cocktails do (e.g. 10-1074+10E8+PG16; 1,076 on the 2020 release, 376 shared by
 name) - `tools/bnab_exact_covers.py` - so the durability winners are not
@@ -506,7 +510,7 @@ model-checks its invariants with TLC.
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 89 experimental hypotheses (117 ledger rows; the rest are
+  exploratory: 90 experimental hypotheses (118 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they
