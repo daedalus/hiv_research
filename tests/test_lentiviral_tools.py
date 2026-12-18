@@ -234,6 +234,75 @@ def test_fetch_is_cached(tmp_path, monkeypatch):
     fetch_vmv_sequences.main()  # returns without any request
 
 
+def test_selected_hiv_types():
+    assert fetch_hiv_env_sequences.selected_types("1") == ["1"]
+    assert fetch_hiv_env_sequences.selected_types("2") == ["2"]
+    both = fetch_hiv_env_sequences.selected_types("both")
+    assert sorted(both) == ["1", "2"]
+    assert len(both) == len(set(both))  # no type fetched twice
+
+
+def test_hiv_type_configs_are_distinct():
+    types = fetch_hiv_env_sequences.HIV_TYPES
+    assert types["1"]["taxid"] != types["2"]["taxid"]
+    assert types["1"]["prefix"] != types["2"]["prefix"]
+    assert types["1"]["ref"] != types["2"]["ref"]
+
+
+def test_hiv_inputs_reads_named_type(tmp_path):
+    gb = tmp_path / "mini.gb"
+    gb.write_text(
+        "LOCUS       TEST                       9 bp    DNA     linear   "
+        "VRL 01-JAN-2000\n"
+        "DEFINITION  test record.\n"
+        "ACCESSION   TEST\n"
+        "VERSION     TEST.1\n"
+        "KEYWORDS    .\n"
+        "SOURCE      synthetic construct\n"
+        "  ORGANISM  synthetic construct\n"
+        "            other sequences; artificial sequences.\n"
+        "FEATURES             Location/Qualifiers\n"
+        "     CDS             1..9\n"
+        "                     /gene=\"env\"\n"
+        "                     /product=\"envelope glycoprotein\"\n"
+        "                     /translation=\"MKV\"\n"
+        "ORIGIN\n"
+        "        1 atgaaagtg\n"
+        "//\n")
+    (tmp_path / "hiv2_env_nuccore.fasta").write_text(">x\nATGAAAGTG\n")
+    ref, cds, records = dnds.hiv_inputs("hiv2", gb, str(tmp_path))
+    assert ref == "MKV"
+    assert cds == "ATGAAAGTG"
+    assert records == [("x", "ATGAAAGTG")]
+
+
+def test_regression_hiv2_env_without_gene_qualifier(tmp_path):
+    # NC_001722 labels Env by product only ("env polyprotein"), no /gene;
+    # the extractor used to skip it and return ref=None.
+    gb = tmp_path / "hiv2.gb"
+    gb.write_text(
+        "LOCUS       TEST                       9 bp    DNA     linear   "
+        "VRL 01-JAN-2000\n"
+        "DEFINITION  test record.\n"
+        "ACCESSION   TEST\n"
+        "VERSION     TEST.1\n"
+        "KEYWORDS    .\n"
+        "SOURCE      synthetic construct\n"
+        "  ORGANISM  synthetic construct\n"
+        "            other sequences; artificial sequences.\n"
+        "FEATURES             Location/Qualifiers\n"
+        "     CDS             1..9\n"
+        "                     /product=\"env polyprotein\"\n"
+        "                     /translation=\"MKV\"\n"
+        "ORIGIN\n"
+        "        1 atgaaagtg\n"
+        "//\n")
+    (tmp_path / "hiv2_env_nuccore.fasta").write_text(">x\nATGAAAGTG\n")
+    ref, cds, _ = dnds.hiv_inputs("hiv2", gb, str(tmp_path))
+    assert ref == "MKV"
+    assert cds == "ATGAAAGTG"
+
+
 def test_regression_spread_sampling_avoids_clonal_block(monkeypatch):
     def fake(endpoint, params):
         if params["retmax"] == 0:

@@ -10,6 +10,10 @@ Living task list for the hiv_research project. Update on every work session.
       49/104 cached sequences with messy labels, and equal-group weighting
       gives a 3-sequence group the same weight as subtype B's 23. A LANL-style
       curated set would make the balanced estimate trustworthy (blocker 13).
+- [ ] Group annotation for the HIV-2 Env set cached in `data/hiv_env_nt/`
+      (690 records): the dN/dS analysis pools all groups, and HIV-2 groups
+      A-H differ in pathogenesis. Fetch group labels (LANL or GenBank
+      isolate fields) before any group-stratified claim.
 - [ ] Re-run Track 3b on the post-2025 CATNAP release when LANL is back (latest
       archived: 2025-04-15, `tools/fetch_catnap.py --snapshot 2025`): repeat the
       pair and triple validations on measurements and bnAbs not used to fit, and

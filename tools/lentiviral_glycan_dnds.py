@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Codon-level dN/dS at N-glycosylation sequons in VMV and HIV-1 Env.
+"""Codon-level dN/dS at N-glycosylation sequons in VMV and HIV Env.
 
 For each virus, Env nucleotide sequences are mapped onto the reference Env
-protein (VMV KV1772, HIV-1 HXB2), keeping the codon at every aligned
-position. Codon pairs (reference codon vs query codon) are scored with the
+protein (VMV KV1772, HIV-1 HXB2, HIV-2 NC_001722), keeping the codon at
+every aligned position. Codon pairs (reference codon vs query codon) are scored with the
 Nei-Gojobori method (sites from each codon; differences averaged over
 shortest mutational paths), accumulating synonymous/nonsynonymous sites and
 differences per reference position. Positions are grouped into sequon
@@ -38,6 +38,9 @@ MIN_IDENTITY = 0.35
 CLUSTER_IDENTITY = 0.97
 MAX_BIN_EDGES = (0.35, 0.55, 0.75, 1.01)
 SEED = 0
+HIV_DIR = "data/hiv_env_nt"
+# (label, file prefix, reference GenBank file) per HIV type; HIV has no type 3
+HIV_INPUTS = (("HIV1", "hiv1", "hxb2.gb"), ("HIV2", "hiv2", "hiv2.gb"))
 PROTEIN_ALPHABET = set("ARNDCQEGHILKMFPSTWYV")
 STANDARD = CodonTable.standard_dna_table
 STOPS = set(STANDARD.stop_codons)
@@ -289,12 +292,22 @@ def permutation(stats, sequon_positions, rng, draws):
             "perm_p": round((exceed + 1) / (draws + 1), 4)}
 
 
+def is_env(feature):
+    """CDS of the env gene, by /gene or by /product (HIV-2 has no /gene)."""
+    if feature.type != "CDS":
+        return False
+    if feature.qualifiers.get("gene", [""])[:1] == ["env"]:
+        return True
+    return any(p.lower().startswith(("env", "envelope"))
+               for p in feature.qualifiers.get("product", []))
+
+
 def vmv_inputs():
     ref = None
     cds = None
     for rec in SeqIO.parse("data/vmv/vmv_refseq.gb", "genbank"):
         for f in rec.features:
-            if f.type == "CDS" and f.qualifiers.get("gene", [""])[0] == "env":
+            if is_env(f):
                 ref = f.qualifiers["translation"][0]
                 cds = str(f.extract(rec.seq))
     records = [(r.id, str(r.seq)) for r in
@@ -302,16 +315,31 @@ def vmv_inputs():
     return ref, cds, records
 
 
-def hiv_inputs():
-    rec = next(SeqIO.parse("data/hiv_env_nt/hxb2.gb", "genbank"))
+def hiv_inputs(prefix="hiv1", ref_path=os.path.join(HIV_DIR, "hxb2.gb"),
+               nt_dir=HIV_DIR):
+    rec = next(SeqIO.parse(ref_path, "genbank"))
     ref = cds = None
     for f in rec.features:
-        if f.type == "CDS" and f.qualifiers.get("gene", [""])[0] == "env":
+        if is_env(f):
             ref = f.qualifiers["translation"][0]
             cds = str(f.extract(rec.seq))
     records = [(r.id, str(r.seq)) for r in
-               SeqIO.parse("data/hiv_env_nt/hiv1_env_nuccore.fasta", "fasta")]
+               SeqIO.parse(os.path.join(nt_dir, prefix + "_env_nuccore.fasta"),
+                           "fasta")]
     return ref, cds, records
+
+
+def hiv_virus_inputs():
+    """(label, inputs) per HIV type whose cached reference exists."""
+    viruses = []
+    for name, prefix, ref_name in HIV_INPUTS:
+        ref_path = os.path.join(HIV_DIR, ref_name)
+        if not os.path.exists(ref_path):
+            print("%s skipped: missing %s (fetch it with "
+                  "tools/fetch_hiv_env_sequences.py)" % (name, ref_path))
+            continue
+        viruses.append((name, hiv_inputs(prefix, ref_path)))
+    return viruses
 
 
 def main():
@@ -324,9 +352,10 @@ def main():
     rng = random.Random(SEED)
     os.makedirs(args.out_dir, exist_ok=True)
 
+    viruses = [("VMV", vmv_inputs())] + hiv_virus_inputs()
+
     position_rows, group_rows = [], []
-    for name, (ref, cds, records) in (("VMV", vmv_inputs()),
-                                     ("HIV1", hiv_inputs())):
+    for name, (ref, cds, records) in viruses:
         ref_codons = ref_codons_from_cds(cds, ref)
         maps = []
         for rid, nt in records:

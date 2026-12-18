@@ -359,46 +359,53 @@ seed 0), and measures nucleotide 20-mer sharing. Outputs:
 ### 12.6 Codon-level selection at glycan sequons (measured, exploratory)
 
 `tools/lentiviral_glycan_dnds.py` maps Env nucleotide sequences (VMV:
-the nuccore set; HIV-1: 300 evenly sampled Env records fetched by
-`tools/fetch_hiv_env_sequences.py`) onto the reference Env protein,
+the nuccore set; HIV-1 and HIV-2: 1000 and 690 evenly sampled Env records
+fetched by `tools/fetch_hiv_env_sequences.py --hiv both`) onto each
+reference Env protein (VMV KV1772, HIV-1 HXB2, HIV-2 NC_001722),
 keeping codons, scores each reference/query codon pair with Nei-Gojobori
 (path-averaged differences), and accumulates pS and pN per reference
 position. Positions are split into sequon codons (N and S/T of N-X-S/T)
 and the rest, stratified by identity to the reference, and the group
-difference is tested by permutation with coverage-matched controls (500
+difference is tested by permutation with coverage-matched controls (1000
 draws). Outputs: `outputs/lentiviral_dnds_{positions,groups}.csv`.
 
 | virus | stratum | sequon omega | rest omega | delta (pN-pS) | permutation p |
 |-------|---------|--------------|------------|----------------|----------------|
-| VMV | all | 0.510 | 0.466 | +0.037 | 0.26 |
-| VMV | identity 0.35-0.55 | 0.618 | 0.523 | +0.087 | 0.11 |
-| VMV | identity 0.75-1.0 | 0.178 | 0.201 | -0.025 | 0.64 |
-| HIV-1 | all | 0.561 | 0.542 | -0.010 | 0.62 |
-| HIV-1 | identity 0.55-0.75 | 0.508 | 0.509 | -0.014 | 0.59 |
-| HIV-1 | identity 0.75-1.0 | 0.596 | 0.568 | -0.014 | 0.67 |
+| VMV | all | 0.510 | 0.466 | +0.037 | 0.25 |
+| VMV | identity 0.35-0.55 | 0.618 | 0.523 | +0.087 | 0.08 |
+| VMV | identity 0.75-1.0 | 0.178 | 0.201 | -0.025 | 0.63 |
+| HIV-1 | all | 0.424 | 0.497 | -0.066 | 0.94 |
+| HIV-1 | identity 0.55-0.75 | 0.370 | 0.461 | -0.086 | 0.92 |
+| HIV-1 | identity 0.75-1.0 | 0.506 | 0.545 | -0.038 | 0.88 |
+| HIV-2 | all | 0.304 | 0.318 | -0.035 | 0.69 |
+| HIV-2 | identity 0.55-0.75 | 0.373 | 0.340 | +0.020 | 0.43 |
+| HIV-2 | identity 0.75-1.0 | 0.269 | 0.302 | -0.054 | 0.80 |
 
 - Reading: glycan-site codons are under purifying selection
-  (omega well below 1) in both viruses, but no stratum shows a difference
-  from the rest of Env that survives (minimum p 0.11, VMV low-identity
-  stratum). The aggregate test of "sequons evolve under a different
-  selection regime" is negative in both viruses. The HIV-1 0.35-0.55
-  stratum has 2 usable sequon positions and is not interpretable.
-- Limits: Nei-Gojobori saturates at high divergence (pS 0.7-0.8 in the
-  low-identity strata), positions mix different pairwise distances, and
-  the aggregate averages over 58-62 sequon codons - positive selection at
+  (omega well below 1) in all three viruses, but no stratum shows a
+  difference from the rest of Env that survives (minimum p 0.08, VMV
+  low-identity stratum). The aggregate test of "sequons evolve under a
+  different selection regime" is negative in HIV-1, HIV-2 and VMV. The
+  0.35-0.55 stratum has too little coverage to be interpretable (no
+  position passes the coverage floor).
+- Limits: Nei-Gojobori saturates at high divergence (pS up to ~0.8 in the
+  lowest-identity strata), positions mix different pairwise distances, and
+  the aggregate averages over 47-62 sequon codons - positive selection at
   individual codons would be diluted. Absence of an aggregate difference
   does not exclude site-level selection.
 - Site level (FEL-like): per position, a one-sided binomial test of
   nonsynonymous excess over the omega=1 expectation, using only
   single-difference codon pairs (integer counts) and BH q across
   positions. VMV: **0 of 833** positions significant (q<0.05) - no
-  positive selection is detected anywhere in Env. HIV-1: 53 of 636, of
-  which 7 are sequon codons versus 4.0 expected (hypergeometric P 0.162).
-  Positive selection is detectable in HIV-1 Env but is not enriched at
-  glycan codons; VMV shows none at all. Together with §12.5 this makes
-  H10 not decidable with sequence data: the prediction of entry-constrained
-  glycan conservation is not distinguishable from glycan maintenance under
-  the glycan shield by these statistics.
+  positive selection is detected anywhere in Env. HIV-1: 124 of 769, of
+  which 12 are sequon codons versus 9.8 expected (hypergeometric P 0.27).
+  HIV-2: 85 of 749, of which 1 is a sequon codon versus 5.3 expected - no
+  enrichment (P 0.997), if anything a deficit. Positive selection is
+  detectable in HIV-1 and HIV-2 Env but is not enriched at glycan codons;
+  VMV shows none at all. Together with §12.5 this makes H10 not decidable
+  with sequence data: the prediction of entry-constrained glycan
+  conservation is not distinguishable from glycan maintenance under the
+  glycan shield by these statistics.
 
 ### 12.5 Glycan sequon co-preservation (measured, exploratory)
 
