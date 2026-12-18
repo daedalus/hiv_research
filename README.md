@@ -385,7 +385,10 @@ is unchanged and the held-out validations improve (`--class-table`).
 Measured cocktails (43 regimens with all components in the panel) match the
 union of their components on 97.2% of strains, validating the model's core
 assumption; the class matrix does not predict their deviation from
-independence (rho +0.11, p 0.47; power 0.42) - `tools/bnab_regimen_validation.py`. The exact minimum cover is also known: no
+independence (rho +0.11, p 0.47; power 0.42) - `tools/bnab_regimen_validation.py`.
+Replicate IC50s straddle the 10 ug/mL cutoff in 6.3% of the 21,896 multiply
+measured pairs (within-pair log SD 90th pct 0.94), so a single-assay hit call
+carries a ~6% flip rate (`tools/catnap_replicate_noise.py`). The exact minimum cover is also known: no
 2-bnAb cocktail covers all 253 well-measured strains and exactly 940 3-bnAb
 cocktails do (e.g. 10-1074+10E8+PG16; 1,076 on the 2020 release, 376 shared by
 name) - `tools/bnab_exact_covers.py` - so the durability winners are not
@@ -511,7 +514,7 @@ model-checks its invariants with TLC.
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 92 experimental hypotheses (120 ledger rows; the rest are
+  exploratory: 93 experimental hypotheses (121 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they
