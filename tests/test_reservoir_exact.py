@@ -275,3 +275,22 @@ def test_lognormal_cure_threshold_inverts_the_rounded_probability(monkeypatch):
     assert rex.rounded_extinction(100.0, 0.7, q) == pytest.approx(0.5, abs=0.01)
     # the fixed-N formula ignores the spread and lands on a different rate
     assert rate != pytest.approx(rex.rm.cure_threshold_rate(100.0, days))
+
+
+# ------------------------------------- pre-registered master-equation oracle
+def test_mixture_weights_sum_and_degenerate_case():
+    w_l, w_v, tail_l, tail_v = rex.mixture_weights(2.0, 0.0, 1.0, 6, 12)
+    assert w_l[2] == pytest.approx(1.0) and tail_l == 0.0
+    assert w_v.sum() + tail_v == pytest.approx(1.0)
+    w_l, _, tail_l, _ = rex.mixture_weights(2.0, 0.7, 1.0, 6, 12)
+    assert w_l.sum() + tail_l == pytest.approx(1.0)
+
+
+def test_master_extinction_monotone_and_certain_at_zero():
+    P = rm.Params(**rex.ORACLE_PARAMS)
+    T = P.lam / P.dT
+    M = rex.master_extinction(P, T, 20.0)
+    assert M.shape == (rex.ORACLE_CAP[0] + 1, rex.ORACLE_CAP[2] + 1)
+    assert np.all(np.diff(M[:, 0]) <= 1e-12)     # more cells, less extinction
+    M0 = rex.master_extinction(P, T, 20.0, i0=0)
+    assert M0[0, 0] == pytest.approx(1.0, abs=1e-9)  # starting absorbed

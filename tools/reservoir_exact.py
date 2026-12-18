@@ -300,6 +300,113 @@ def cure_threshold_check(N: float = THRESHOLD_N, days: float = rm.CURE_DAYS,
     return rows
 
 
+# Pre-registered master-equation oracle: exact extinction for a small state,
+# mixed over the SSA's rounded-lognormal L and Poisson V. Acceptance is fixed
+# here before the run: |SSA - oracle| <= 0.02 at 5000 SSA reps, and the
+# truncation bound must be <= 0.005.
+ORACLE_MEAN_L = 2.0
+ORACLE_SIGMA = 0.7
+ORACLE_I0, ORACLE_V_MEAN = 1, 1.0
+ORACLE_DAYS = 20.0
+ORACLE_CAP = (6, 4, 12)      # L, I, V truncation
+ORACLE_REPS = 5000
+ORACLE_ABS_ERROR = 0.02
+ORACLE_MAX_TAIL = 0.005
+ORACLE_PARAMS = dict(p=5.0, c=10.0, art=0.995)
+
+
+def _master_rates(P, T, l, i, v):
+    beta = (1.0 - P.art) * P.k * T
+    return {"inf": beta * v, "ld": (P.deltaL + P.edit) * l,
+            "li": (1.0 - P.lock) * (P.r + P.lra) * l,
+            "id": (P.deltaI + P.kill_boost + P.edit + P.ab_kill) * i,
+            "iv": P.p * i, "vc": P.c * v}
+
+
+def master_extinction(P, T, days: float, cap=ORACLE_CAP,
+                      i0: int = ORACLE_I0) -> np.ndarray:
+    """Exact P(extinct by days), shape (L, V) = (cap[0]+1, cap[2]+1), I=i0.
+
+    Solves the truncated master equation directly - no product form, no
+    sampling. Mass that leaks past ``cap`` is dropped; the caller bounds it.
+    """
+    import itertools
+
+    from scipy.sparse import lil_matrix
+    from scipy.sparse.linalg import expm_multiply
+
+    states = list(itertools.product(range(cap[0] + 1), range(cap[1] + 1),
+                                    range(cap[2] + 1)))
+    index = {st: n for n, st in enumerate(states)}
+    Q = lil_matrix((len(states), len(states)))
+    for st, col in index.items():
+        if st == (0, 0, 0):
+            continue
+        l, i, v = st
+        rates = _master_rates(P, T, l, i, v)
+        Q[col, col] = -sum(rates.values())
+        moves = [((l - 1, i, v), rates["ld"]), ((l - 1, i + 1, v), rates["li"]),
+                 ((l, i - 1, v), rates["id"]), ((l, i, v + 1), rates["iv"]),
+                 ((l, i, v - 1), rates["vc"]),
+                 ((l + 1, i, v), rates["inf"] * P.alpha),
+                 ((l, i + 1, v), rates["inf"] * (1 - P.alpha))]
+        for target, rate in moves:
+            if rate <= 0:
+                continue
+            if target in index:
+                Q[index[target], col] += rate
+            else:
+                Q[col, col] -= rate
+    starts = [index[(l, int(i0), v)] for v in range(cap[2] + 1)
+              for l in range(cap[0] + 1)]
+    E = np.zeros((len(states), len(starts)))
+    for k, st in enumerate(starts):
+        E[st, k] = 1.0
+    out = expm_multiply(Q.tocsr() * days, E)[index[(0, 0, 0)], :]
+    return out.reshape(cap[2] + 1, cap[0] + 1).T
+
+
+def mixture_weights(mean_l: float, sigma: float, v_mean: float,
+                    cap_l: int, cap_v: int) -> tuple[np.ndarray, np.ndarray, float, float]:
+    """(P(round(L)=l), P(Poisson(v_mean)=v), L tail, V tail)."""
+    from scipy.stats import lognorm as lognorm_dist, poisson
+
+    mu = math.log(mean_l) - 0.5 * sigma * sigma
+    scale = math.exp(mu)
+    if sigma <= 0:   # degenerate: all mass on the rounded mean
+        w_l = np.zeros(cap_l + 1)
+        w_l[min(int(round(mean_l)), cap_l)] = 1.0
+        cdf = np.concatenate([[0.0], np.cumsum(w_l)])
+    else:
+        edges = np.arange(cap_l + 1) - 0.5
+        cdf = lognorm_dist.cdf(np.maximum(edges, 0.0), s=sigma, scale=scale)
+        cdf = np.concatenate([[0.0], cdf[1:],
+                              [lognorm_dist.cdf(cap_l + 0.5, s=sigma, scale=scale)]])
+        w_l = np.diff(cdf)
+    w_v = poisson.pmf(np.arange(cap_v + 1), v_mean)
+    return w_l, w_v, float(1.0 - cdf[-1]), float(1.0 - w_v.sum())
+
+
+def oracle_check(reps: int = ORACLE_REPS, seed: int = SEED) -> dict:
+    """Pre-registered comparison of the SSA with the master-equation mixture."""
+    P = rm.Params(**ORACLE_PARAMS)
+    T = P.lam / P.dT
+    M = master_extinction(P, T, ORACLE_DAYS)
+    w_l, w_v, tail_l, tail_v = mixture_weights(
+        ORACLE_MEAN_L, ORACLE_SIGMA, ORACLE_V_MEAN, ORACLE_CAP[0], ORACLE_CAP[2])
+    oracle = float(w_l @ M @ w_v)
+    tail = float(tail_l * float(M[-1] @ w_v) + tail_v)
+    ssa = rm.stochastic_extinction(
+        P, (T, ORACLE_MEAN_L, float(ORACLE_I0), ORACLE_V_MEAN), ORACLE_DAYS,
+        n_rep=reps, seed=seed, reservoir_sigma=ORACLE_SIGMA)
+    w_lo, w_hi = stats.wilson_ci(ssa["p_extinct"] * reps, reps)
+    return {"oracle": oracle, "tail_bound": tail, "ssa_p": ssa["p_extinct"],
+            "wilson_lo": w_lo, "wilson_hi": w_hi,
+            "abs_error": abs(ssa["p_extinct"] - oracle),
+            "accepted": bool(abs(ssa["p_extinct"] - oracle) <= ORACLE_ABS_ERROR
+                             and tail <= ORACLE_MAX_TAIL)}
+
+
 def _write_csv(name: str, rows: list[dict]) -> str:
     import csv
 
@@ -383,6 +490,15 @@ def main() -> None:
           f"{threshold_rows[0]['holds_50pct']}")
     thr_path = _write_csv("reservoir_threshold_check.csv", threshold_rows)
     print(f"wrote {thr_path}")
+
+    print("\nPre-registered master-equation oracle (|SSA - oracle| <= 0.02, 5000 reps):")
+    oracle = oracle_check()
+    print(f"  oracle={oracle['oracle']:.4f} tail_bound={oracle['tail_bound']:.2e} "
+          f"SSA {oracle['ssa_p']:.4f} Wilson [{oracle['wilson_lo']:.4f}, "
+          f"{oracle['wilson_hi']:.4f}] |error|={oracle['abs_error']:.4f} "
+          f"accepted={oracle['accepted']}")
+    oracle_path = _write_csv("reservoir_oracle_check.csv", [oracle])
+    print(f"wrote {oracle_path}")
 
     path = _write_csv("reservoir_exact.csv", val + scen)
     print(f"\nwrote {path}")
