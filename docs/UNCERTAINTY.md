@@ -64,9 +64,9 @@ Contact cutoff (structure.CONTACT_CUT), fold and hypergeometric p:
   variants keep OR > 1 with CIs excluding 1 under every cutoff.
 - Exposure AUC: **not established** - every CI includes 0.5.
 - Conservation anti-correlation: **robust** - every CI lies below 0.5.
-- Multiplicity: HYPOTHESES.csv holds 87 experimental hypotheses (115 ledger
-  rows, all exploratory); the global-family contact p (0.0019) times 86 is
-  about 0.16. The result is provisional, not confirmed: it is exploratory and
+- Multiplicity: HYPOTHESES.csv holds 88 experimental hypotheses (116 ledger
+  rows, all exploratory); the global-family contact p (0.0019) times 88 is
+  about 0.17. The result is provisional, not confirmed: it is exploratory and
   has no independent replication.
 - Not quantified here: one crystal structure (gp120 core), two labelled
   bnAbs, and a positive-set selection that was data-driven.

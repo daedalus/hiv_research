@@ -24,6 +24,7 @@ Usage:
     python tools/bnab_real_panel.py [--permutations 10000] [--seed 0]
         [--panel data/catnap/panel_matrix.csv] [--out-prefix bnab_real]
         [--fit-panel data/catnap/panel_matrix.csv]
+        [--class-table data/catnap/valance.txt]
 
 Outputs:
     outputs/<prefix>_pairs.csv, outputs/<prefix>_classes.csv,
@@ -61,6 +62,48 @@ CLASS_PATTERNS = (
     (r"silent face", "silent face"),
     (r"gp41-gp41", "gp41 interface"),
 )
+
+
+# VALANCE (Zenodo 21781830) curates an epitope label per antibody-virus row.
+# It is an independent annotation of the same bnAbs, so it can re-test the
+# class structure without the regex mapping above.
+VALANCE_EPITOPE_MAP = {
+    "GP120_CD4BS": "CD4bs",
+    "GP120_V2": "V2 apex",
+    "GP120_V3": "V3 glycan",
+    "GP41_MPER": "MPER",
+    "FUSION_PEPTIDE": "fusion/interface",
+    "GP41_FUSION": "fusion/interface",
+    "GP41-GP120_INTERFACE": "fusion/interface",
+    "GP41-GP41_INTERFACE": "gp41 interface",
+    "GP120_CD4I": "CD4i",
+    "GP120_SILENT": "silent face",
+}
+
+
+def valance_classes(path: str) -> dict[str, str]:
+    """bnAb -> coarse class from VALANCE's curated epitope column.
+
+    A class is kept only when it has a strict majority across the antibody's
+    rows; ties and labels outside the map are dropped, matching the regex rule.
+    """
+    import collections
+
+    import pandas as pd
+
+    table = pd.read_csv(path, sep="\t", usecols=["Antibody", "epitope"], dtype=str)
+    counts: dict[str, collections.Counter] = {}
+    for ab, label in zip(table["Antibody"], table["epitope"].fillna("")):
+        for part in label.split(";"):
+            mapped = VALANCE_EPITOPE_MAP.get(part.strip())
+            if mapped:
+                counts.setdefault(ab, collections.Counter())[mapped] += 1
+    out = {}
+    for ab, counter in counts.items():
+        (first, n_first), *rest = counter.most_common()
+        if not rest or n_first > rest[0][1]:
+            out[ab] = first
+    return out
 
 
 def coarse_class(binding_type: str) -> str | None:
@@ -451,9 +494,15 @@ def _write_csv(name: str, rows: list[dict]) -> None:
 
 
 def run(permutations: int = N_PERM, seed: int = SEED, panel_path: str = PANEL_PATH,
-        out_prefix: str = "bnab_real", fit_panel_path: str | None = None) -> None:
+        out_prefix: str = "bnab_real", fit_panel_path: str | None = None,
+        class_tsv: str | None = None) -> None:
     paths.ensure_dir(paths.OUT)
     panel = load_panel(panel_path)
+    if class_tsv:
+        # replace the regex classes by an independent curated annotation
+        curated = valance_classes(class_tsv)
+        panel = Panel(panel.bnabs, [curated.get(ab, "") for ab in panel.bnabs],
+                      panel.strains, panel.ic50, panel.strain_epitopes)
     rows = pair_rows(panel)
     if not rows:
         raise RuntimeError("no comparable pairs - is the CATNAP matrix complete?")
@@ -674,9 +723,12 @@ def main() -> None:
                     help="prefix for outputs/bnab_real_*.csv")
     ap.add_argument("--fit-panel", default=None,
                     help="panel whose class means score this panel's unseen pairs")
+    ap.add_argument("--class-table", default=None,
+                    help="VALANCE-style TSV with Antibody and epitope columns")
     args = ap.parse_args()
     run(permutations=args.permutations, seed=args.seed, panel_path=args.panel,
-        out_prefix=args.out_prefix, fit_panel_path=args.fit_panel)
+        out_prefix=args.out_prefix, fit_panel_path=args.fit_panel,
+        class_tsv=args.class_table)
 
 
 if __name__ == "__main__":

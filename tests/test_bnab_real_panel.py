@@ -196,6 +196,19 @@ def test_triple_rows_smoke():
     assert np.isfinite(rows[0]["excess_test"])
 
 
+def test_valance_classes_majority_and_ties(tmp_path):
+    path = tmp_path / "valance.tsv"
+    path.write_text("Antibody\tepitope\tVirus\n"
+                    "A1\tGP120_CD4BS\tv1\n"
+                    "A1\tGP120_CD4BS\tv2\n"
+                    "A2\tGP120_V3\tv1\n"
+                    "A2\tGP120_V3;GP120_GLYCANS\tv2\n"
+                    "A3\tGP120_V2\tv1\n"
+                    "A3\tGP120_V3\tv2\n")
+    # A3 is a tie and is dropped; the unmapped glycan label is ignored
+    assert br.valance_classes(str(path)) == {"A1": "CD4bs", "A2": "V3 glycan"}
+
+
 def test_external_pair_scores_uses_only_unseen_pairs():
     fit = bc.Panel(["A1", "A2"], ["gp120 CD4bs", "gp120 CD4bs"],
                    [f"s{i}" for i in range(6)],
