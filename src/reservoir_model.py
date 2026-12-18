@@ -783,7 +783,8 @@ def stochastic_extinction(P: Params, y0, days: float, n_rep: int = EXTINCTION_RE
             return {"p_extinct": 0.0, "ci_lo": 0.0, "ci_hi": float(max(bounds)),
                     "p_upper": float(max(bounds)), "method": "bound",
                     "mean_latent_end": float("nan"),
-                    "median_extinction_day": float("nan")}
+                    "median_extinction_day": float("nan"),
+                    "q25_day": float("nan"), "q75_day": float("nan")}
 
     extinct = np.zeros(n_rep, dtype=bool)
     latent_end = np.zeros(n_rep)
@@ -799,7 +800,9 @@ def stochastic_extinction(P: Params, y0, days: float, n_rep: int = EXTINCTION_RE
     return {"p_extinct": float(extinct.mean()), "ci_lo": lo, "ci_hi": hi,
             "p_upper": 1.0, "method": "ssa",
             "mean_latent_end": float(latent_end.mean()),
-            "median_extinction_day": float(np.median(times)) if times else float("nan")}
+            "median_extinction_day": float(np.median(times)) if times else float("nan"),
+            "q25_day": float(np.percentile(times, 25)) if times else float("nan"),
+            "q75_day": float(np.percentile(times, 75)) if times else float("nan")}
 
 
 def extinction_table(n_rep: int = EXTINCTION_REPS,

@@ -318,3 +318,30 @@ def test_regression_spread_sampling_avoids_clonal_block(monkeypatch):
     # must reach the far end of the result set
     assert max(ids) >= 800
     assert len({i // 100 for i in ids}) >= 5
+
+
+def test_hiv2_ref_reads_env_polyprotein_without_gene(tmp_path):
+    # NC_001722 annotates Env by product only; the tool used to require /gene
+    gb = tmp_path / "hiv2.gb"
+    gb.write_text(
+        "LOCUS       TEST                       9 bp    DNA     linear   "
+        "VRL 01-JAN-2000\n"
+        "DEFINITION  test record.\n"
+        "ACCESSION   TEST\n"
+        "VERSION     TEST.1\n"
+        "KEYWORDS    .\n"
+        "SOURCE      synthetic construct\n"
+        "  ORGANISM  synthetic construct\n"
+        "            other sequences; artificial sequences.\n"
+        "FEATURES             Location/Qualifiers\n"
+        "     CDS             1..9\n"
+        "                     /product=\"env polyprotein\"\n"
+        "                     /translation=\"MKV\"\n"
+        "ORIGIN\n"
+        "        1 atgaaagtg\n"
+        "//\n")
+    assert glycan.hiv2_ref(str(gb)) == "MKV"
+    empty = tmp_path / "empty.gb"
+    empty.write_text("")
+    with pytest.raises(SystemExit):
+        glycan.hiv2_ref(str(empty))

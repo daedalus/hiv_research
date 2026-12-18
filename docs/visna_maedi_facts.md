@@ -416,7 +416,7 @@ draws). Outputs: `outputs/lentiviral_dnds_{positions,groups}.csv`.
 ### 12.5 Glycan sequon co-preservation (measured, exploratory)
 
 `tools/vmv_glycan_constraint.py` maps every Env sequence onto its
-reference (VMV KV1772, HIV-1 HXB2), clusters sequences at 97% identity
+reference (VMV KV1772, HIV-1 HXB2, HIV-2 NC_001722), clusters sequences at 97% identity
 and, for each reference N-glycosylation sequon (N at p, S/T at p+2) with
 coverage >= 10, measures how often N(p) and S/T(p+2) are kept *jointly*
 versus the product of their per-position frequencies. A seeded
@@ -434,12 +434,18 @@ the excess. Outputs: `outputs/vmv_glycan_{summary,sequons}.csv`.
 | HIV-1 | identity 0.35-0.55 | 16 | 31 | +0.030 | <0.0002 |
 | HIV-1 | identity 0.55-0.75 | 23 | 31 | +0.042 | <0.0002 |
 | HIV-1 | identity 0.75-1.0 | 57 | 31 | +0.033 | <0.0002 |
+| HIV-2 | all | 603 | 25 | +0.043 | <0.0002 |
+| HIV-2 | clustered 97% | 345 | 25 | +0.043 | <0.0002 |
+| HIV-2 | identity 0.55-0.75 | 100 | 22 | +0.056 | <0.0002 |
+| HIV-2 | identity 0.75-1.0 | 239 | 25 | +0.038 | <0.0002 |
 
 - Reading: for VMV the pooled excess does **not** survive stratification
   by identity to the reference - it is zero within both strata, and the
   pooled value is a mixture of low-identity fragments (median identity to
   KV1772 is 0.38) with near-identical clones. For HIV-1 the excess is
-  small but stable across all strata.
+  small but stable across all strata, and HIV-2 behaves like HIV-1
+  (+0.043 pooled, +0.038 to +0.056 across strata): both HIV types
+  co-preserve sequons above independence, VMV does not.
 - Limits: the permutation treats sequons as independent and does not
   remove phylogenetic correlation, so the p-values are optimistic; it
   tests co-occurrence given per-position frequencies, not whether
