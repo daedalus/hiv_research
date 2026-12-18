@@ -34,6 +34,16 @@ from .lib import env, paths, plotting, stats, structure
 PDB_DIR = os.path.join(paths.DATA, "complexes")
 
 
+def is_contact(hxb2_pos: int, contacts0: set[int]) -> int:
+    """1 when a 1-based HxB2 position is a contact (0-based structure index).
+
+    Structure contacts are 0-based HxB2 indices while hxb2_pos is 1-based:
+    a contact at index 5 is position 6. Comparing p with the 0-based set is
+    the off-by-one that `tests/test_units.py` pins as a regression.
+    """
+    return int((hxb2_pos - 1) in contacts0)
+
+
 def rcsb_search(query: str, rows: int) -> list[str]:
     cache = os.path.join(paths.DATA, "pdb_ids.txt")
     if os.path.exists(cache):
@@ -98,7 +108,8 @@ def run(n_structures: int = 16,
 
     # join with vulnerability table
     vuln = env.load_vulnerability_table()
-    vuln["is_contact"] = vuln["hxb2_pos"].apply(lambda p: int((p - 1) in contact_count))
+    vuln["is_contact"] = vuln["hxb2_pos"].apply(
+        lambda p: is_contact(p, contact_count))
     # fair universe: exposure and robustness both defined
     uni = vuln.dropna(subset=["rel_sasa", "cluster_robustness"]).copy()
     y = uni["is_contact"].to_numpy()

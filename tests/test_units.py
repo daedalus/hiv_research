@@ -20,6 +20,7 @@ from src import hiv_fusion_detect as hfd
 from src import main as cli
 from src import reservoir_model as rm
 from src import stratified_model as sm
+from src import validate_epitopes as vep
 from src import vulnerability_model as vm
 from src.lib import align, design, dms, env, io, modeling, stats, structure
 
@@ -551,6 +552,32 @@ def test_dedup_by_identity_collapses_near_duplicates():
 
 
 # ---------------------------------------------------------------- Track 1c
+def test_is_contact_shifts_from_zero_based():
+    # a contact at 0-based index 3 is HxB2 position 4, never position 3
+    assert vep.is_contact(4, {3}) == 1
+    assert vep.is_contact(3, {3}) == 0
+    assert vep.is_contact(1, {0}) == 1
+    assert vep.is_contact(1, set()) == 0
+
+
+def test_fair_universe_excludes_missing_values(tmp_path, monkeypatch):
+    import pandas as pd
+    rng = np.random.default_rng(31)
+    monkeypatch.setattr(env.paths, "OUT", str(tmp_path))
+    for _ in range(50):
+        n = int(rng.integers(1, 16))
+        df = pd.DataFrame({
+            "hxb2_pos": list(range(1, n + 1)),
+            "rel_sasa": [rng.choice([float("nan"), rng.random()]) for _ in range(n)],
+            "cluster_robustness": [rng.choice([float("nan"), rng.random()]) for _ in range(n)],
+        })
+        df.to_csv(tmp_path / "env_vulnerability.csv", index=False)
+        got = set(env.load_fair_universe()["hxb2_pos"])
+        want = {int(p) for p, s, r in zip(df["hxb2_pos"], df["rel_sasa"],
+                                         df["cluster_robustness"])
+                if not (np.isnan(s) or np.isnan(r))}
+        assert got == want
+
 def test_auc_perfect_and_reversed():
     y = np.array([1, 1, 0, 0])
     assert stats.rank_auc(np.array([3.0, 2.0, 1.0, 0.0]), y) == 1.0

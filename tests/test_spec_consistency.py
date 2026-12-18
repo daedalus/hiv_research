@@ -31,7 +31,7 @@ import pandas as pd
 from src import bnab_coverage as bc
 from src import env_vulnerability as ev
 from src import dms_validation as dv
-from src.lib import align, io, stats
+from src.lib import align, env, io, paths, stats
 
 
 def spec_semantics(strains, antibodies, N, cls, combo):
@@ -587,3 +587,45 @@ def test_cigar_sam_accounting_on_real_data():
             assert aligned <= len(fields[9])
             checked += 1
     assert checked > 0
+
+
+# ---------------------------------------------------------------- fair universe
+def spec_label_set(contacts0):
+    """Transcription of FairUniverse.tla's LabelSet: the +1 image."""
+    return {c + 1 for c in contacts0}
+
+
+def spec_universe(pos, has_exposure, has_robust):
+    """Transcription of UniverseOf: positions measured for both."""
+    return {p for p in pos if p in has_exposure and p in has_robust}
+
+
+def test_contact_labels_match_spec():
+    """is_contact equals the spec's +1 label image restricted to positions."""
+    from src import validate_epitopes as vep
+    rng = random.Random(31)
+    for _ in range(100):
+        contacts = set(rng.sample(range(0, 20), rng.randint(0, 6)))
+        pos = set(range(1, rng.randint(1, 25)))
+        got = {p for p in pos if vep.is_contact(p, contacts)}
+        assert got == spec_label_set(contacts) & pos
+
+
+def test_fair_universe_matches_spec_transcription(tmp_path, monkeypatch):
+    """env.load_fair_universe equals the spec's intersection transcription."""
+    import pandas as pd
+    rng = random.Random(37)
+    monkeypatch.setattr(paths, "OUT", str(tmp_path))
+    for _ in range(50):
+        n = rng.randint(1, 15)
+        df = pd.DataFrame({
+            "hxb2_pos": list(range(1, n + 1)),
+            "rel_sasa": [rng.choice([float("nan"), rng.random()]) for _ in range(n)],
+            "cluster_robustness": [rng.choice([float("nan"), rng.random()]) for _ in range(n)],
+        })
+        df.to_csv(tmp_path / "env_vulnerability.csv", index=False)
+        pos = set(df["hxb2_pos"])
+        exposure = {p for p, v in zip(df["hxb2_pos"], df["rel_sasa"]) if not np.isnan(v)}
+        robust = {p for p, v in zip(df["hxb2_pos"], df["cluster_robustness"]) if not np.isnan(v)}
+        got = set(env.load_fair_universe()["hxb2_pos"])
+        assert got == spec_universe(pos, exposure, robust)

@@ -45,6 +45,11 @@ Living task list for the hiv_research project. Update on every work session.
       needs branch and bound with a durability upper bound; only then can the
       saturation point of the durability curve be certified.
 ## Done
+- [x] **Track 1c fair universe formalized.** `formal/FairUniverse.tla`: the
+      +1 label image of the 0-based contacts, the dropna universe as an
+      intersection; I1-I5. `FairUniversePanel` TLC green; differential test
+      vs `is_contact` (now a pure function) and `env.load_fair_universe`. No
+      new bug.
 - [x] **Track 5 CIGAR walk formalized.** `formal/CigarWalk.tla`: query/reference
       counters as a state machine over the ops; I1 bound, I2/I3 prefix-sum
       exactness, I4 aligned + soft clips = len(SEQ). `CigarWalkPanel` TLC
