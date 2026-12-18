@@ -15,7 +15,10 @@ gp160 = next(s for rid, s in io.read_fasta("data/hxb2/hxb2_cds_aa.fasta")
 aligner = align.make_aligner()
 panel = bc.load_matrix("data/catnap/panel_matrix.csv")
 measured = ~np.isnan(panel.ic50)
-resistant = measured & (panel.ic50 > bc.THRESHOLD)
+# IC50 == THRESHOLD is not a hit (bnab_coverage.hit is "<"), so it is
+# resistant: "> THRESHOLD" misread the bound-censored cells stored exactly at
+# the cutoff (1,937 of 99,058).
+resistant = measured & (panel.ic50 >= bc.THRESHOLD)
 n_meas = measured.sum(axis=0)
 breadth = np.where(n_meas > 0, resistant.sum(axis=0) / np.maximum(n_meas, 1), np.nan)
 strain_breadth = {s: breadth[k] for k, s in enumerate(panel.strains)
