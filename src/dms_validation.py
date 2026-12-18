@@ -32,6 +32,23 @@ import pandas as pd
 from .lib import dms, env, paths, plotting, stats
 
 
+def labels_quartile(series: pd.Series, high: bool) -> pd.Series:
+    """Top (high) or bottom quartile labels; NaN where the value is missing.
+
+    The threshold is the pandas quantile of the present values and the
+    comparison is inclusive (>= high, <= low), so ties at it all count.
+    Missing values stay NaN: a position without a measurement is not a
+    negative example.
+    """
+    present = series.dropna()
+    lab = pd.Series(np.nan, index=series.index)
+    if present.empty:
+        return lab
+    q = present.quantile(0.75 if high else 0.25)
+    lab[present.index] = (present >= q if high else present <= q).astype(float)
+    return lab
+
+
 def run() -> None:
     paths.ensure_dir(paths.OUT)
     repo_paths = dms.ensure_repos()
@@ -48,16 +65,6 @@ def run() -> None:
         pd.DataFrame({"escape_max": esc.max(axis=1), "escape_mean": esc.mean(axis=1)}),
         how="left")
     N = len(U)
-
-    def labels_quartile(series: pd.Series, high: bool) -> pd.Series:
-        s = series.dropna()
-        q = s.quantile(0.75 if high else 0.25)
-        lab = pd.Series(np.nan, index=U.index)
-        if high:
-            lab[series.index] = (series >= q).astype(float)
-        else:
-            lab[series.index] = (series <= q).astype(float)
-        return lab
 
     signals = ["frac_identical", "cluster_robustness", "rel_sasa", "score"]
     tests = {
@@ -82,10 +89,9 @@ def run() -> None:
     per_ab = []
     for ab in esc.columns:
         s = U.index.map(esc[ab])
-        lab = pd.Series(s, index=U.index)
-        q = lab.dropna().quantile(0.75)
+        lab = labels_quartile(pd.Series(s, index=U.index), high=True)
         mask = lab.notna()
-        y = (lab[mask] >= q).to_numpy().astype(int)
+        y = lab[mask].to_numpy().astype(int)
         if y.sum() == 0:
             continue
         per_ab.append({"antibody": ab, "n_pos": int(y.sum()),

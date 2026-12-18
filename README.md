@@ -202,11 +202,11 @@ needed to tell them apart.
 
 **Track 1e - DMS validation (a decomposition, not a rescue).** Uses BF520 Env
 deep mutational scanning: per-position functional effects on entry and averaged
-escape for 7 antibodies. Against the 610 mapped positions, the shortlist is
-uninformative: score AUC 0.50 for mutation-intolerant positions and 0.50 for
-escape-hot positions. The decomposition explains why: conservation alone mildly
+escape for 7 antibodies. Against the 595 positions with a mutation-tolerance measurement (596 for
+escape), the shortlist is uninformative: score AUC 0.49 for mutation-intolerant
+positions and 0.49 for escape-hot positions. The decomposition explains why: conservation alone mildly
 predicts mutation intolerance (AUC 0.54) while exposure predicts the opposite
-(0.42 - buried residues are the intolerant ones), so the product cancels both
+(0.41 - buried residues are the intolerant ones), so the product cancels both
 signals. The fix is a stratified model, not a tuned product. Antibody-specific
 contacts from Env-Fab structures do not rescue it either: across 6 antibodies
 the contact footprint scores AUC 0.503 against escape-hot positions
@@ -530,7 +530,7 @@ model-checks its invariants with TLC.
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 99 experimental hypotheses (127 ledger rows; the rest are
+  exploratory: 100 experimental hypotheses (128 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they

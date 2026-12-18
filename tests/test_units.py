@@ -14,6 +14,7 @@ from scipy.stats import chi2, fisher_exact, hypergeom
 from src import bnab_coverage as bc
 from src import env_conservation as ec
 from src import env_vulnerability as ev
+from src import dms_validation as dv
 from src import escape_validation as esv
 from src import hiv_fusion_detect as hfd
 from src import main as cli
@@ -668,6 +669,35 @@ def test_matched_hits_counts_every_draw():
 
 
 # ---------------------------------------------------------------- Track 1e
+def test_quartile_labels_keep_missing_values_nan():
+    """Regression: missing values were labelled 0 and entered the AUC as negatives."""
+    import pandas as pd
+    s = pd.Series([1.0, float("nan"), 3.0, 4.0])
+    high = dv.labels_quartile(s, high=True)
+    assert high.isna().tolist() == [False, True, False, False]
+    assert high.dropna().tolist() == [0.0, 0.0, 1.0]  # q75 = 3.5
+
+
+def test_quartile_labels_threshold_is_inclusive():
+    import pandas as pd
+    s = pd.Series([1.0, 2.0, 3.0, 4.0])
+    # q75 = 3.25 -> only 4; q25 = 1.75 -> only 1
+    assert dv.labels_quartile(s, high=True).tolist() == [0.0, 0.0, 0.0, 1.0]
+    assert dv.labels_quartile(s, high=False).tolist() == [1.0, 0.0, 0.0, 0.0]
+    # ties at the threshold all count (inclusive >=)
+    t = pd.Series([1.0, 2.0, 2.0, 2.0])
+    assert dv.labels_quartile(t, high=True).sum() == 3  # q75 = 2.0
+
+
+def test_quartile_labels_constant_empty_and_all_nan():
+    import pandas as pd
+    c = pd.Series([5.0, 5.0, 5.0])
+    assert dv.labels_quartile(c, high=True).tolist() == [1.0, 1.0, 1.0]
+    assert dv.labels_quartile(c, high=False).tolist() == [1.0, 1.0, 1.0]
+    assert dv.labels_quartile(pd.Series([], dtype=float), high=True).empty
+    assert dv.labels_quartile(
+        pd.Series([float("nan")] * 2), high=True).isna().all()
+
 def test_numbering_parses_insertion_codes(tmp_path):
     import pandas as pd
     p = tmp_path / "n.csv"

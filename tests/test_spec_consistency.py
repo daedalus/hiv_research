@@ -20,8 +20,11 @@ import random
 
 import numpy as np
 
+import pandas as pd
+
 from src import bnab_coverage as bc
 from src import env_vulnerability as ev
+from src import dms_validation as dv
 from src.lib import stats
 
 
@@ -389,3 +392,68 @@ def test_env_robust_column_with_too_few_valid_rows():
     robust, _ = ev.cluster_robustness(ref, M, labels)
     assert np.isnan(robust[0]) and robust[1] == 1.0
     assert spec_shortlist(ref, M, labels, [1.0] * 4) == {1, 2, 3}
+
+
+# ---------------------------------------------------------------- dms quartiles
+def spec_quartile_labels(values, high):
+    """Transcription of DmsQuartile.tla: quarter-integer quantile, inclusive.
+
+    Kth is the k-th order statistic; num = quarter*(n-1) = 4k + r, so the
+    quantile is (a1*(4-r) + a2*r)/4 and every comparison stays integral.
+    """
+    present = sorted(v for v in values if not np.isnan(v))
+    n = len(present)
+    if n == 0:
+        return [float("nan")] * len(values)
+    num = (3 if high else 1) * (n - 1)
+    k, r = divmod(num, 4)
+    a1 = present[k]
+    a2 = present[min(k + 1, n - 1)]
+    qnum = 4 * a1 if r == 0 else a1 * (4 - r) + a2 * r
+    out = []
+    for v in values:
+        if np.isnan(v):
+            out.append(float("nan"))
+        elif high:
+            out.append(1.0 if 4 * v >= qnum else 0.0)
+        else:
+            out.append(1.0 if 4 * v <= qnum else 0.0)
+    return out
+
+
+def test_dms_quartile_labels_match_spec():
+    """dms_validation.labels_quartile equals the DmsQuartile spec operators.
+
+    Integer values keep every quantile a quarter-integer, exactly
+    representable, so no comparison is decided by float rounding.
+    """
+    rng = random.Random(13)
+    for _ in range(200):
+        n = rng.randint(0, 12)
+        values = [float("nan") if rng.random() < 0.2 else float(rng.randint(0, 20))
+                  for _ in range(n)]
+        series = pd.Series(values, dtype=float)
+        for high in (True, False):
+            got = dv.labels_quartile(series, high).to_numpy(dtype=float)
+            want = np.array(spec_quartile_labels(values, high))
+            assert np.array_equal(np.isnan(got), np.isnan(want))
+            assert np.array_equal(got[~np.isnan(got)], want[~np.isnan(want)])
+
+
+def test_dms_quartile_spec_invariants_in_python():
+    """I1-I4 re-checked on random panels (TLC checks them on the fixed ones)."""
+    rng = random.Random(17)
+    for _ in range(100):
+        n = rng.randint(1, 10)
+        values = [float(rng.randint(0, 8)) for _ in range(n)]
+        high = spec_quartile_labels(values, True)
+        low = spec_quartile_labels(values, False)
+        for i in range(n):
+            for j in range(n):
+                if high[i] == 1.0 and values[i] <= values[j]:
+                    assert high[j] == 1.0   # I1: upper set
+                if low[i] == 1.0 and values[j] <= values[i]:
+                    assert low[j] == 1.0    # I2: lower set
+        assert 4 * sum(high) >= n           # I3: at least a quarter
+        if len(set(values)) == 1:           # I4: constant data labels everything
+            assert all(h == 1.0 for h in high) and all(l == 1.0 for l in low)

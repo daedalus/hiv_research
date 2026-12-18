@@ -54,6 +54,14 @@ Living task list for the hiv_research project. Update on every work session.
       cannot reach it. LRA alone needs 0.014/day (14x the modeled
       shock-and-kill dose), editing 0.014/day. No external validation set of
       ATI endpoints exists (n=2, and the exact quantity is a bound).
+- [x] **Track 1e quartile labelling formalized.** `formal/DmsQuartile.tla`: exact
+      quarter-integer quantiles, inclusive thresholds, missing positions
+      unlabelled; I1-I4 (upper/lower sets, at least a quarter, constant data).
+      `DmsQuartilePanel`/`Panel2` TLC green; differential test in
+      `tests/test_spec_consistency.py`. The formalisation found a real bug:
+      missing DMS values were labelled 0 and counted as AUC negatives
+      (n_total 610 -> 595/596, AUC shifts <= 0.005); `labels_quartile` is now
+      module-level with a regression test.
 - [x] **HIVdb phenotype mutation screen (2026-12-18).**
       `tools/hivdb_mutation_effects.py` + `tests/test_hivdb_mutation_effects.py`
       (10): per-drug ridge with CV, a conservative listed set (HIVdb handout
