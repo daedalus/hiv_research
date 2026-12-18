@@ -33,7 +33,7 @@ outputs: `outputs/escape_validation.csv`, `outputs/escape_report.md`.
 |---|-------|----------|--------|
 | 1 | Most pooled experimental positives are clade-discriminating | CMH within subtype: VRC01 keeps 36 columns with the columnwise min-p procedure (22 also pooled-significant; 203 of the 239 pooled columns are not kept), 19 under the selection-aware global family (13 shared); VRC34.01 keeps 0 of 30. Direction-filtered: only variants marking resistance count (bNAb-ReP label 1 = sensitivity). Controls: within-subtype label permutation (25 permutations, `--permutations`) leaves the CMH methods at <= 2 columns (null 0.2-0.3 +/- 0.5-0.7) against 19-36 observed, while the pooled count sits ~3.6 sd above its subtype null; random strata of equal sizes keep 266 columns. Rows 36-37, 41 | proved |
 | 2 | Subtype structure explains most of the pooled count, but the residual is real at subtype granularity | Within-subtype null 233.6 +/- 4.4 (200 permutations) vs observed 253 under the earlier procedure: z 4.4, p 0.005. The excess decays with clade depth and is gone at 90%-identity clades (z -0.4), where 514 tiny clusters make the permutation powerless by construction. Row 36 | proved at subtype granularity; undecided finer - the 90%-identity null is powerless by construction; counts from the pre-direction-fix procedure |
-| 3 | The de-noised VRC01 set recovers VRC01's actual epitope | rel_sasa AUC 0.532 (pooled) -> 0.604 (columnwise) -> 0.501 (global family). 3NGB Fab contacts (164 in the fair universe after the chain-classification fix): columnwise 6/21 vs 2.00 expected (3.00-fold, hypergeometric p 0.010; exposure-matched permutation p 0.014), global family 5/11 vs 1.05 (4.78-fold, p 0.0019; matched p 0.0013), pooled 14/164 (0.90-fold, p 0.74). Rows 39-40 | proved for the contact enrichment (weaker: one gp120-core structure, small sets) |
+| 3 | The de-noised VRC01 set recovers VRC01's actual epitope | rel_sasa AUC 0.532 (pooled) -> 0.604 (columnwise) -> 0.501 (global family). 3NGB Fab contacts (164 in the fair universe after the chain-classification fix): columnwise 6/21 vs 2.00 expected (3.00-fold, hypergeometric p 0.010; exposure-matched permutation p 0.014), global family 5/11 vs 1.05 (4.78-fold, p 0.0019; matched p 0.0013), pooled 14/164 (0.90-fold, p 0.74). Rows 39-40, 43 | proved for the contact enrichment; replicated in 14/15 further VRC01-class structures (fold 4.8-9.2, most p<0.005; pooled null in 0/15; not independent, several share the 93TH057 core) |
 | 4 | The vulnerability score still points away from experimental escape after de-noising - this is not clade structure | AUC(frac_identical): pooled 0.300, de-noised 0.280 (columnwise) / 0.330 (global family), all below 0.5. Mechanism re-derived on the corrected sets (row 42): the de-noised columns are hypervariable (median modal frequency 0.618/0.692 vs 0.907) and, matched on variability, show no residual conservation deficit (+0.006 [-0.061, +0.079] / +0.038 [-0.053, +0.143]). The pre-fix rare-variant reading does not transfer. Rows 37, 12, 42 | negative in direction; variability mechanism |
 | 5 | The 33-bnAb feature-importance proxy is not clade-contaminated | Top-20 FI columns' subtype-explained entropy percentile: above median in 14/33 bnAbs, sign test p 0.49; random top-20 control 0.50 +/- 0.11. Row 38 | negative |
 
@@ -64,6 +64,15 @@ What this does **not** show:
 | 2 | Reservoir ODE: strategy ranking stable to reservoir parameters (min Spearman 0.94, a tie swap) but less so to intervention strength (0.83); cell-level SSA extinction is near-binary per mL but collapses at body scale (shock-and-kill 0.995 -> 0.00); ADCC killing does not reduce the latent reservoir under ART | illustrative model (literature-scale parameters) |
 | 3 | bnAb combination coverage + resistance bounds + TLA+ invariants P1-P4 | representative panel, not a registry |
 | 4 | 2026 trial pipeline dashboard | descriptive |
+
+## Prior work
+
+A literature check of every track's headline claims is in `docs/PRIOR_WORK.md`
+(web search, 2026-12-18, not a systematic review). Summary: no wholly novel
+biological result - most conclusions are previously reported or consistent with
+prior work. Novelty is methodological only: the subtype-stratified de-noising of
+bNAb-ReP calls, the TLA+ coverage specification, and the HIV-aware JAFFA
+reference. Track 4 is descriptive.
 
 ## Reproduce
 

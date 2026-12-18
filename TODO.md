@@ -23,6 +23,11 @@ Living task list for the hiv_research project. Update on every work session.
       (library primitives today; no track needs them yet).
 
 ## Done
+- [x] **Prior-work / novelty check (2026-12-18).** Headline claims of every
+      track searched against the literature; assessment in
+      `docs/PRIOR_WORK.md`. No wholly novel biological result; methodological
+      novelty only (Track 1d de-noising, Track 3 TLA+, Track 5 HIV-aware
+      reference). Track 4 descriptive.
 - [x] **Track 5 real-data check (negative).** SRR8545439 (GSE126230 SortSeq,
       patient CD4 T cells): HIV reads align to the HIV-aware reference, but 0
       HIV-host chimeric reads by minimap2 SA tags, interval analysis or JAFFA.
