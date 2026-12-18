@@ -718,6 +718,37 @@ def test_regression_constant_exposure_stratum():
     assert np.all(np.isfinite(s))
 
 
+def test_stratified_rank_matches_spec_transcription():
+    # clean case: distinct exposure 0..n-1, n divisible by n_strata, so the
+    # qcut bins are the contiguous equal blocks and the spec transcription
+    # ((rank - 1/2) / size per stratum) is exact
+    n, k = 20, 4
+    rng = np.random.default_rng(5)
+    exposure = np.arange(n, dtype=float)
+    robust = rng.permutation(n).astype(float)
+    out = sm.stratified_rank(robust, exposure, n_strata=k)
+    size = n // k
+    for b in range(k):
+        idx = np.arange(b * size, (b + 1) * size)
+        ranks = np.argsort(np.argsort(robust[idx])) + 1
+        assert np.allclose(out[idx], (ranks - 0.5) / size)
+
+
+def test_stratified_rank_properties():
+    # proper percentiles, and equal-exposure positions (same qcut stratum)
+    # are ranked against each other only
+    rng = np.random.default_rng(6)
+    n = 40
+    exposure = rng.integers(0, 6, n).astype(float)  # ties
+    robust = rng.uniform(0, 1, n)
+    out = sm.stratified_rank(robust, exposure, n_strata=4)
+    assert np.all((out > 0) & (out <= 1))
+    for i in range(n):
+        for j in range(n):
+            if exposure[i] == exposure[j] and robust[i] < robust[j]:
+                assert out[i] < out[j]
+
+
 # ---------------------------------------------------------------- Track 1g
 def test_parse_positions_variants():
     assert dms.parse_positions("V245L,G123A") == [245, 123]

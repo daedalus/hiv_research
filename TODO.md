@@ -76,6 +76,11 @@ Living task list for the hiv_research project. Update on every work session.
       terms; catches off-by-one enumeration bugs hand-written tests miss.
 
 ## Done
+- [x] **Stratified ranking formalized.** `formal/StratifiedRank.tla`: range,
+      within-stratum monotonicity, stratum isolation and partition of the qcut
+      bins; `StratifiedRankPanel` TLC green; differential test against
+      `stratified_rank` on a clean quantile case plus property tests on ties.
+      Coverage: 4/11 tracks.
 - [x] **Nested-CV leakage formalized.** `formal/NestedCV.tla`: outer/inner fold
       exclusion, outer-fold partition, and I4 (a held-out antibody's scores cannot
       change its L2 choice) on a falsification panel; `NestedCVPanel` TLC green; unit
