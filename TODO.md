@@ -72,8 +72,11 @@ Living task list for the hiv_research project. Update on every work session.
       Diagnosis of the triple failure: the pair-specific overlap sum predicts
       triple excess better than the class sum (test r 0.64 vs 0.51; MAE 0.0153
       vs 0.0169 in 2024, 0.0148 vs 0.0164 in 2025), so class aggregation is the
-      bottleneck. Tests: `tests/test_bnab_real_panel.py`; HYPOTHESES.csv
-      (CATNAP entries); counts updated.
+      bottleneck. The hybrid predictor (pair-specific, class fallback) matches
+      the pair sum on held-out strains (0.0153/0.0148) but falls back on 3.0/3
+      pairs of held-out bnAbs, where it equals the non-robust class model.
+      Tests: `tests/test_bnab_real_panel.py`; HYPOTHESES.csv (CATNAP entries);
+      counts updated.
 - [x] **Track 2: whole-body stochastic ATI (2026-12-18).** The deterministic
       ATI is per mL and rebounds from fractional cells (CRISPR: ~0.03 cells
       per body). A whole-body stochastic ATI (explicit virions early,

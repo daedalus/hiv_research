@@ -159,6 +159,14 @@ def test_fit_scale_recovers_a_linear_relation():
         assert np.isnan(br.fit_scale(np.zeros(3), s))
 
 
+def test_hybrid_prefers_pair_specific_and_falls_back():
+    out = br.hybrid_sums([1.0, np.nan, -0.3], [9.0, 9.0, 9.0])
+    assert out == pytest.approx([1.0, 9.0, -0.3])
+    # a triple of bnAbs never assayed together has no pair-specific entry
+    assert br.fallback_pairs((0, 1, 2), {(0, 1): -0.1}) == 2
+    assert br.fallback_pairs((0, 1), {(0, 1): -0.1}) == 0
+
+
 def test_finite_sum_ignores_missing():
     assert br._finite_sum([1.0, np.nan, 2.0]) == 3.0
     assert np.isnan(br._finite_sum([np.nan, np.nan]))

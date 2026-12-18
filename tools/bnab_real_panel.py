@@ -316,6 +316,17 @@ def _finite_sum(values) -> float:
     return float(np.sum(vals)) if vals else float("nan")
 
 
+def hybrid_sums(pair_sums, class_sums) -> np.ndarray:
+    """Pair-specific overlap where it is finite, class mean as fallback."""
+    pair_sums, class_sums = np.asarray(pair_sums), np.asarray(class_sums)
+    return np.where(np.isfinite(pair_sums), pair_sums, class_sums)
+
+
+def fallback_pairs(members, pair_e: dict) -> int:
+    """How many pairs of a triple have no pair-specific measurement."""
+    return sum(1 for a, b in itertools.combinations(members, 2) if (a, b) not in pair_e)
+
+
 def score(pred: np.ndarray, observed: np.ndarray) -> dict:
     """MAE, RMSE and Spearman over the finite entries."""
     ok = np.isfinite(pred) & np.isfinite(observed)
@@ -408,7 +419,13 @@ def bnabs_out_scores(panel: Panel, rows: list[dict], labels: dict[int, str],
     lam = fit_scale(s_train, x_train) if len(train_triples) else float("nan")
     lam_shuffled = (fit_scale(s_train_shuffled, x_train)
                     if len(train_triples) else float("nan"))
-    triple = {"n": len(test_triples), "lambda": lam,
+    # the hybrid predictor can only fall back here: a pair of test bnAbs was
+    # never measured in train, so every pair entry is a class mean
+    pair_e_train = {(r["a"], r["b"]): r["excess"] for r in train_rows}
+    fallback = (float(np.mean([fallback_pairs(t["members"], pair_e_train)
+                               for t in test_triples]))
+                if test_triples else float("nan"))
+    triple = {"n": len(test_triples), "lambda": lam, "fallback_pairs_mean": fallback,
               "breadth": score(np.zeros_like(x_test), x_test),
               "class": score(lam * s_test, x_test),
               "shuffled": score(lam_shuffled * s_test_shuffled, x_test)}
@@ -507,6 +524,10 @@ def run(permutations: int = N_PERM, seed: int = SEED, panel_path: str = PANEL_PA
     ok = np.isfinite(s_pair)
     lam_pair = fit_scale(s_pair[ok], x_train[ok])
     pair_sum_score = score(lam_pair * s_pair, x_test)
+    # hybrid: pair-specific overlap when measured, class mean only as fallback
+    s_hybrid = hybrid_sums(s_pair, s)
+    lam_hybrid = fit_scale(s_hybrid, x_train)
+    hybrid_score = score(lam_hybrid * s_hybrid, x_test)
     lam = fit_scale(s, x_train)
     lam_shuffled = fit_scale(s_shuffled, x_train)
     train_corr = float(np.corrcoef(s, x_train)[0, 1])
@@ -568,6 +589,9 @@ def run(permutations: int = N_PERM, seed: int = SEED, panel_path: str = PANEL_PA
     summary.extend([
         {"metric": "oos_triple_pair_sum_mae", "value": pair_sum_score["mae"]},
         {"metric": "oos_triple_pair_sum_rmse", "value": pair_sum_score["rmse"]},
+        {"metric": "oos_triple_hybrid_mae", "value": hybrid_score["mae"]},
+        {"metric": "heldout_triple_fallback_pairs_mean",
+         "value": held["triple"]["fallback_pairs_mean"]},
     ])
     summary.extend([
         {"metric": "heldout_bnabs_train", "value": held["n_train"]},
@@ -618,14 +642,16 @@ def run(permutations: int = N_PERM, seed: int = SEED, panel_path: str = PANEL_PA
           f"inclusion-exclusion {triple_scores['inclusion_exclusion']['mae']:.4f}, "
           f"shuffled {triple_scores['shuffled']['mae']:.4f}")
     print(f"triple diagnosis: pair-specific sum MAE {pair_sum_score['mae']:.4f} "
-          f"vs class sum {triple_scores['class_scaled']['mae']:.4f}")
+          f"vs class sum {triple_scores['class_scaled']['mae']:.4f}; hybrid "
+          f"(pair, class fallback) {hybrid_score['mae']:.4f}")
     print(f"held-out bnAbs ({held['n_train']}/{held['n_test']}): pair MAE "
           f"{held['pair']['breadth']['mae']:.4f} -> {held['pair']['class']['mae']:.4f}, "
           f"shuffled {held['pair']['shuffled']['mae']:.4f}, rho "
           f"{held['pair']['class']['spearman']:.3f}; triples lambda "
           f"{held['triple']['lambda']:.3f}, MAE {held['triple']['breadth']['mae']:.4f} -> "
           f"{held['triple']['class']['mae']:.4f}, shuffled "
-          f"{held['triple']['shuffled']['mae']:.4f}")
+          f"{held['triple']['shuffled']['mae']:.4f}, hybrid fallback pairs "
+          f"{held['triple']['fallback_pairs_mean']:.1f}/3")
     if external:
         print(f"external fit ({external['n_fit_bnabs']} bnAbs on the fit panel): "
               f"{external['n']} unseen pairs, MAE "

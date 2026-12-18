@@ -307,8 +307,12 @@ means fitted on 2024 score 3,036 pairs absent from 2024 with RMSE 0.0280 ->
 0.0247 and rank rho 0.35, but MAE 0.0152 -> 0.0156. The triple-correction
 failure is explained by class aggregation: the pair-specific overlap sum
 predicts triple excess better than the class sum (test r 0.64 vs 0.51; MAE
-0.0153 vs 0.0169 in 2024, 0.0148 vs 0.0164 in 2025). The ranking runs on the
-synthetic panel until a ranking subset is chosen.
+0.0153 vs 0.0169 in 2024, 0.0148 vs 0.0164 in 2025). A hybrid predictor
+(pair-specific overlap, class mean fallback) equals the pair sum where pairs
+were measured (0.0153 / 0.0148) but falls back on 3.0/3 pairs of held-out
+bnAbs, where it is exactly the class model and remains non-robust (0.0165 vs
+shuffled 0.0162-0.0168). The ranking runs on the synthetic panel until a
+ranking subset is chosen.
 `resistance_bounds()` adds resistance-aware coverage: given the fraction of
 circulating strains resistant to each bnAb (e.g. CAPRISA 012C), it brackets
 expected coverage between independent resistance (optimistic) and fully shared
