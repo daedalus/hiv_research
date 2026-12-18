@@ -45,6 +45,13 @@ Living task list for the hiv_research project. Update on every work session.
       needs branch and bound with a durability upper bound; only then can the
       saturation point of the durability curve be certified.
 ## Done
+- [x] **ATI immune-control calibration attempt (2026-12-18).**
+      `tools/ati_immune_control.py` + `tests/test_ati_immune_control.py` (5):
+      no constant knob reproduces RIO's median and rebound fraction. Killing
+      leaves the median at 3.7 d for e <= 0.1; neutralisation f=0.5 matches
+      the fraction (88% vs 89%) at median 7.3 d, f=0.9 reaches median 14.6 d
+      with only 18% rebounded. The mismatch stays structural; recorded as a
+      disproved hypothesis, not a breakthrough.
 - [x] **Track 1d discriminator attempt (2026-12-18).**
       `tools/track1d_discriminator.py` + `tests/test_track1d_discriminator.py` (5):
       the interaction of escape-hot labels with conservation on DMS mutation
