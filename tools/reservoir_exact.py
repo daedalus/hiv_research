@@ -166,6 +166,17 @@ ACCEPT_MAX_ABS_ERROR = 0.20 # every cell
 ROUND_DRAWS = 200_000
 
 
+def rounded_extinction(mean: float, sigma: float, q: float, seed: int = SEED,
+                       draws: int = ROUND_DRAWS) -> float:
+    """E[q^round(L)] for the mean-preserving lognormal, the SSA's estimand."""
+    if mean <= 0:
+        return 1.0
+    mu = math.log(mean) - 0.5 * sigma * sigma
+    rng = np.random.default_rng(seed)
+    values = rng.lognormal(mu, sigma, draws) if sigma > 0 else np.full(draws, mean)
+    return float(np.mean(q ** np.round(values)))
+
+
 def predicted_extinct(latent: float, infected: float, virus: float, q,
                       sigma: float, seed: int = SEED,
                       draws: int = ROUND_DRAWS) -> tuple[float, float]:
@@ -179,10 +190,7 @@ def predicted_extinct(latent: float, infected: float, virus: float, q,
     if latent <= 0:
         return factor, factor
     continuous = rm.lognormal_extinction(latent, sigma, q[0]) * factor
-    mu = math.log(latent) - 0.5 * sigma * sigma
-    rng = np.random.default_rng(seed)
-    values = rng.lognormal(mu, sigma, draws) if sigma > 0 else np.full(draws, latent)
-    return continuous, float(np.mean(q[0] ** np.round(values))) * factor
+    return continuous, rounded_extinction(latent, sigma, q[0], seed, draws) * factor
 
 
 def holds(predicted: float, ssa: dict, tol: float = 1e-12):
@@ -237,6 +245,59 @@ def acceptance(rows: list[dict]) -> dict:
                              and inside >= ACCEPT_MIN_CELLS
                              and abs(bias) <= ACCEPT_MAX_ABS_BIAS
                              and worst <= ACCEPT_MAX_ABS_ERROR)}
+
+
+# Pre-registered 50% cure threshold: N = 100 latent cells, sigma 0.7, 730 days,
+# 1000 SSA replicates. Acceptance: the Wilson 95% interval of the SSA extinct
+# fraction at the lognormal threshold contains 0.5.
+THRESHOLD_N = 100.0
+THRESHOLD_REPS = 1000
+
+
+def threshold_params(rate: float) -> rm.Params:
+    """Pure L-loss at ``rate``: lock and no reactivation, so q_L is exact."""
+    return rm.Params(art=rm.ART_BLOCK, lock=1.0, deltaL=rate, edit=0.0,
+                     r=0.0, lra=0.0)
+
+
+def lognormal_cure_threshold(N: float = THRESHOLD_N, days: float = rm.CURE_DAYS,
+                             sigma: float = rm.RESERVOIR_SIGMA,
+                             tol: float = 1e-6) -> float:
+    """L-loss rate at which E[q_L^round(L)] = 0.5, q_L from the backward ODE."""
+    T = rm.Params().lam / rm.Params().dT
+    lo, hi = 1e-8, 1.0
+    for _ in range(60):
+        mid = math.sqrt(lo * hi)
+        q = rm.extinction_q(threshold_params(mid), T, days)[0]
+        if rounded_extinction(N, sigma, q) < 0.5:
+            lo = mid
+        else:
+            hi = mid
+        if hi - lo < tol:
+            break
+    return math.sqrt(lo * hi)
+
+
+def cure_threshold_check(N: float = THRESHOLD_N, days: float = rm.CURE_DAYS,
+                         sigma: float = rm.RESERVOIR_SIGMA,
+                         reps: int = THRESHOLD_REPS, seed: int = SEED) -> list[dict]:
+    """SSA at the lognormal threshold and at the existing fixed-N formula."""
+    T = rm.Params().lam / rm.Params().dT
+    rows = []
+    for name, rate in (("lognormal", lognormal_cure_threshold(N, days, sigma)),
+                       ("degenerate_N", rm.cure_threshold_rate(N, days))):
+        q = rm.extinction_q(threshold_params(rate), T, days)[0]
+        ssa = rm.stochastic_extinction(threshold_params(rate), (T, N, 0.0, 0.0),
+                                       days, n_rep=reps, seed=seed,
+                                       reservoir_sigma=sigma)
+        w_lo, w_hi = stats.wilson_ci(ssa["p_extinct"] * reps, reps)
+        rows.append({"quantity": name, "rate": rate, "q_L": q,
+                     "predicted_p": rounded_extinction(N, sigma, q),
+                     "ssa_p": ssa["p_extinct"], "wilson_lo": w_lo,
+                     "wilson_hi": w_hi,
+                     "holds_50pct": (bool(w_lo <= 0.5 <= w_hi)
+                                     if name == "lognormal" else "")})
+    return rows
 
 
 def _write_csv(name: str, rows: list[dict]) -> str:
@@ -311,6 +372,17 @@ def main() -> None:
     print(f"  pre-registered verdict: {verdict}")
     sigma_path = _write_csv("reservoir_sigma_prediction.csv", sigma_rows)
     print(f"wrote {sigma_path}")
+
+    print("\nPre-registered 50% cure threshold (N=100, sigma 0.7, 1000 reps):")
+    threshold_rows = cure_threshold_check()
+    for r in threshold_rows:
+        print(f"  {r['quantity']:14s} rate={r['rate']:.5f} q_L={r['q_L']:.4f} "
+              f"predicted={r['predicted_p']:.4f} SSA {r['ssa_p']:.4f} "
+              f"Wilson [{r['wilson_lo']:.4f}, {r['wilson_hi']:.4f}]")
+    print(f"  pre-registered verdict (Wilson contains 0.5): "
+          f"{threshold_rows[0]['holds_50pct']}")
+    thr_path = _write_csv("reservoir_threshold_check.csv", threshold_rows)
+    print(f"wrote {thr_path}")
 
     path = _write_csv("reservoir_exact.csv", val + scen)
     print(f"\nwrote {path}")

@@ -258,3 +258,20 @@ def test_acceptance_needs_all_three_conditions():
     off = [dict(r, predicted_rounded=0.9) for r in good[:8]] + good[8:]
     assert not rex.acceptance(off)["accepted"]      # one cell off by 0.4
     assert not rex.acceptance(good[:10])["accepted"]  # too few measured cells
+
+
+# ------------------------------------- pre-registered 50% cure threshold
+def test_rounded_extinction_sigma_zero_is_q_power():
+    assert rex.rounded_extinction(4.0, 0.0, 0.5, draws=100) == pytest.approx(0.5 ** 4)
+
+
+def test_lognormal_cure_threshold_inverts_the_rounded_probability(monkeypatch):
+    days = 730.0
+    monkeypatch.setattr(
+        rex.rm, "extinction_q",
+        lambda P, T, d: np.array([1 - math.exp(-P.deltaL * d), 1.0, 1.0]))
+    rate = rex.lognormal_cure_threshold(100.0, days, 0.7)
+    q = 1 - math.exp(-rate * days)
+    assert rex.rounded_extinction(100.0, 0.7, q) == pytest.approx(0.5, abs=0.01)
+    # the fixed-N formula ignores the spread and lands on a different rate
+    assert rate != pytest.approx(rex.rm.cure_threshold_rate(100.0, days))
