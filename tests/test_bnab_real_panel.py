@@ -183,6 +183,18 @@ def test_triple_rows_smoke():
     assert np.isfinite(rows[0]["excess_test"])
 
 
+def test_bnabs_out_scores_smoke():
+    # a 3-bnAb panel is too small to be significant, but the split must stay
+    # disjoint and the scoring must not crash on an empty test side
+    panel = _toy_panel()
+    rows = br.pair_rows(panel, min_strains=1, min_common=1)
+    labels = {i: br.coarse_class(panel.classes[i]) for i in range(3)}
+    out = br.bnabs_out_scores(panel, rows, labels, seed=0)
+    assert out["n_train"] + out["n_test"] == 3
+    assert out["n_train"] >= 1 and out["n_test"] >= 1
+    assert set(out["pair"]) == {"breadth", "class", "shuffled"}
+
+
 def test_jackknife_se_is_zero_for_constant_rows():
     # every pair has the same excess, so dropping any bnAb leaves contrast 0
     rows = [_row(0.5, 0.5, 0.2, True), _row(0.5, 0.5, 0.2, False)]

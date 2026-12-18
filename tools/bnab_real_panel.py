@@ -312,10 +312,76 @@ def fit_scale(class_sum_values: np.ndarray, excess: np.ndarray) -> float:
 def score(pred: np.ndarray, observed: np.ndarray) -> dict:
     """MAE, RMSE and Spearman over the finite entries."""
     ok = np.isfinite(pred) & np.isfinite(observed)
+    if not ok.any():
+        return {"n": 0, "mae": float("nan"), "rmse": float("nan"),
+                "spearman": float("nan")}
     err = pred[ok] - observed[ok]
     return {"n": int(ok.sum()), "mae": float(np.abs(err).mean()),
             "rmse": float(np.sqrt((err ** 2).mean())),
             "spearman": float(stats.spearman(pred[ok], observed[ok]))}
+
+
+def triple_set(panel: Panel, bnabs, min_common: int = TRIPLE_MIN_COMMON) -> list[dict]:
+    """Triples of ``bnabs`` with enough common strains and their coverage excess."""
+    measured = panel.measured()
+    out = []
+    for t in itertools.combinations(sorted(bnabs), 3):
+        common = measured[t[0]] & measured[t[1]] & measured[t[2]]
+        if common.sum() < min_common:
+            continue
+        hit = panel.ic50[:, common] < THRESHOLD
+        independent = 1.0 - np.prod(1.0 - hit[list(t)].mean(axis=1))
+        out.append({"members": t,
+                    "excess": float(hit[list(t)].any(axis=0).mean() - independent)})
+    return out
+
+
+def bnabs_out_scores(panel: Panel, rows: list[dict], labels: dict[int, str],
+                     seed: int) -> dict:
+    """Fit the class structure on half the bnAbs, score pairs and triples on the rest.
+
+    Unlike the strain split, the test bnAbs never enter the class means or the
+    fitted scale. Class means are still estimated from other bnAbs of the same
+    class, which is the intended generalisation (clonal families can leak).
+    """
+    names = sorted(labels)
+    order = np.random.default_rng(seed).permutation(len(names))
+    train = set(np.array(names)[order[: len(names) // 2]])
+    test = set(names) - train
+    train_rows = [r for r in rows if r["a"] in train and r["b"] in train]
+    test_rows = [r for r in rows if r["a"] in test and r["b"] in test]
+    means = class_means([{"a": r["a"], "b": r["b"], "e_train": r["excess"]}
+                         for r in train_rows], labels)
+    shuffled = shuffled_labels(labels, seed + 1)
+    means_shuffled = class_means([{"a": r["a"], "b": r["b"], "e_train": r["excess"]}
+                                  for r in train_rows], shuffled)
+    observed = np.array([r["excess"] for r in test_rows])
+    pair = {"breadth": score(np.zeros_like(observed), observed),
+            "class": score(np.array([means.get("|".join(sorted((labels[r["a"]], labels[r["b"]]))),
+                                                  np.nan) for r in test_rows]), observed),
+            "shuffled": score(np.array([
+                means_shuffled.get("|".join(sorted((shuffled[r["a"]], shuffled[r["b"]]))),
+                                   np.nan) for r in test_rows]), observed)}
+
+    train_triples = triple_set(panel, train)
+    test_triples = triple_set(panel, test)
+    x_train = np.array([r["excess"] for r in train_triples])
+    x_test = np.array([r["excess"] for r in test_triples])
+    s_train = np.array([class_sum(r["members"], labels, means) for r in train_triples])
+    s_test = np.array([class_sum(r["members"], labels, means) for r in test_triples])
+    s_train_shuffled = np.array([class_sum(r["members"], shuffled, means_shuffled)
+                                 for r in train_triples])
+    s_test_shuffled = np.array([class_sum(r["members"], shuffled, means_shuffled)
+                                for r in test_triples])
+    lam = fit_scale(s_train, x_train) if len(train_triples) else float("nan")
+    lam_shuffled = (fit_scale(s_train_shuffled, x_train)
+                    if len(train_triples) else float("nan"))
+    triple = {"n": len(test_triples), "lambda": lam,
+              "breadth": score(np.zeros_like(x_test), x_test),
+              "class": score(lam * s_test, x_test),
+              "shuffled": score(lam_shuffled * s_test_shuffled, x_test)}
+    return {"n_train": len(train), "n_test": len(test),
+            "n_train_triples": len(train_triples), "pair": pair, "triple": triple}
 
 
 def shuffled_labels(labels: dict[int, str], seed: int) -> dict[int, str]:
@@ -410,6 +476,7 @@ def run(permutations: int = N_PERM, seed: int = SEED, panel_path: str = PANEL_PA
         "inclusion_exclusion": score(-s, x_test),
         "shuffled": score(lam_shuffled * s_shuffled, x_test),
     }
+    held = bnabs_out_scores(panel, rows, labels, seed + 2)
     oos_rows = [{**h, "class_pair": "|".join(sorted((labels[h["a"]], labels[h["b"]]))),
                  "pred_class": float(pr)}
                 for h, pr in zip(halves, prediction)]
@@ -456,6 +523,21 @@ def run(permutations: int = N_PERM, seed: int = SEED, panel_path: str = PANEL_PA
     for name, sc in triple_scores.items():
         summary.extend({"metric": f"oos_triple_{name}_{m}", "value": sc[m]}
                        for m in ("mae", "rmse"))
+    summary.extend([
+        {"metric": "heldout_bnabs_train", "value": held["n_train"]},
+        {"metric": "heldout_bnabs_test", "value": held["n_test"]},
+        {"metric": "heldout_triples_train", "value": held["n_train_triples"]},
+        {"metric": "heldout_triples_test", "value": held["triple"]["n"]},
+        {"metric": "heldout_triple_lambda", "value": held["triple"]["lambda"]},
+    ])
+    for name in ("breadth", "class", "shuffled"):
+        summary.extend([
+            {"metric": f"heldout_pair_{name}_mae", "value": held["pair"][name]["mae"]},
+            {"metric": f"heldout_pair_{name}_rmse", "value": held["pair"][name]["rmse"]},
+            {"metric": f"heldout_pair_{name}_spearman",
+             "value": held["pair"][name]["spearman"]},
+            {"metric": f"heldout_triple_{name}_mae", "value": held["triple"][name]["mae"]},
+        ])
     _write_csv(f"{out_prefix}_summary.csv", summary)
 
     print(f"{len(labels)} bnAbs, {len(rows)} pairs ({len(same)} same-class)")
@@ -481,6 +563,13 @@ def run(permutations: int = N_PERM, seed: int = SEED, panel_path: str = PANEL_PA
           f"{triple_scores['class_scaled']['mae']:.4f} (class), "
           f"inclusion-exclusion {triple_scores['inclusion_exclusion']['mae']:.4f}, "
           f"shuffled {triple_scores['shuffled']['mae']:.4f}")
+    print(f"held-out bnAbs ({held['n_train']}/{held['n_test']}): pair MAE "
+          f"{held['pair']['breadth']['mae']:.4f} -> {held['pair']['class']['mae']:.4f}, "
+          f"shuffled {held['pair']['shuffled']['mae']:.4f}, rho "
+          f"{held['pair']['class']['spearman']:.3f}; triples lambda "
+          f"{held['triple']['lambda']:.3f}, MAE {held['triple']['breadth']['mae']:.4f} -> "
+          f"{held['triple']['class']['mae']:.4f}, shuffled "
+          f"{held['triple']['shuffled']['mae']:.4f}")
     print(f"{'class pair':32s} {'n':>5s} {'mean e':>8s} {'frac<0':>7s}")
     for r in class_table(rows):
         print(f"{r['class_a'] + ' + ' + r['class_b']:32s} {r['n_pairs']:5d} "
