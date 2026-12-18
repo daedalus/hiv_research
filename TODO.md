@@ -34,6 +34,9 @@ Living task list for the hiv_research project. Update on every work session.
       (library primitives today; no track needs them yet).
 
 ## Done
+- [x] **Epitope-specificity control.** The de-noised set hits 0/11 4NCO
+      (PGT122/35O22) interface positions but 5/11 3NGB contacts on the same
+      universe. HYPOTHESES row 44.
 - [x] **Track 3b: real-data epitope redundancy (2026-12-18).**
       `tools/bnab_real_panel.py` on the fetched CATNAP matrix: 148 bnAbs,
       10,188 pairs (2,580 same-class). Same-class pairs are more redundant
@@ -46,8 +49,12 @@ Living task list for the hiv_research project. Update on every work session.
       -0.026, MPER -0.018. Replicated in the 2020 CATNAP release (-0.0334,
       p = 0.0001) and in both disjoint strain halves; stage promoted to
       replicated with the cumulative-database caveat (97.3% of 2020
-      measurements are also in 2024). Tests: `tests/test_bnab_real_panel.py`;
-      HYPOTHESES.csv (CATNAP redundancy entry); counts updated.
+      measurements are also in 2024). Out of sample on held-out strains, the
+      class-pair matrix predicts pair redundancy (Spearman 0.43) and cuts
+      triple-coverage MAE 0.0224 -> 0.0169 vs breadth alone (2020: 0.0263 ->
+      0.0200; inclusion-exclusion 0.0514 and shuffled labels 0.0185 do not
+      help). Tests: `tests/test_bnab_real_panel.py`; HYPOTHESES.csv (CATNAP
+      entries); counts updated.
 - [x] **Track 2: explicit-virion SSA, parameter ensemble, ATI comparison
       (2026-12-18).**
       ATI now keeps each scenario's parameters (`ati_params`; regression test

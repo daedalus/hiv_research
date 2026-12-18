@@ -36,6 +36,9 @@ IDS = ["4XVT", "4LST", "4XVS", "4S1Q", "4S1R", "4S1S", "4LSS", "3NGB", "8SAT",
 
 METHOD = "cmh_subtype_global"  # selection-aware de-noised set
 CONTROL = "pooled_fisher"
+# non-CD4bs interface (BG505 SOSIP with PGT122 V3 and 35O22 Fabs): the same
+# test must stay null here, or the enrichment is not epitope-specific
+NEG_CONTROL = "4NCO"
 
 
 def title_of(path: str) -> str:
@@ -61,10 +64,15 @@ def main() -> None:
     _, ref = env.load_or_fetch_hxb2()
 
     rows = []
-    for pid in IDS:
-        path = structure.fetch_pdb(pid, PDB_DIR)
+    entries = [(pid, None) for pid in IDS] + [
+        (NEG_CONTROL, os.path.join(paths.DATA, "4nco.pdb"))]
+    for pid, fixed_path in entries:
+        path = fixed_path if fixed_path else structure.fetch_pdb(pid, PDB_DIR)
         if path is None:
             print(f"{pid}: fetch failed")
+            continue
+        if not os.path.exists(path):
+            print(f"{pid}: not cached (run the owning track once); skipping")
             continue
         _, contacts, partners = structure.contacts_for_structure(path, ref)
         if not contacts:
