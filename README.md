@@ -70,6 +70,8 @@ tools/
   reservoir_exact.py    # exact extinction probabilities for the reservoir model
   cure_frontier.py      # exact 50% cure frontier over intervention parameters
   catnap_transfer.py    # held-out transfer structure of the CATNAP panel
+  fetch_dms_3bnc117_101074.py # caches the 3BNC117/10-1074 DMS tables under data/dms/
+  dms_escape_conservation.py # tolerance-matched, BH-corrected escape overlap
   hivdb_mutation_effects.py # conditional mutation effects in the HIVdb phenotype data
 outputs/                # generated CSVs, figures, dashboard
 tests/
@@ -106,6 +108,8 @@ python tools/bnab_identifiability.py      # exact CATNAP cocktail search (needs 
 python tools/reservoir_exact.py           # exact Track 2 extinction (no SSA noise)
 python tools/cure_frontier.py             # exact 50% cure frontier over interventions
 python tools/catnap_transfer.py           # held-out strain/bnAb transfer on CATNAP
+python tools/fetch_dms_3bnc117_101074.py  # independent DMS panel (once)
+python tools/dms_escape_conservation.py   # cross-strain/class escape overlap
 pytest -q                                 # or: make test (CI runs the same)
 formal/run_tlc.sh                         # TLA+ model check (CI runs it too; needs java)
 ```
@@ -541,7 +545,7 @@ model-checks its invariants with TLC.
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 109 experimental hypotheses (137 ledger rows; the rest are
+  exploratory: 111 experimental hypotheses (139 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they

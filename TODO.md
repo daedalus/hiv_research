@@ -45,6 +45,14 @@ Living task list for the hiv_research project. Update on every work session.
       needs branch and bound with a durability upper bound; only then can the
       saturation point of the durability curve be certified.
 ## Done
+- [x] **Independent DMS escape check (2026-12-18).**
+      `tools/fetch_dms_3bnc117_101074.py` caches the 2025 3BNC117/10-1074 DMS
+      tables; `tools/dms_escape_conservation.py` tests cross-strain and
+      cross-class escape overlap with an exact hypergeometric null, tolerance
+      matching and BH. 10-1074 is strain-conserved (q 4e-5/0.033), 3BNC117 is
+      not (q 0.56/0.087); cross-class overlap is null in TRO.11 and marginal in
+      BF520 after tolerance matching (q 0.04). Tests
+      `tests/test_dms_escape_conservation.py` (7).
 - [x] **Cross-track: subtype-balanced shortlist vs DMS.**
       `tools/shortlist_dms_balance.py` + `tests/test_shortlist_dms_balance.py`:
       balanced 192 vs uniform 215 positions; against the BF520 labels AUC

@@ -12,8 +12,8 @@ readings), **illustrative** (model-dependent, not a measurement).
 Multiplicity caveat: the hypotheses were tested sequentially, each conditioned
 on the previous outcome, with no family-wise or FDR control across the ledger.
 "Proved" means a controlled test held, not a corrected discovery; the chance
-that some claim reached p < 0.05 across the 109 experimental hypotheses
-(137 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
+that some claim reached p < 0.05 across the 111 experimental hypotheses
+(139 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
 (`kind=literature`) are lookups, not tests run here.
 
 Evidence stage (`stage` column): **exploratory** = the test was chosen after
@@ -206,6 +206,32 @@ What this does **not** show:
   measurement replication.
 - The held-out halves share bnAbs (or strains); the units are not independent
   measurements.
+
+## Independent DMS escape check (2026-12-18)
+
+Question: outside CATNAP, are DMS escape profiles conserved across divergent
+Env strains, and do bnAbs of different epitope classes escape via the same
+positions?
+
+Method: the 2025 J Virol panel (3BNC117 CD4bs, 10-1074 V3 glycan, on BF520 and
+TRO.11) fetched by `tools/fetch_dms_3bnc117_101074.py`; per position the
+maximum escape over mutations, HXB2 numbering. Overlap is the Jaccard index of
+the top-20 positions against the exact hypergeometric null for two random
+20-subsets, with a tolerance-matched subset (both strains above the median
+entry effect) and BH over the 8 tests (`tools/dms_escape_conservation.py`).
+
+| # | Claim | Evidence | Status |
+|---|-------|----------|--------|
+| 1 | 10-1074 escape is conserved across strains | J 0.176 (q 4e-5), tolerance-matched 0.143 (q 0.033) | proved |
+| 2 | 3BNC117 escape is conserved across strains | J 0.026 (q 0.56), tolerance-matched 0.111 (q 0.087) | negative |
+| 3 | Different-class bnAbs do not share escape positions | TRO.11 0 shared (p 1.0); BF520 1 shared raw (p 0.41) but 4 shared and q 0.04 after tolerance matching | proved with one marginal exception |
+
+What this does **not** show:
+
+- Two antibodies on two strains: the counts are small (2-6 shared positions of
+  20), so the marginal BF520 exception is fragile to k.
+- Tolerance matching uses entry effects, not antibody-specific binding.
+- It replicates a published 10-1074 result; it is not a new discovery.
 
 ## Earlier tracks (one line each; details in README.md)
 
