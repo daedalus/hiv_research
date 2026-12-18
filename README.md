@@ -70,6 +70,8 @@ tools/
   reservoir_exact.py    # exact extinction probabilities for the reservoir model
   cure_frontier.py      # exact 50% cure frontier over intervention parameters
   catnap_transfer.py    # held-out transfer structure of the CATNAP panel
+  fetch_dms_3bnc117_101074.py # caches the 3BNC117/10-1074 DMS tables under data/dms/
+  dms_escape_conservation.py # tolerance-matched, BH-corrected escape overlap
   hivdb_mutation_effects.py # conditional mutation effects in the HIVdb phenotype data
 outputs/                # generated CSVs, figures, dashboard
 tests/
@@ -106,6 +108,8 @@ python tools/bnab_identifiability.py      # exact CATNAP cocktail search (needs 
 python tools/reservoir_exact.py           # exact Track 2 extinction (no SSA noise)
 python tools/cure_frontier.py             # exact 50% cure frontier over interventions
 python tools/catnap_transfer.py           # held-out strain/bnAb transfer on CATNAP
+python tools/fetch_dms_3bnc117_101074.py  # independent DMS panel (once)
+python tools/dms_escape_conservation.py   # cross-strain/class escape overlap
 pytest -q                                 # or: make test (CI runs the same)
 formal/run_tlc.sh                         # TLA+ model check (CI runs it too; needs java)
 ```
@@ -509,6 +513,13 @@ TLA+ verifies the combinatorial logic only. The ODE numerics (Track 2) and the
 statistical/biological claims are outside what TLC can check and remain
 illustrative.
 
+Other tracks have their own specs and panels: `EnvRobust` (1b), `EscapeSelection`
+(1d), `DmsQuartile` (1e), `StratifiedRank` (1f), `NestedCV` (1g),
+`EpitopeContacts` (1c - the Env/antibody chain partition, whose I2 is the Fab
+heavy-chain misclassification bug), `FusionMatch` (5) and `EnvMap` (alignment
+pairs). `python tools/tla_extract.py --coverage` reports the current coverage
+(8/11 tracks).
+
 `formal/run_tlc.sh` pins the TLC release (`TLA_VERSION`, default 1.8.0) so a
 model-check is reproducible. `formal/tla_recover.py` reads a TLC dot dump and
 checks AG EF: from every reachable state some path still reaches a goal state.
@@ -541,7 +552,7 @@ model-checks its invariants with TLC.
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 113 experimental hypotheses (141 ledger rows; the rest are
+  exploratory: 122 experimental hypotheses (150 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they

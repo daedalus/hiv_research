@@ -64,6 +64,41 @@ Living task list for the hiv_research project. Update on every work session.
       variant-count-matched mean delta -0.307 for VRC01 (p < 0.0005) and
       -0.028 for VRC34.01 (p 0.019): the shortlist is depleted of
       neutralisation-associated positions, consistent with the DMS negatives.
+- [x] **CATNAP censoring sensitivity (2026-12-18).**
+      `tools/catnap_censoring_sensitivity.py` + `tests/test_catnap_censoring.py` (3):
+      784/166,089 IC50s have bounds that cannot decide the hit call; the
+      pessimistic imputation moves the class-redundancy contrast only
+      -0.0272 -> -0.0278 (control reproduced). Class-level result robust;
+      PGDM1406/1403 breadths are effectively unmeasured (up to 0.85 shift).
+- [x] **TLA+ model for Track 1c (2026-12-18).**
+      `formal/EpitopeContacts.tla` + `EpitopeContactsPanel`: the Env/antibody
+      chain partition and contact extraction of `src/lib/structure.py`.
+      Invariants I1-I6, including I2 (an antibody chain is never Env) - the
+      Fab heavy-chain bug. TLC green; panel added to `formal/run_tlc.sh`;
+      differential tests in `tests/test_spec_consistency.py`
+      (`test_epitope_partners_match_spec`, `test_epitope_env_veto_matches_spec`,
+      `test_epitope_antibody_predicate`). Coverage 8/11 tracks.
+- [x] **ATI method-gap decomposition (2026-12-18).**
+      `tools/ati_method_gap.py` + `tests/test_ati_method_gap.py` (4): the ~30x
+      is draw selection, not the stochastic machinery. Baseline draw 110.9 d
+      deterministic vs 121.7 d stochastic; ensemble 3.7 vs 7.4 (paired 2.02);
+      removing the lognormal changes nothing. The remaining mismatch to the
+      observed 16-32 d is the post-ART viremia/reservoir distribution
+      (blocker 11). Recorded as disproved, not a breakthrough.
+- [x] **Inducible immune control in the ATI phase (2026-12-18).**
+      `tools/ati_immune_inducible.py` + `tests/test_ati_immune_inducible.py` (6):
+      the pre-registered form s*V/(V+K), K=1e4, calibrated on A5345, fails - no
+      s reaches a 22 d median and the fully suppressed stratum already rebounds
+      in 3.7 d at s=0. It converts rebounds into non-rebounds instead of
+      delaying them. Recorded as disproved; the mismatch stays structural.
+- [x] **Independent DMS escape check (2026-12-18).**
+      `tools/fetch_dms_3bnc117_101074.py` caches the 2025 3BNC117/10-1074 DMS
+      tables; `tools/dms_escape_conservation.py` tests cross-strain and
+      cross-class escape overlap with an exact hypergeometric null, tolerance
+      matching and BH. 10-1074 is strain-conserved (q 4e-5/0.033), 3BNC117 is
+      not (q 0.56/0.087); cross-class overlap is null in TRO.11 and marginal in
+      BF520 after tolerance matching (q 0.04). Tests
+      `tests/test_dms_escape_conservation.py` (7).
 - [x] **Independent subtype annotation attempt (2026-12-18).**
       Nearest-reference assignment from the labelled Env nucleotide panel:
       68/104 labelled, B-reliable only (23/23 B notes agree; A/C ->
@@ -88,7 +123,9 @@ Living task list for the hiv_research project. Update on every work session.
       tolerance is +0.0462 vs a joint-shuffle null +0.0051 +/- 0.0377 (p 0.125
       one-sided). The independent-shuffle p 0.018 is anti-conservative. 80%
       power needs 0.094, so 7 antibodies cannot separate the two readings -
-      recorded as need more info, not a breakthrough.
+      recorded as need more info, not a breakthrough. TRO.11 (`--dataset tro11`,
+      5 antibodies): mean +0.0168 vs null +0.0005 +/- 0.0412 (p 0.344), same
+      sign, no replication (min detectable 0.102).
 - [x] **CATNAP transfer structure (2026-12-18).**
       `tools/catnap_transfer.py` + `tests/test_catnap_transfer.py` (11): on the
       common panel, bnAb breadth measured on half the strains predicts the

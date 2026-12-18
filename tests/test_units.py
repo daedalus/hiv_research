@@ -1391,3 +1391,17 @@ def test_stable_hash_is_polynomial_hash():
             == (io.stable_hash(x) * pow(base, len(y), mod) + io.stable_hash(y)) % mod)
     assert io.stable_hash(b"abc") != io.stable_hash(b"cba")
     assert 0 <= io.stable_hash(b"\xff" * 100) < mod
+
+
+def test_numbering_path_prefers_results_then_data(tmp_path):
+    from src.lib import dms
+
+    with pytest.raises(FileNotFoundError):
+        dms.numbering_path(str(tmp_path))
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "site_numbering_map.csv").write_text("x\n")
+    assert dms.numbering_path(str(tmp_path)).endswith("data/site_numbering_map.csv")
+    (tmp_path / "results" / "site_numbering").mkdir(parents=True)
+    (tmp_path / "results" / "site_numbering" / "site_numbering_map.csv").write_text("x\n")
+    assert dms.numbering_path(str(tmp_path)).endswith(
+        "results/site_numbering/site_numbering_map.csv")

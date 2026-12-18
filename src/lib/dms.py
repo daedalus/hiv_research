@@ -34,6 +34,19 @@ def ensure_tro11() -> str:
     return io.ensure_git_repo(TRO11_URL, TRO11_DIR)
 
 
+NUMBERING_FILES = ("results/site_numbering/site_numbering_map.csv",
+                   "data/site_numbering_map.csv")
+
+
+def numbering_path(repo: str) -> str:
+    """Site-numbering map inside a dms-vep repository (layout varies)."""
+    for rel in NUMBERING_FILES:
+        path = os.path.join(repo, rel)
+        if os.path.exists(path):
+            return path
+    raise FileNotFoundError(f"no site numbering map in {repo}")
+
+
 def numbering(path: str) -> pd.DataFrame:
     """Site-numbering map with HxB2 integer positions (insertion codes dropped)."""
     df = pd.read_csv(path)
@@ -61,7 +74,7 @@ def mutation_tolerance(path: str) -> pd.DataFrame:
 
 def escape_matrix(path: str) -> pd.DataFrame:
     """(HxB2 position x antibody) matrix of max escape over mutations."""
-    num = numbering(os.path.join(path, "results", "site_numbering", "site_numbering_map.csv"))
+    num = numbering(numbering_path(path))
     files = sorted(glob.glob(os.path.join(path, "results", "antibody_escape", "*_avg.csv")))
     cols = {}
     for f in files:

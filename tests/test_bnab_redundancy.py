@@ -285,3 +285,34 @@ def test_epitope_control_positive_control():
     assert out["epitope_control_CD4bs_hits"] == 2
     assert out["epitope_control_V3 glycan_offdiag"] == 0
     assert out["epitope_control_CD4bs_offdiag"] == 0
+
+
+# ------------------------------------------------ tree-based null
+def test_p_distance_matrix_hand_derived():
+    codes = np.array([[0, 0, 0, 0],
+                      [0, 0, 0, 1],
+                      [1, 1, 1, 1],
+                      [-1, 0, 0, 0]])
+    dist = mech.p_distance_matrix(codes)
+    assert dist[0, 1] == pytest.approx(0.25)
+    assert dist[0, 2] == pytest.approx(1.0)
+    # the gap in the fourth sequence is not a position
+    assert dist[0, 3] == pytest.approx(0.0)
+    assert np.array_equal(dist, dist.T)
+
+
+def test_tree_clusters_group_near_identical():
+    dist = np.array([[0.0, 0.01, 0.10, 1.0],
+                     [0.01, 0.0, 0.10, 1.0],
+                     [0.10, 0.10, 0.0, 1.0],
+                     [1.0, 1.0, 1.0, 0.0]])
+    clusters = mech.tree_clusters(dist, cuts=(0.05, 0.2, 1.5))
+    assert len(set(clusters[0.05])) == 3
+    assert len(set(clusters[0.2])) == 2
+    assert len(set(clusters[1.5])) == 1
+
+
+def test_group_weights_equalize_groups():
+    groups = np.array([0, 0, 0, 1])
+    weights = mech.group_weights(groups, np.ones(4, bool))
+    assert weights.tolist() == pytest.approx([1 / 3, 1 / 3, 1 / 3, 1.0])
