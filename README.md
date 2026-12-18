@@ -68,6 +68,7 @@ tools/
   fetch_unaids.py       # caches the newest UNAIDS AIDSinfo downloads under data/unaids/
   bnab_identifiability.py # exact CATNAP cocktail optima and identifiability checks
   reservoir_exact.py    # exact extinction probabilities for the reservoir model
+  hivdb_mutation_effects.py # conditional mutation effects in the HIVdb phenotype data
 outputs/                # generated CSVs, figures, dashboard
 tests/
   test_units.py         # fast, network-free unit tests
@@ -510,7 +511,7 @@ model-checks its invariants with TLC.
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 91 experimental hypotheses (119 ledger rows; the rest are
+  exploratory: 92 experimental hypotheses (120 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they

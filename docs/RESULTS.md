@@ -12,8 +12,8 @@ readings), **illustrative** (model-dependent, not a measurement).
 Multiplicity caveat: the hypotheses were tested sequentially, each conditioned
 on the previous outcome, with no family-wise or FDR control across the ledger.
 "Proved" means a controlled test held, not a corrected discovery; the chance
-that some claim reached p < 0.05 across the 91 experimental hypotheses
-(119 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
+that some claim reached p < 0.05 across the 92 experimental hypotheses
+(120 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
 (`kind=literature`) are lookups, not tests run here.
 
 Evidence stage (`stage` column): **exploratory** = the test was chosen after
@@ -122,6 +122,38 @@ What this does **not** show:
   ODE reservoir mean as the initial count; the SSA's lognormal placeholder is
   not resolved.
 - It does not say which intervention will work in people.
+
+## HIVdb phenotype screen (2026-12-18)
+
+Question: do the HIVdb phenotype tables hide a resistance mutation with an
+independent effect comparable to a major listed one, at a position the
+standard lists do not name?
+
+Method: `tools/hivdb_mutation_effects.py` on the filtered genotype-phenotype
+tables (NRTI 1,867 isolates, NNRTI 2,269, PI 2,167, INI 752). Alleles come from
+the P columns ("-" is wild type, mixtures contribute each letter, only the 20
+standard amino acids, prevalence >= 20 isolates). Ridge regression of log10
+fold-change per drug, standardised with the penalty chosen by 5-fold CV by
+isolate, gives each allele's effect conditional on the others. A candidate is
+unlisted only if its position is absent from the HIVdb major-mutation handout,
+its additional-mutation list and the IAS-USA 2025 article text (the major table
+alone omits established majors such as D30N and L33F). Validation refits
+without the candidate and scores held-out carriers; the background control
+regresses out every listed position and tests the residual with a permutation
+p.
+
+| # | Claim | Evidence | Status |
+|---|-------|----------|--------|
+| 1 | No unlisted mutation reaches major-mutation effect size | Top unlisted max abs coef 0.264 (NRTI), 0.648 (NNRTI), 0.257 (PI), 0.277 (INI) vs listed maxima 1.626, 1.578, 1.056, 1.245 (16-41%) | negative |
+| 2 | A few small unlisted effects are independent and validate | RT 43E: held-out MAE gain +0.034, residual rho 0.101, permutation p < 0.001; RT 238T: +0.143, rho 0.132, p < 0.001 (32 carriers) | proved for these two; need more info for the rest |
+
+What this does **not** show:
+
+- Conditional association, not causality: isolates are observational and
+  mutations are linked, so ridge coefficients share credit between correlated
+  alleles.
+- Many candidates have fewer than 5 carriers per fold, so their held-out
+  validation is not computable (reported as nan, never as zero).
 
 ## Earlier tracks (one line each; details in README.md)
 

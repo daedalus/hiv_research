@@ -46,6 +46,14 @@ Living task list for the hiv_research project. Update on every work session.
       needs branch and bound with a durability upper bound; only then can the
       saturation point of the durability curve be certified.
 ## Done
+- [x] **HIVdb phenotype mutation screen (2026-12-18).**
+      `tools/hivdb_mutation_effects.py` + `tests/test_hivdb_mutation_effects.py`
+      (10): per-drug ridge with CV, a conservative listed set (HIVdb handout
+      plus the IAS-USA 2025 text), held-out carrier MAE gain and a residual
+      permutation control. No unlisted mutation reaches major effect size
+      (16-41% of the listed maximum); RT 43E and RT 238T are small validated
+      associations. The IAS-USA figure itself is image-only, so the reference
+      is the handout plus the article text.
 - [x] **Exact extinction probability for the reservoir model (2026-12-18).**
       `src.reservoir_model.extinction_q` / `exact_extinction`: the linearised
       process has a product-form generating function, so P(extinct by t) is
