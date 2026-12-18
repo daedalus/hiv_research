@@ -354,6 +354,39 @@ seed 0), and measures nucleotide 20-mer sharing. Outputs:
   on either strand (shuffled HXB2 control: also 0). The detectable
   relationship is at the protein-domain level only.
 
+### 12.5 Glycan sequon co-preservation (measured, exploratory)
+
+`tools/vmv_glycan_constraint.py` maps every Env sequence onto its
+reference (VMV KV1772, HIV-1 HXB2), clusters sequences at 97% identity
+and, for each reference N-glycosylation sequon (N at p, S/T at p+2) with
+coverage >= 10, measures how often N(p) and S/T(p+2) are kept *jointly*
+versus the product of their per-position frequencies. A seeded
+permutation (5000 draws, shuffling N labels within each sequon) tests
+the excess. Outputs: `outputs/vmv_glycan_{summary,sequons}.csv`.
+
+| virus | set | sequences | sequons | excess | permutation p |
+|-------|-----|-----------|---------|--------|---------------|
+| VMV | all | 183 | 29 | +0.104 | <0.0002 |
+| VMV | clustered 97% | 136 | 29 | +0.092 | <0.0002 |
+| VMV | identity 0.35-0.55 | 108 | 26 | -0.007 | 0.82 |
+| VMV | identity 0.75-1.0 | 21 | 23 | +0.003 | 0.28 |
+| HIV-1 | all | 104 | 31 | +0.048 | <0.0002 |
+| HIV-1 | clustered 97% | 96 | 31 | +0.049 | <0.0002 |
+| HIV-1 | identity 0.35-0.55 | 16 | 31 | +0.030 | <0.0002 |
+| HIV-1 | identity 0.55-0.75 | 23 | 31 | +0.042 | <0.0002 |
+| HIV-1 | identity 0.75-1.0 | 57 | 31 | +0.033 | <0.0002 |
+
+- Reading: for VMV the pooled excess does **not** survive stratification
+  by identity to the reference - it is zero within both strata, and the
+  pooled value is a mixture of low-identity fragments (median identity to
+  KV1772 is 0.38) with near-identical clones. For HIV-1 the excess is
+  small but stable across all strata.
+- Limits: the permutation treats sequons as independent and does not
+  remove phylogenetic correlation, so the p-values are optimistic; it
+  tests co-occurrence given per-position frequencies, not whether
+  conservation is caused by entry constraint or immune evasion.
+  Hypothesis H10 is not decidable with these sequences.
+
 ## 13. Hypotheses
 
 Interpretation, not facts. H1-H8 are the rows added to `HYPOTHESES.csv`
@@ -371,7 +404,7 @@ ledger.
 | H7 | Maedi-visna is a validated model for HIV pathogenesis/cure | Compare tropism, immune response, outcome | need more info |
 | H8 | Coarse-wool breeds are more susceptible than fine-wool | Breed studies, confounders controlled | need more info |
 | H9 | The "Tat" activity is a Vpr function at the HIV vpr genomic position; positional homology resolves H2 | Map VMV ORFs onto HIV genome coordinates; assay cell-cycle arrest | open |
-| H10 | Env mannosylation sites are conserved by MR-entry constraint, not immune evasion, so they evolve unlike HIV N-glycans | Compare glycan-site conservation and dN/dS in VMV vs HIV Env; correlate with MR binding | open |
+| H10 | Env mannosylation sites are conserved by MR-entry constraint, not immune evasion, so they evolve unlike HIV N-glycans | Compare glycan-site conservation and dN/dS in VMV vs HIV Env; correlate with MR binding | need more info (not decidable with available sequences; §12.5) |
 
 ## Sources
 
