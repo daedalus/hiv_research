@@ -43,6 +43,15 @@ Living task list for the hiv_research project. Update on every work session.
       (library primitives today; no track needs them yet).
 
 ## Done
+- [x] **Track 3: real-panel cocktail ranking (2026-12-18).**
+      `tools/bnab_real_cocktails.py` on the CATNAP matrix (927 x 2354;
+      documented rule keeps 350 bnAbs x 253 well-measured strains after a
+      two-pass filter). Best durability: k=2 10E8+VRC07 (coverage 0.980,
+      resistance bounds 0.915-0.975, held-out 0.964 vs best single bnAb
+      0.487); k=3 10E8+VRC01+PGDM1400 (coverage 0.996, held-out 0.972 vs
+      oracle-lb 0.975, but pessimistic resistance 0.809 flips the pick back
+      to k=2). Regional coverage 1.0 in every subtype with >= 5 strains
+      except G (0.857, n=7).
 - [x] **Track 1e: contacts vs DMS escape (2026-12-18).**
       `tools/dms_contact_validation.py`: Env-Fab contacts for 6 DMS antibodies
       (3BNC117, PGT151, 10-1074, PGT121, PGT128, BG18) mapped to HxB2 and scored
