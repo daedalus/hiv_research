@@ -45,6 +45,14 @@ Living task list for the hiv_research project. Update on every work session.
       needs branch and bound with a durability upper bound; only then can the
       saturation point of the durability curve be certified.
 ## Done
+- [x] **TLA+ model for Track 1c (2026-12-18).**
+      `formal/EpitopeContacts.tla` + `EpitopeContactsPanel`: the Env/antibody
+      chain partition and contact extraction of `src/lib/structure.py`.
+      Invariants I1-I6, including I2 (an antibody chain is never Env) - the
+      Fab heavy-chain bug. TLC green; panel added to `formal/run_tlc.sh`;
+      differential tests in `tests/test_spec_consistency.py`
+      (`test_epitope_partners_match_spec`, `test_epitope_env_veto_matches_spec`,
+      `test_epitope_antibody_predicate`). Coverage 8/11 tracks.
 - [x] **ATI method-gap decomposition (2026-12-18).**
       `tools/ati_method_gap.py` + `tests/test_ati_method_gap.py` (4): the ~30x
       is draw selection, not the stochastic machinery. Baseline draw 110.9 d

@@ -513,6 +513,13 @@ TLA+ verifies the combinatorial logic only. The ODE numerics (Track 2) and the
 statistical/biological claims are outside what TLC can check and remain
 illustrative.
 
+Other tracks have their own specs and panels: `EnvRobust` (1b), `EscapeSelection`
+(1d), `DmsQuartile` (1e), `StratifiedRank` (1f), `NestedCV` (1g),
+`EpitopeContacts` (1c - the Env/antibody chain partition, whose I2 is the Fab
+heavy-chain misclassification bug), `FusionMatch` (5) and `EnvMap` (alignment
+pairs). `python tools/tla_extract.py --coverage` reports the current coverage
+(8/11 tracks).
+
 `formal/run_tlc.sh` pins the TLC release (`TLA_VERSION`, default 1.8.0) so a
 model-check is reproducible. `formal/tla_recover.py` reads a TLC dot dump and
 checks AG EF: from every reachable state some path still reaches a goal state.

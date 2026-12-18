@@ -29,7 +29,7 @@ import pandas as pd
 from src import bnab_coverage as bc
 from src import env_vulnerability as ev
 from src import dms_validation as dv
-from src.lib import align, io, stats
+from src.lib import align, io, stats, structure
 
 
 def spec_semantics(strains, antibodies, N, cls, combo):
@@ -521,3 +521,60 @@ def test_env_map_invariants_on_cached_env():
         assert len({r for r, _ in pairs}) == len(pairs)                  # I5
         assert all(r1 < r2 and q1 < q2
                    for (r1, q1), (r2, q2) in zip(pairs, pairs[1:]))       # I2
+
+
+# ---------------------------------------------------------------- epitope contacts
+def spec_epitope_sets(chains, env, molecules):
+    """Hand transcription of EpitopeContacts.tla's Env and Partners sets.
+
+    ``chains`` maps chain id -> sequence, ``env`` is the set the alignment test
+    accepted, ``molecules`` the COMPND names that exist. Deliberately written
+    as set comprehensions, not the code's list loop.
+    """
+    antibody = {c for c in chains
+                if c in molecules and structure.is_antibody_chain(molecules[c])}
+    env_set = {c for c in chains if c not in antibody and c in env}
+    partners = {c for c in chains
+                if c not in env_set
+                and len(chains[c]) >= structure.MIN_PARTNER_LEN
+                and (c in antibody or c not in molecules)}
+    return env_set, partners
+
+
+def test_epitope_partners_match_spec():
+    rng = random.Random(23)
+    names = ["Fab heavy chain", "CD4 receptor", "nanobody", "gp120",
+             "single-chain Fv"]
+    for _ in range(200):
+        ids = [f"c{i}" for i in range(rng.randint(0, 6))]
+        chains = {c: ("A" * rng.randint(10, 60), []) for c in ids}
+        molecules = {c: rng.choice(names) for c in ids if rng.random() < 0.7}
+        # env_chains() already excludes antibody chains; feeding a raw env
+        # set that contains one would break that precondition
+        env = {c: {} for c in ids
+               if rng.random() < 0.4
+               and not (c in molecules
+                        and structure.is_antibody_chain(molecules[c]))}
+        env_set, want = spec_epitope_sets({c: chains[c][0] for c in ids},
+                                         env, molecules)
+        got = set(structure.antibody_partners(chains, env, molecules))
+        assert got == want
+        assert not (got & env_set)                                     # I1
+        assert all(c not in molecules
+                   or not structure.is_antibody_chain(molecules[c])
+                   for c in env_set)                                   # I2
+
+
+def test_epitope_env_veto_matches_spec():
+    # a chain annotated as antibody is vetoed before the alignment test (I2)
+    seq = "ACDEFGHIKLMNPQRSTVWY" * 8
+    chains = {"A": (seq, []), "B": (seq, [])}
+    assert set(structure.env_chains(chains, seq, {"B": "Fab heavy chain"})) == {"A"}
+    assert set(structure.env_chains(chains, seq, {})) == {"A", "B"}
+
+
+def test_epitope_antibody_predicate():
+    assert structure.is_antibody_chain("Fab heavy chain")
+    assert structure.is_antibody_chain("Nanobody")
+    assert not structure.is_antibody_chain("CD4 receptor")
+    assert not structure.is_antibody_chain("")
