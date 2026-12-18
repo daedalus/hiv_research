@@ -594,17 +594,46 @@ def extinction_q(P: Params, T: float, days: float) -> np.ndarray:
     return sol.y[:, -1]
 
 
-def exact_extinction(P: Params, y0, days: float, volume: float = 1.0) -> dict:
+GH_NODES = 100
+
+
+def lognormal_extinction(mean: float, sigma: float, q: float) -> float:
+    """E[q**L] for a mean-preserving lognormal L, by Gauss-Hermite quadrature.
+
+    There is no elementary closed form: E[q**L] = E[exp(ln q * e^{mu + sigma Z})]
+    with Z standard normal - a Laplace transform of the lognormal. The often-quoted exp(mu ln q + sigma^2 ln(q)^2 / 2) is the MGF
+    of a *normal* L, not this expectation (it can exceed 1).
+    """
+    if mean <= 0:
+        return 1.0
+    if not 0.0 < q <= 1.0:
+        raise ValueError("q must be in (0, 1]")
+    nodes, weights = np.polynomial.hermite_e.hermegauss(GH_NODES)
+    weights = weights / math.sqrt(2.0 * math.pi)
+    mu = math.log(mean) - 0.5 * sigma * sigma
+    return float(np.sum(weights * np.exp(math.log(q) * np.exp(mu + sigma * nodes))))
+
+
+def exact_extinction(P: Params, y0, days: float, volume: float = 1.0,
+                     reservoir_sigma: float = 0.0) -> dict:
     """Exact P(extinct by ``days``) for the linearised process, no sampling.
 
     ``y0`` = [T, L, I, V] per mL and counts scale with ``volume`` (1 = one
     millilitre, VOLUME_ML = body). T is held fixed, the same linearisation the
-    SSA makes within a waiting interval. ``log10_p`` stays finite when the
-    probability underflows, which is the normal case at body scale.
+    SSA makes within a waiting interval. With ``reservoir_sigma`` > 0 the
+    latent count is a mean-preserving lognormal draw, as in the SSA, and its
+    contribution is E[q_L**L] (lognormal_extinction) instead of q_L**L.
+    ``log10_p`` stays finite when the probability underflows, which is the
+    normal case at body scale.
     """
     q = extinction_q(P, float(y0[0]), days)
     counts = np.array([y0[1], y0[2], y0[3]], dtype=float) * volume
-    log10_p = float(np.sum(counts * np.log10(q)))
+    if reservoir_sigma > 0 and counts[0] > 0 and 0.0 < q[0] <= 1.0:
+        log10_p = float(np.log10(lognormal_extinction(counts[0], reservoir_sigma, q[0]))
+                        + counts[1] * np.log10(q[1])
+                        + counts[2] * np.log10(q[2]))
+    else:
+        log10_p = float(np.sum(counts * np.log10(q)))
     p = float(10.0 ** log10_p) if log10_p > -323.0 else 0.0
     return {"q_L": float(q[0]), "q_I": float(q[1]), "q_V": float(q[2]),
             "counts": [float(x) for x in counts],
