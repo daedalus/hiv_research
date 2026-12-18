@@ -17,7 +17,9 @@ Checks:
   - scenario table at 1 mL and body scale;
   - the scenario's own 50% cure threshold;
   - ATI studies: exact extinction as a lower bound on observed non-rebound
-    (the exact quantity is threshold-free), and the rank power 2/n!.
+    (the exact quantity is threshold-free), and the rank power 2/n!;
+  - blind sigma prediction: q does not depend on the reservoir distribution,
+    so the formula predicts the SSA at sigma 0 and 2 before those runs.
 
 Usage:
     python tools/reservoir_exact.py [--reps 2000] [--seed 0]
@@ -151,6 +153,69 @@ def ati_bound_rows() -> list[dict]:
     return rows
 
 
+SIGMA_CHECK = (0.0, 2.0)
+SIGMA_REPS = 200
+ROUND_DRAWS = 200_000
+
+
+def predicted_extinct(latent: float, infected: float, virus: float, q,
+                      sigma: float, seed: int = SEED,
+                      draws: int = ROUND_DRAWS) -> tuple[float, float]:
+    """(continuous E[q^L], rounded-draw E[q^round(L)]) x q_I^I q_V^V.
+
+    The SSA draws L from the mean-preserving lognormal and rounds it to a
+    count, so the rounded value is the one that predicts the SSA; the
+    continuous value is the mathematical E[q^L].
+    """
+    factor = q[1] ** infected * q[2] ** virus
+    if latent <= 0:
+        return factor, factor
+    continuous = rm.lognormal_extinction(latent, sigma, q[0]) * factor
+    mu = math.log(latent) - 0.5 * sigma * sigma
+    rng = np.random.default_rng(seed)
+    values = rng.lognormal(mu, sigma, draws) if sigma > 0 else np.full(draws, latent)
+    return continuous, float(np.mean(q[0] ** np.round(values))) * factor
+
+
+def holds(predicted: float, ssa: dict, tol: float = 1e-12):
+    """Is the prediction inside the SSA interval? None when only a bound was run."""
+    if ssa["method"] != "ssa":
+        return None
+    return bool(ssa["ci_lo"] - tol <= predicted <= ssa["ci_hi"] + tol)
+
+
+def sigma_prediction_rows(sigmas=SIGMA_CHECK, n_rep: int = SIGMA_REPS,
+                          seed: int = SEED) -> list[dict]:
+    """Blind prediction of the SSA at other reservoir sigmas.
+
+    q comes from the backward equation alone (it does not involve sigma);
+    the SSA at each sigma is run only afterwards, so the comparison is a
+    prediction, not a fit.
+    """
+    rows = []
+    for sc in rm.SCENARIOS:
+        r = rm.run_scenario(sc)
+        P, y0 = r["_P_cure"], r["_y_after_cure"]
+        q = rm.extinction_q(P, float(y0[0]), rm.CURE_DAYS)
+        for sigma in sigmas:
+            continuous, rounded = predicted_extinct(y0[1], y0[2], y0[3], q, sigma)
+            ssa = rm.stochastic_extinction(
+                P, y0, rm.CURE_DAYS, n_rep=n_rep, seed=seed,
+                reservoir_sigma=sigma, bound_skip=rm.EXTINCTION_BOUND_SKIP)
+            # the bootstrap CI is degenerate at 0 or 1 for an all-or-nothing
+            # SSA outcome, so the prediction is judged against Wilson
+            w_lo, w_hi = stats.wilson_ci(ssa["p_extinct"] * n_rep, n_rep)
+            rows.append({"scenario": sc.name, "sigma": sigma,
+                         "predicted_continuous": continuous,
+                         "predicted_rounded": rounded,
+                         "ssa_p": ssa["p_extinct"], "ci_lo": ssa["ci_lo"],
+                         "ci_hi": ssa["ci_hi"], "wilson_lo": w_lo,
+                         "wilson_hi": w_hi, "method": ssa["method"],
+                         "holds": holds(rounded, {**ssa, "ci_lo": w_lo,
+                                                  "ci_hi": w_hi})})
+    return rows
+
+
 def _write_csv(name: str, rows: list[dict]) -> str:
     import csv
 
@@ -205,6 +270,22 @@ def main() -> None:
               f"{'untestable' if p_min > 0.05 else 'testable'}")
         ati_path = _write_csv("ati_exact_bound.csv", ati)
         print(f"wrote {ati_path}")
+
+    print("\nBlind sigma prediction (q from the backward equation, SSA run after):")
+    sigma_rows = sigma_prediction_rows()
+    for r in sigma_rows:
+        status = ("bound" if r["holds"] is None
+                  else "ok" if r["holds"] else "MISS")
+        print(f"  {r['scenario']:18s} sigma={r['sigma']:.1f} "
+              f"predicted={r['predicted_rounded']:.4f} "
+              f"(continuous {r['predicted_continuous']:.4f}) "
+              f"SSA {r['ssa_p']:.4f} [{r['ci_lo']:.4f}, {r['ci_hi']:.4f}] "
+              f"Wilson [{r['wilson_lo']:.4f}, {r['wilson_hi']:.4f}] {status}")
+    holds_n = sum(1 for r in sigma_rows if r["holds"])
+    ssa_n = sum(1 for r in sigma_rows if r["holds"] is not None)
+    print(f"  {holds_n}/{ssa_n} predictions inside the SSA interval")
+    sigma_path = _write_csv("reservoir_sigma_prediction.csv", sigma_rows)
+    print(f"wrote {sigma_path}")
 
     path = _write_csv("reservoir_exact.csv", val + scen)
     print(f"\nwrote {path}")

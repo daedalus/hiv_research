@@ -229,3 +229,23 @@ def test_exact_extinction_lognormal_sigma_shifts_only_the_reservoir():
                 + 2 * math.log10(q[1]) + 3 * math.log10(q[2]))
     assert wide["log10_p"] == pytest.approx(expected)
     assert wide["log10_p"] != base["log10_p"]
+
+
+# ------------------------------------- blind sigma prediction of the SSA
+def test_predicted_extinct_sigma_zero_is_deterministic():
+    q = np.array([0.5, 0.8, 0.9])
+    continuous, rounded = rex.predicted_extinct(3.0, 1.0, 2.0, q, 0.0, draws=1000)
+    want = 0.5 ** 3 * 0.8 * 0.9 ** 2
+    assert continuous == pytest.approx(want)
+    assert rounded == pytest.approx(want)
+
+
+def test_predicted_extinct_zero_reservoir_is_certain():
+    q = np.array([0.5, 0.8, 0.9])
+    assert rex.predicted_extinct(0.0, 0.0, 0.0, q, 2.0) == (1.0, 1.0)
+
+
+def test_holds_respects_interval_and_bounds():
+    assert rex.holds(0.5, {"method": "ssa", "ci_lo": 0.4, "ci_hi": 0.6})
+    assert not rex.holds(0.7, {"method": "ssa", "ci_lo": 0.4, "ci_hi": 0.6})
+    assert rex.holds(0.5, {"method": "bound", "ci_lo": 0.0, "ci_hi": 0.6}) is None
