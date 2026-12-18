@@ -45,6 +45,11 @@ Living task list for the hiv_research project. Update on every work session.
       needs branch and bound with a durability upper bound; only then can the
       saturation point of the durability curve be certified.
 ## Done
+- [x] **Cross-track: subtype-balanced shortlist vs DMS.**
+      `tools/shortlist_dms_balance.py` + `tests/test_shortlist_dms_balance.py`:
+      balanced 192 vs uniform 215 positions; against the BF520 labels AUC
+      0.454/0.454 (intolerant, p 1.0) and 0.481/0.490 (escape, p 0.51).
+      Balancing does not improve the shortlist as a DMS predictor.
 - [x] **Track 1d discriminator attempt (2026-12-18).**
       `tools/track1d_discriminator.py` + `tests/test_track1d_discriminator.py` (5):
       the interaction of escape-hot labels with conservation on DMS mutation

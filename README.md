@@ -125,8 +125,11 @@ map is not subtype-neutral: equal-group weighting shifts positions by up to
 0.39 and moves 51 positions across the 0.85 robust-conservation threshold
 (label-shuffled p 0.005, `tools/subtype_balanced_conservation.py`); of the 215
 exposed shortlist positions 26 drop out and 3 enter (Jaccard 0.867), so the
-vulnerability shortlist is not subtype-neutral either. The group weights stay
-noisy: only 56 of 104 sequences carry a subtype and B dominates.
+vulnerability shortlist is not subtype-neutral either. Balancing does not
+make the shortlist a better predictor of the BF520 DMS labels (AUC 0.454 vs
+0.454 for intolerance, 0.481 vs 0.490 for escape; permutation p 1.00/0.51,
+`tools/shortlist_dms_balance.py`). The group weights stay noisy: only 56 of
+104 sequences carry a subtype and B dominates.
 
 **Track 1 cross-check - HIVoligoDB.** The published HIVoligoDB catalogue
 (Carneiro et al., Database 2017; 380 HIV-1 and 65 HIV-2 primers/probes with MSA
@@ -538,7 +541,7 @@ model-checks its invariants with TLC.
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 106 experimental hypotheses (134 ledger rows; the rest are
+  exploratory: 107 experimental hypotheses (135 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they
