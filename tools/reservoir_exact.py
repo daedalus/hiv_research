@@ -447,42 +447,53 @@ def extinction_time_cdf(day: float, latent: np.ndarray, rate: float) -> float:
     return float(np.mean(q ** np.round(latent)))
 
 
-def predicted_median_extinction_day(N: float = THRESHOLD_N,
-                                    sigma: float = rm.RESERVOIR_SIGMA,
-                                    seed: int = SEED,
-                                    tol: float = 1e-4) -> tuple[float, float, float]:
-    """(conditional median day, threshold rate, P(extinct by the horizon))."""
+TIME_TAUS = (0.25, 0.5, 0.75)
+
+
+def predicted_extinction_quantiles(taus=TIME_TAUS, N: float = THRESHOLD_N,
+                                   sigma: float = rm.RESERVOIR_SIGMA,
+                                   seed: int = SEED,
+                                   tol: float = 1e-4) -> tuple[list[float], float, float]:
+    """(conditional extinction-day quantiles, threshold rate, P by horizon)."""
     rate = lognormal_cure_threshold(N, rm.CURE_DAYS, sigma)
     latent = lognormal_draws(N, sigma, seed)
-    p_horizon = extinction_time_cdf(rm.CURE_DAYS, latent, rate)
-    target = 0.5 * p_horizon
-    lo, hi = 0.0, rm.CURE_DAYS
-    for _ in range(80):
-        mid = 0.5 * (lo + hi)
-        if extinction_time_cdf(mid, latent, rate) < target:
-            lo = mid
-        else:
-            hi = mid
-        if hi - lo < tol:
-            break
-    return 0.5 * (lo + hi), rate, p_horizon
+    horizon = extinction_time_cdf(rm.CURE_DAYS, latent, rate)
+    quantiles = []
+    for tau in taus:
+        target = tau * horizon
+        lo, hi = 0.0, rm.CURE_DAYS
+        for _ in range(80):
+            mid = 0.5 * (lo + hi)
+            if extinction_time_cdf(mid, latent, rate) < target:
+                lo = mid
+            else:
+                hi = mid
+            if hi - lo < tol:
+                break
+        quantiles.append(0.5 * (lo + hi))
+    return quantiles, rate, horizon
 
 
 def extinction_time_check(reps: int = TIME_REPS, seed: int = SEED) -> dict:
-    """Pre-registered: |predicted - SSA| / SSA <= 0.10 for the median day."""
-    predicted, rate, p_horizon = predicted_median_extinction_day(seed=seed)
+    """Pre-registered: every quartile within 10% relative error."""
+    predicted, rate, horizon = predicted_extinction_quantiles(seed=seed)
     T = rm.Params().lam / rm.Params().dT
     ssa = rm.stochastic_extinction(threshold_params(rate),
                                    (T, THRESHOLD_N, 0.0, 0.0), rm.CURE_DAYS,
                                    n_rep=reps, seed=seed,
                                    reservoir_sigma=rm.RESERVOIR_SIGMA)
-    observed = ssa["median_extinction_day"]
-    rel = abs(predicted - observed) / observed if np.isfinite(observed) else float("nan")
-    return {"quantity": "median_extinction_day", "rate": rate,
-            "p_horizon_predicted": p_horizon, "predicted": predicted,
-            "ssa_p_extinct": ssa["p_extinct"], "observed": observed,
-            "relative_error": rel,
-            "accepted": bool(np.isfinite(rel) and rel <= TIME_REL_ERROR)}
+    observed = [ssa["q25_day"], ssa["median_extinction_day"], ssa["q75_day"]]
+    errors = [abs(p - o) / o if np.isfinite(o) and o > 0 else float("nan")
+              for p, o in zip(predicted, observed)]
+    return {"quantity": "extinction_day_quartiles", "rate": rate,
+            "p_horizon_predicted": horizon,
+            "predicted_q25": predicted[0], "predicted_median": predicted[1],
+            "predicted_q75": predicted[2], "ssa_p_extinct": ssa["p_extinct"],
+            "ssa_q25": observed[0], "ssa_median": observed[1],
+            "ssa_q75": observed[2],
+            "max_relative_error": float(np.nanmax(errors)),
+            "accepted": bool(all(np.isfinite(e) and e <= TIME_REL_ERROR
+                                 for e in errors))}
 
 
 def _write_csv(name: str, rows: list[dict]) -> str:
@@ -572,9 +583,12 @@ def main() -> None:
 
     print("\nPre-registered extinction-time prediction (relative error <= 0.10):")
     timing = extinction_time_check()
-    print(f"  predicted median {timing['predicted']:.2f} d vs SSA "
-          f"{timing['observed']:.2f} d | rel error "
-          f"{timing['relative_error']:.4f} accepted={timing['accepted']}")
+    print(f"  predicted q25/median/q75 "
+          f"{timing['predicted_q25']:.2f}/{timing['predicted_median']:.2f}/"
+          f"{timing['predicted_q75']:.2f} d vs SSA "
+          f"{timing['ssa_q25']:.2f}/{timing['ssa_median']:.2f}/"
+          f"{timing['ssa_q75']:.2f} d | max rel error "
+          f"{timing['max_relative_error']:.4f} accepted={timing['accepted']}")
     time_path = _write_csv("reservoir_extinction_time.csv", [timing])
     print(f"wrote {time_path}")
 

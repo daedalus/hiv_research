@@ -312,3 +312,10 @@ def test_extinction_time_cdf_matches_horizon_probability():
               for t in (1.0, 10.0, 100.0, rm.CURE_DAYS)]
     assert values == sorted(values)                  # monotone in time
     assert rex.extinction_time_cdf(0.0, latent, rate) == 0.0
+
+
+def test_predicted_extinction_quantiles_are_ordered():
+    quantiles, rate, horizon = rex.predicted_extinction_quantiles()
+    assert 0 < horizon < 1
+    assert 0 <= quantiles[0] <= quantiles[1] <= quantiles[2] <= rm.CURE_DAYS
+    assert rate > 0
