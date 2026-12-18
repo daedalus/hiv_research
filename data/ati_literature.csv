@@ -1,0 +1,6 @@
+study,n,population,threshold_copies,timepoint_days,median_days,frac_not_rebounded,comparable,source
+RIO placebo,34,early-treated,1000,140,32.2,0.11,yes,Lancet HIV 2026 doi:10.1016/S2352-3018(26)00059-7
+A5345,45,mixed (33 chronic / 12 early),1000,168,22,0.044,yes,JCI Insight 2024 doi:10.1172/jci.insight.173864
+Pooled ATI,382,mixed (24 studies),50,,16,,yes,Nat Commun 2025 doi:10.1038/s41467-025-56116-1
+A5340,14,chronic,20,,28,,yes,NEJM 2016 doi:10.1056/NEJMoa1608243
+EBT-101,3,chronic,1000,,21,,no,UNVERIFIED - aidsmap/poz secondary reports of NCT05144386

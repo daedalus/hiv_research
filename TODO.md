@@ -6,6 +6,11 @@ Living task list for the hiv_research project. Update on every work session.
 - (none)
 
 ## Queued
+- [ ] Calibrate the Track 2 ATI phase: stochastic seeding and immune control,
+      then re-compare against the ATI datasets. At realistic R0 the ensemble
+      rebounds in 2.4-3.7 d (median) where trials see 16-32 d.
+- [ ] Patient-derived reservoir size distribution for Track 2 (IUPM/IPDA
+      measurements) to replace the lognormal placeholder around the ODE mean.
 - [ ] Visna-maedi follow-ups H9/H10 (`docs/visna_maedi_facts.md`): map
       VMV ORFs onto HIV genome coordinates to settle Tat-vs-Vpr, and test
       whether Env mannosylation sites are conserved by MR-entry constraint
@@ -29,6 +34,28 @@ Living task list for the hiv_research project. Update on every work session.
       (library primitives today; no track needs them yet).
 
 ## Done
+- [x] **Track 3b: real-data epitope redundancy (2026-12-18).**
+      `tools/bnab_real_panel.py` on the fetched CATNAP matrix: 148 bnAbs,
+      10,188 pairs (2,580 same-class). Same-class pairs are more redundant
+      than breadth-matched different-class pairs (matched contrast -0.0272,
+      jackknife SE 0.0030, 95% CI [-0.0332, -0.0213]; permutation null
+      -0.0002 +/- 0.0009, p = 0.0001 with 10,000 permutations; IC50 1/10/50
+      sensitivity -0.029/-0.027/-0.024; split-half class-pair Spearman 0.976).
+      Redundancy is class-specific: V2 apex -0.087, V3 glycan -0.079, CD4bs
+      -0.026, MPER -0.018. Tests: `tests/test_bnab_real_panel.py`;
+      HYPOTHESES.csv (CATNAP redundancy entry); counts updated.
+- [x] **Track 2: explicit-virion SSA, parameter ensemble, ATI comparison
+      (2026-12-18).**
+      ATI now keeps each scenario's parameters (`ati_params`; regression test
+      `test_regression_ati_keeps_base_parameters`). The stochastic layer is an
+      exact SSA of (L, I, V) with integer virions (no quasi-steady state),
+      deterministic ART-blocked target cells, V = 0 required for cure and a
+      lognormal initial reservoir; a rigorous bound skips negligible runs and
+      reports them as bounds. 200 paired draws from literature-derived priors
+      preserve the ranking (CRISPR P(best) 1.00) but do not identify rebound
+      time. ATI comparison: model medians 2.4-3.7 d vs 16-32 d observed
+      (calibration failure). HYPOTHESES rows appended (45 experimental / 73
+      ledger rows); counts updated.
 - [x] **Visna-maedi facts doc and sequences (2026-12-18).**
       `docs/visna_maedi_facts.md`: the Wikipedia article (oldid 1383267995)
       cross-referenced with Larruskain & Jugo 2013 and Crespo 2011, plus

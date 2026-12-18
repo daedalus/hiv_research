@@ -12,8 +12,8 @@ readings), **illustrative** (model-dependent, not a measurement).
 Multiplicity caveat: the hypotheses were tested sequentially, each conditioned
 on the previous outcome, with no family-wise or FDR control across the ledger.
 "Proved" means a controlled test held, not a corrected discovery; the chance
-that some claim reached p < 0.05 across the 42 experimental hypotheses
-(70 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
+that some claim reached p < 0.05 across the 46 experimental hypotheses
+(74 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
 (`kind=literature`) are lookups, not tests run here.
 
 Evidence stage (`stage` column): **exploratory** = the test was chosen after
@@ -70,7 +70,7 @@ What this does **not** show:
 | 1f | Best combination is exposure alone (0.527); no formulation rescues the heuristic | negative |
 | 1g | exposure+tolerance score: BF520 0.606 [0.562, 0.655] 7/7; TRO.11 within-strain 0.814 [0.682, 0.936] 5/5; frozen BF520->TRO.11 0.190 [0.069, 0.324] 0/5; contacts 0.531 | strain-specific: does not transfer |
 | 2 | Reservoir ODE: strategy ranking stable to reservoir parameters (min Spearman 0.94, a tie swap) but less so to intervention strength (0.83); cell-level SSA extinction is near-binary per mL but collapses at body scale (shock-and-kill 0.995 -> 0.00); ADCC killing does not reduce the latent reservoir under ART | illustrative model (literature-scale parameters) |
-| 3 | bnAb combination coverage + resistance bounds + TLA+ invariants P1-P4; real CATNAP matrix fetched (927 bnAbs x 2354 strains, 99,058 measured cells) but ranking still on the synthetic panel | representative panel, not a registry |
+| 3 | bnAb combination coverage + resistance bounds + TLA+ invariants P1-P4. Real CATNAP matrix (927 bnAbs x 2354 strains, 99,058 measured cells): same-class pairs are more redundant than breadth-matched different-class pairs (contrast -0.0272, 95% CI [-0.0332, -0.0213], permutation p = 1e-4), class-specific (V2 apex -0.087, V3 glycan -0.079, CD4bs -0.026, MPER -0.018); ranking still on the synthetic panel | real-data redundancy proved (exploratory); panel still representative, not a registry |
 | 4 | 2026 trial pipeline dashboard | descriptive |
 
 ## Prior work

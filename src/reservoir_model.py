@@ -11,23 +11,30 @@ magnitude, not a fit to a particular patient. The value is in comparing
 strategies under identical assumptions, not in predicting absolute rebound
 times.
 
-Beyond the deterministic comparison, two robustness layers sit on the same
+Beyond the deterministic comparison, three robustness layers sit on the same
 model: a sensitivity sweep of the reservoir parameters (does the strategy
-ranking survive 4-fold parameter changes?) and a stochastic, cell-level
-extinction analysis (with a reservoir of a few cells, going extinct is a
-matter of chance the ODE cannot show - it only tracks the mean).
+ranking survive 4-fold parameter changes?), a parameter-distribution ensemble
+(each draw is a plausible patient from literature-derived priors, and every
+scenario is run paired on the same draw) and an exact stochastic cell-virion
+simulation (with a reservoir of a few cells, going extinct is a matter of
+chance the ODE cannot show - it only tracks the mean).
 
 Usage:
     python -m src.main reservoir_model [--reps 200] [--seed 0]
 Outputs:
     outputs/reservoir_summary.csv, outputs/reservoir_timeseries.csv,
     outputs/reservoir_sensitivity.csv, outputs/reservoir_rank_stability.csv,
-    outputs/reservoir_extinction.csv, outputs/reservoir_extinction_scale.csv,
-    outputs/reservoir_mechanism.csv, outputs/reservoir_model.png,
-    outputs/reservoir_sensitivity.png, outputs/reservoir_extinction.png
+    outputs/reservoir_screening.csv, outputs/reservoir_ensemble.csv,
+    outputs/reservoir_ensemble_params.csv,
+    outputs/reservoir_ensemble_summary.csv,
+    outputs/reservoir_ati_comparison.csv, outputs/reservoir_extinction.csv,
+    outputs/reservoir_extinction_scale.csv, outputs/reservoir_mechanism.csv,
+    outputs/reservoir_model.png, outputs/reservoir_sensitivity.png,
+    outputs/reservoir_ensemble.png, outputs/reservoir_extinction.png
 """
 from __future__ import annotations
 
+import csv
 import math
 import os
 from dataclasses import dataclass, field, replace
@@ -45,6 +52,13 @@ ART_BLOCK = 0.995
 # days of cure intervention (Phase C, ART kept on) and of treatment interruption
 CURE_DAYS = 730.0
 ATI_DAYS = 730.0
+# phase boundaries: untreated year, then two years of ART, then the cure phase
+T_ART_START = 365.0
+T_CURE_START = T_ART_START + 730.0
+T_ATI = T_CURE_START + CURE_DAYS
+# Viral-load thresholds for rebound. ATI studies use 20, 50, 200 or 1000
+# copies/mL, so a rebound time is only comparable at the same threshold.
+REBOUND_THRESHOLDS = (20.0, 50.0, 200.0, 1000.0)
 
 # Antibody (ADCC) layer: the mogamulizumab phase 3 trial in HAM/TSP reduced
 # HTLV-1 proviral load by 59.39% over its 24-week double-blind period
@@ -69,6 +83,13 @@ SWEEP_FOLDS = (0.25, 1.0, 4.0)
 # Stochastic layer defaults: replicates per scenario and the RNG seed.
 EXTINCTION_REPS = 200
 EXTINCTION_SEED = 0
+# Lognormal spread of the initial latent reservoir (sigma of ln), mean
+# preserving. Not a patient fit: it encodes that the ODE mean is not a
+# patient count and that qVOA/IPDA estimates for one person span several-fold.
+RESERVOIR_SIGMA = 0.7
+# Skip the SSA when its rigorous extinction bound is below this; the result
+# is then an upper bound (method="bound"), never a measured zero.
+EXTINCTION_BOUND_SKIP = 1.0e-2
 # The ODE is per mL. A body-scale reservoir is VOLUME_ML times the ODE count,
 # so the P(extinct) at scale 1 describes one millilitre, not a person.
 VOLUME_ML = 5000.0
@@ -140,6 +161,17 @@ SCENARIOS = [
 ]
 
 
+def ati_params(P: Params) -> Params:
+    """Parameters at treatment interruption: ART and every cure knob stop.
+
+    The non-intervention parameters stay at ``P``: resetting to ``Params()``
+    silently discarded the sensitivity sweep's perturbation for the whole ATI
+    phase, so rebound times looked parameter-independent after day 1825.
+    """
+    return replace(P, art=0.0, lra=0.0, kill_boost=0.0, ab_kill=0.0,
+                   edit=0.0, lock=0.0)
+
+
 def run_scenario(sc: Scenario, base: Params | None = None,
                  intervention_scale: dict[str, float] | None = None,
                  art_block: float = ART_BLOCK) -> dict:
@@ -147,13 +179,13 @@ def run_scenario(sc: Scenario, base: Params | None = None,
     P = base if base is not None else Params()
     # Phase A: untreated infection from a small inoculum to set point
     y = [1.0e6, 0.0, 0.0, 50.0]
-    _, Y = integrate(y, P, 0, 365, n=200)
+    _, Y = integrate(y, P, 0, T_ART_START, n=200)
     y = Y[:, -1]
     setpoint = dict(zip(NAMES, y))
 
     # Phase B: suppressive ART for 2 years
     P_art = replace(P, art=art_block)
-    _, Y = integrate(y, P_art, 365, 365 + 730, n=300)
+    _, Y = integrate(y, P_art, T_ART_START, T_CURE_START, n=300)
     y = Y[:, -1]
     reservoir_on_art = y[1]
 
@@ -164,17 +196,22 @@ def run_scenario(sc: Scenario, base: Params | None = None,
         P_cure = replace(P_cure, **{
             k: getattr(P_cure, k) * f
             for k, f in intervention_scale.items() if k in sc.intervention})
-    tC, YC = integrate(y, P_cure, 1095, 1095 + CURE_DAYS, n=400)
+    tC, YC = integrate(y, P_cure, T_CURE_START, T_ATI, n=400)
     y = YC[:, -1]
     y_after_cure = y
     reservoir_after_cure = y[1]
 
     # Phase D: ATI - stop ART (and intervention), watch rebound
-    P_ati = Params()
-    tD, YD = integrate(y, P_ati, 1825, 1825 + ATI_DAYS, n=600)
+    P_ati = ati_params(P)
+    tD, YD = integrate(y, P_ati, T_ATI, T_ATI + ATI_DAYS, n=600)
     V = YD[3]
-    rebound_idx = np.where(V > 1.0e3)[0]
-    rebound_day = float(tD[rebound_idx[0]] - 1825) if len(rebound_idx) else float("nan")
+    # first crossing of each threshold; nan = no rebound within the horizon
+    rebound = {}
+    for threshold in REBOUND_THRESHOLDS:
+        idx = np.where(V > threshold)[0]
+        rebound[threshold] = (float(tD[idx[0]] - T_ATI) if len(idx)
+                              else float("nan"))
+    rebound_day = rebound[1000.0]
 
     return {
         "scenario": sc.name,
@@ -185,6 +222,8 @@ def run_scenario(sc: Scenario, base: Params | None = None,
         "reservoir_log10_reduction_vs_ART": float(
             np.log10(max(reservoir_on_art, 1e-12)) - np.log10(max(reservoir_after_cure, 1e-12))),
         "rebound_day_after_ATI": rebound_day,
+        "rebound_days": rebound,
+        "v_at_ati": float(y_after_cure[3]),
         "_phaseC": (tC, YC),
         "_phaseD": (tD, YD),
         # state and parameters at the end of the cure phase, reused by the
@@ -286,57 +325,246 @@ def rank_stability(rows: list[dict]) -> list[dict]:
     return out
 
 
+# ------------------------------------- parameter-distribution ensemble
+# Literature-derived priors, not a patient fit: each is lognormal with the
+# published estimate as median and a sigma spanning its reported range. A
+# draw is one plausible patient; running every scenario on the same draw
+# keeps the strategy comparison paired.
+
+@dataclass(frozen=True)
+class ParamPrior:
+    median: float
+    sigma: float        # sigma of ln(x): 90% interval = median * exp(-/+1.645 sigma)
+    source: str
+
+
+PARAM_PRIORS = {
+    "deltaI": ParamPrior(0.49, 0.25, "Perelson 1996 Science 271:1582 (0.49 +/- 0.13/day, range 0.26-0.68)"),
+    "c": ParamPrior(13.0, 0.6, "Perelson 1996 (3.07 +/- 0.64/day) vs Ramratnam 1999 Lancet (9.1-36/day): geometric centre"),
+    "p": ParamPrior(1.0e3, 0.5, "derived from ~10^9-10^10 virions/day and 10^6-10^8 infected cells (not a direct estimate; confounded with k, only k*p is fitted)"),
+    "k": ParamPrior(2.4e-8, 0.5, "model-fit range 2.4e-8 to 2.7e-7 mL/virion/day (arXiv:1312.3670)"),
+    "deltaL": ParamPrior(5.2e-4, 0.6, "half-life 44 months = 5.18e-4/day (Finzi 1999 PNAS; Siliciano 2003 Nat Med); net 5.4 y and 12 y lower"),
+    "r": ParamPrior(1.0e-3, 1.0, "no per-cell estimate in vivo: only r*L ~ 0.167/day is identifiable (Pinkevych 2015 PLoS Pathog)"),
+    "alpha": ParamPrior(1.0e-3, 1.0, "no in-vivo estimate; reservoir models span 1e-3 to 1e-1"),
+}
+# Suppressive ART: residual viremia 1-10 copies/mL implies high efficacy; the
+# spread is honest uncertainty, not a measured distribution.
+ART_PRIOR_MEAN = 0.995
+ART_PRIOR_SD = 0.0025
+ENSEMBLE_DRAWS = 200
+# A draw whose untreated set point is below this did not establish infection;
+# the ensemble is conditioned on productive infection, as patients are.
+MIN_SETPOINT_V = 10.0
+# A strategy counts as better only beyond this log10 margin. The ADCC
+# difference is real but ~1e-5, and a strict float comparison called it a win.
+RANK_MARGIN = 0.01
+
+
+def _beta_from_mean_sd(mean: float, sd: float) -> tuple[float, float]:
+    """Beta shape parameters matching a mean and standard deviation."""
+    var = sd ** 2
+    common = mean * (1.0 - mean) / var - 1.0
+    return mean * common, (1.0 - mean) * common
+
+
+ART_PRIOR_A, ART_PRIOR_B = _beta_from_mean_sd(ART_PRIOR_MEAN, ART_PRIOR_SD)
+
+
+def sample_params(rng) -> tuple[Params, float]:
+    """One ensemble draw: Params from the priors plus an ART efficacy."""
+    vals = {name: float(rng.lognormal(math.log(pr.median), pr.sigma))
+            for name, pr in PARAM_PRIORS.items()}
+    return replace(Params(), **vals), float(rng.beta(ART_PRIOR_A, ART_PRIOR_B))
+
+
+def uncertainty_ensemble(n_draws: int = ENSEMBLE_DRAWS,
+                         seed: int = EXTINCTION_SEED
+                         ) -> tuple[list[dict], list[dict]]:
+    """Run every scenario on each parameter draw.
+
+    Returns (metric rows, parameter rows). Draws that fail to establish an
+    untreated set point are discarded and re-drawn, so every row is a
+    productive infection; the conditioning is reported, not hidden.
+    """
+    rng = np.random.default_rng(seed)
+    metrics, param_rows = [], []
+    draw, attempts = 0, 0
+    while draw < n_draws:
+        attempts += 1
+        if attempts > 100 * n_draws:
+            raise RuntimeError("too many draws failed to establish infection")
+        P, art = sample_params(rng)
+        results = {sc.name: run_scenario(sc, base=P, art_block=art)
+                   for sc in SCENARIOS}
+        if results[SCENARIOS[0].name]["setpoint_V"] < MIN_SETPOINT_V:
+            continue
+        for sc in SCENARIOS:
+            r = results[sc.name]
+            reb = {f"rebound_{int(thr)}": r["rebound_days"][thr]
+                   for thr in REBOUND_THRESHOLDS}
+            metrics.append({"draw": draw, "scenario": sc.name,
+                            "setpoint_V": r["setpoint_V"],
+                            "log10_reduction": r["reservoir_log10_reduction_vs_ART"],
+                            "rebound_day": r["rebound_day_after_ATI"],
+                            "reservoir_after_cure": r["reservoir_after_cure"],
+                            "v_at_ati": r["v_at_ati"],
+                            **reb})
+        param_rows.append({"draw": draw, "art": art,
+                           **{name: getattr(P, name) for name in PARAM_PRIORS}})
+        draw += 1
+    return metrics, param_rows
+
+
+def ensemble_summary(rows: list[dict]) -> list[dict]:
+    """Per scenario: 5/50/95% quantiles and rank probabilities over draws.
+
+    ``p_above_art`` = P(log10 reduction > ART-only on the same draw);
+    ``p_best`` = P(tied for the largest reduction). Both are strict/shared
+    over draws, so the rounding of a tie cannot decide a winner.
+    """
+    by_draw: dict[int, dict[str, dict]] = {}
+    for row in rows:
+        by_draw.setdefault(row["draw"], {})[row["scenario"]] = row
+    out = []
+    for sc in SCENARIOS:
+        vals = [d[sc.name] for d in by_draw.values() if sc.name in d]
+        red = np.array([r["log10_reduction"] for r in vals])
+        reb = np.array([r["rebound_day"] for r in vals], dtype=float)
+        has_reb = ~np.isnan(reb)
+        reb_q = (np.quantile(reb[has_reb], [0.05, 0.5, 0.95])
+                 if has_reb.any() else (float("nan"),) * 3)
+        best, above = 0, 0
+        for d in by_draw.values():
+            if sc.name not in d:
+                continue
+            all_red = [x["log10_reduction"] for x in d.values()]
+            best += d[sc.name]["log10_reduction"] >= max(all_red) - RANK_MARGIN
+            if sc.name != SCENARIOS[0].name:
+                above += (d[sc.name]["log10_reduction"]
+                          > d[SCENARIOS[0].name]["log10_reduction"] + RANK_MARGIN)
+        out.append({
+            "scenario": sc.name, "n": len(vals),
+            "reduction_q05": float(np.quantile(red, 0.05)),
+            "reduction_median": float(np.median(red)),
+            "reduction_q95": float(np.quantile(red, 0.95)),
+            "rebound_q05": float(reb_q[0]),
+            "rebound_median": float(reb_q[1]),
+            "rebound_q95": float(reb_q[2]),
+            "rebounded_fraction": float(has_reb.mean()),
+            "p_above_art": float(above / len(vals)) if sc.name != SCENARIOS[0].name else float("nan"),
+            "p_best": float(best / len(vals)),
+        })
+    return out
+
+
+# ------------------------------------------- comparison with ATI studies
+# One row per published ATI summary in data/ati_literature.csv. Only
+# same-threshold studies are compared: a rebound is a threshold crossing, so
+# 20 vs 1000 copies/mL are different endpoints. The model time is a first
+# crossing while trials usually require confirmation (later), so the model is
+# biased towards being fast; a remaining mismatch is the stronger statement.
+
+ATI_LITERATURE = os.path.join("ati_literature.csv")
+
+
+def load_ati_studies(path: str | None = None) -> list[dict]:
+    """Published ATI summaries (median rebound, threshold, time point)."""
+    path = path or os.path.join(paths.DATA, ATI_LITERATURE)
+    with open(path, newline="") as fh:
+        return list(csv.DictReader(fh))
+
+
+def _ati_row(study: dict, art: list[dict]) -> dict | None:
+    """One study-vs-model row, or None when the study's endpoint is not modelled."""
+    if (study.get("comparable") or "").strip() != "yes":
+        return None
+    thr = int(float(study["threshold_copies"]))
+    if thr not in REBOUND_THRESHOLDS:
+        return None                                     # different endpoint
+    # ATI trials interrupt while suppressed: a draw already above the
+    # threshold at interruption has no rebound time to compare.
+    eligible = [r for r in art if r["v_at_ati"] < thr]
+    vals = np.array([r[f"rebound_{thr}"] for r in eligible], dtype=float)
+    rebounded = vals[~np.isnan(vals)]
+    t_point = (float(study["timepoint_days"]) if study.get("timepoint_days")
+               else float("nan"))
+    return {
+        "study": study["study"], "n": int(study["n"]), "threshold_copies": thr,
+        "model_draws": len(eligible),
+        "observed_median_days": float(study["median_days"]) if study.get("median_days") else float("nan"),
+        "model_median_days": float(np.median(rebounded)) if len(rebounded) else float("nan"),
+        "observed_frac_not_rebounded": float(study["frac_not_rebounded"]) if study.get("frac_not_rebounded") else float("nan"),
+        # nan rebound days count as "not rebounded" (True under negated <=)
+        "model_frac_not_rebounded": (float(np.mean(~(vals <= t_point)))
+                                     if not np.isnan(t_point) else float("nan")),
+        "source": study["source"],
+    }
+
+
+def ati_comparison(rows: list[dict], studies: list[dict] | None = None) -> list[dict]:
+    """Model rebound (ART-only ensemble) next to each comparable ATI study.
+
+    ``rows`` are ``uncertainty_ensemble`` metrics, which carry the rebound time
+    at every threshold. The observed fraction not rebounded is compared at the
+    study's time point; the model's nan (no rebound within 2 years) counts as
+    not rebounded.
+    """
+    studies = load_ati_studies() if studies is None else studies
+    art = [r for r in rows if r["scenario"] == SCENARIOS[0].name]
+    return [row for row in (_ati_row(s, art) for s in studies) if row is not None]
+
+
 # --------------------------------------------- stochastic extinction layer
 # The mean-field ODE hides discreteness: with a reservoir of a few cells,
 # extinction is a chance event. We simulate the same model at the cell level
-# during the cure phase. Free virus is fast (c = 23/day), so V is kept in
-# quasi-steady state V ~ (p/c) I, and T is large enough to stay deterministic.
+# during the cure phase: L and I are cells, V is an integer number of virions,
+# and every L/I/V reaction is one exact event (no quasi-steady state for V).
+# T stays deterministic - 1e6 cells/mL fluctuates by ~1/sqrt(1e6) - and follows
+# its exact solution between events for the current V, so infection depletes
+# target cells at the ART-blocked rate. That continuous T is the one hybrid
+# approximation: its slow variation within one waiting interval is neglected.
 
-def qss_infection_rate(T: float, P: Params) -> float:
-    """Per-infected-cell infection rate with V in quasi-steady state.
+def extinction_upper_bound(P: Params, latent: float, infected: float,
+                           days: float) -> float:
+    """Rigorous upper bound on P(extinct by ``days``) for the SSA.
 
-    (1-art)*k*T*V with V = (p/c)*I gives beta(T)*I.
+    Consider a modified process that can only go extinct faster: a
+    reactivating L disappears without producing I, and infection creates no
+    new cells. Then extinction needs every initial cell removed by death,
+    editing or (modified) reactivation, so
+    P <= (1 - exp(-rate_L*days))**L * (1 - exp(-rate_I*days))**I.
+    Free virus only adds infections, so it is ignored (it delays extinction).
+    Used to skip runs whose extinction probability is provably negligible.
     """
-    return (1.0 - P.art) * P.k * (P.p / P.c) * T
-
-
-def reduced_rhs(t, y, P: Params):
-    """[T, L, I] mean field of the stochastic layer (V in quasi-steady state)."""
-    T, L, infected = y
-    T = max(T, 0.0)
-    beta = qss_infection_rate(T, P)
-    react = (1.0 - P.lock) * (P.r + P.lra) * L
-    dT = P.lam - P.dT * T                       # infection loss on T is second order
-    dL = P.alpha * beta * infected - (P.deltaL + P.edit) * L - react
-    dI = ((1.0 - P.alpha) * beta - (P.deltaI + P.kill_boost + P.edit + P.ab_kill)) * infected + react
-    return [dT, dL, dI]
-
-
-def integrate_reduced(y0, P: Params, t0: float, t1: float, n: int = 100):
-    """Deterministic control for the SSA: its mean should follow this ODE."""
-    t_eval = np.linspace(t0, t1, n)
-    sol = solve_ivp(reduced_rhs, (t0, t1), y0, args=(P,), method="LSODA",
-                    t_eval=t_eval, rtol=1e-7, atol=1e-12)
-    return sol.t, sol.y
+    rate_l = P.deltaL + P.edit + (1.0 - P.lock) * (P.r + P.lra)
+    rate_i = P.deltaI + P.kill_boost + P.ab_kill + P.edit
+    p_l = 1.0 - math.exp(-rate_l * days) if rate_l > 0 else 0.0
+    p_i = 1.0 - math.exp(-rate_i * days) if rate_i > 0 else 0.0
+    return float(p_l ** latent * p_i ** infected)
 
 
 def _simulate_one(rng, P: Params, T: float, latent: int, infected: int,
-                  days: float) -> tuple[float, int, int]:
-    """Exact SSA for one replicate; returns (time, L, I) at horizon or absorption.
+                  virus: int, days: float) -> tuple[float, int, int, int]:
+    """SSA for one replicate; returns (time, L, I, V) at horizon/absorption.
 
-    Events: L dies, L reactivates into I, I dies, I reinfects (I -> 2I),
-    I seeds a new latent cell (I -> I + L). T relaxes to lam/dT between events.
+    Exact in the discrete events: infection (V-driven, with target-cell loss),
+    L death, L reactivation, I death, virion birth, virion clearance. T is the
+    deterministic hybrid input. The absorbing state is L = I = V = 0: with
+    free virions still around, "no infected cells" is not a sterilising cure
+    because a virion can re-seed infection.
     """
     t = 0.0
-    T_inf = P.lam / P.dT
-    while t < days and (latent > 0 or infected > 0):
-        beta = qss_infection_rate(T, P)
+    while t < days and (latent or infected or virus):
+        # T between events: dT = lam - (dT + (1-art) k V) T, exactly solved.
+        a = P.dT + (1.0 - P.art) * P.k * virus
+        T_ss = P.lam / a
         rates = (
+            (1.0 - P.art) * P.k * T * virus,                  # V + T -> L or I
             (P.deltaL + P.edit) * latent,                     # L -> dead
-            (1.0 - P.lock) * (P.r + P.lra) * latent,          # L -> I (reactivation)
-            (P.deltaI + P.kill_boost + P.edit + P.ab_kill) * infected,    # I -> dead
-            (1.0 - P.alpha) * beta * infected,                # I -> 2I
-            P.alpha * beta * infected,                       # I -> I + L
+            (1.0 - P.lock) * (P.r + P.lra) * latent,          # L -> I
+            (P.deltaI + P.kill_boost + P.edit + P.ab_kill) * infected,  # I -> dead
+            P.p * infected,                                  # I -> V
+            P.c * virus,                                     # V -> cleared
         )
         total = sum(rates)
         if total <= 0.0:
@@ -346,7 +574,7 @@ def _simulate_one(rng, P: Params, T: float, latent: int, infected: int,
             t = days
             break
         t += dt
-        T = T_inf + (T - T_inf) * math.exp(-P.dT * dt)
+        T = T_ss + (T - T_ss) * math.exp(-a * dt)
         u = rng.random() * total
         cum = 0.0
         event = len(rates) - 1
@@ -356,43 +584,77 @@ def _simulate_one(rng, P: Params, T: float, latent: int, infected: int,
                 event = j
                 break
         if event == 0:
-            latent -= 1
+            if rng.random() < P.alpha:
+                latent += 1
+            else:
+                infected += 1
         elif event == 1:
             latent -= 1
-            infected += 1
         elif event == 2:
-            infected -= 1
-        elif event == 3:
+            latent -= 1
             infected += 1
+        elif event == 3:
+            infected -= 1
+        elif event == 4:
+            virus += 1
         else:
-            latent += 1
-    return t, latent, infected
+            virus -= 1
+    return t, latent, infected, virus
 
 
 def stochastic_extinction(P: Params, y0, days: float, n_rep: int = EXTINCTION_REPS,
-                          seed: int = EXTINCTION_SEED) -> dict:
-    """Cell-level probability that the latent reservoir goes extinct in ``days``.
+                          seed: int = EXTINCTION_SEED,
+                          reservoir_sigma: float = 0.0,
+                          bound_skip: float | None = None) -> dict:
+    """Probability that the latent reservoir goes extinct within ``days``.
 
-    ``y0`` is [T, L, I] from the deterministic model; the ODE only knows
-    means, so initial L and I counts are Poisson draws from those means.
-    Extinction = both L and I reach 0 (the absorbing state = sterilising cure).
+    ``y0`` is [T, L, I] or [T, L, I, V] from the deterministic model. The
+    initial latent count is the ODE mean when ``reservoir_sigma`` is 0, else a
+    mean-preserving lognormal draw (the ODE mean is not a patient count). I is
+    rounded and V is Poisson when not supplied. Extinction means L, I *and* V
+    reach 0: with virions still present, an empty cell compartment is not a
+    sterilising cure.
+
+    With ``bound_skip``, runs whose rigorous upper bound is below it are not
+    simulated: the row reports p_extinct 0, ci_hi = the bound and method
+    "bound". That is an upper bound, never a measured zero.
     """
     if n_rep < 1:
         raise ValueError("n_rep must be >= 1")
     rng = np.random.default_rng(seed)
+    l_mean = max(float(y0[1]), 0.0)
+    i0 = int(round(max(float(y0[2]), 0.0)))
+    if reservoir_sigma > 0 and l_mean > 0:
+        # mean-preserving: E[draw] = l_mean, so the ODE value is recovered
+        # on average while individual replicates span several-fold.
+        mu = math.log(l_mean) - 0.5 * reservoir_sigma ** 2
+        l0_draws = np.maximum(np.round(rng.lognormal(mu, reservoir_sigma, n_rep)), 0)
+    else:
+        l0_draws = np.full(n_rep, round(l_mean))
+    v_mean = max(float(y0[3]) if len(y0) > 3 else P.p * i0 / P.c, 0.0)
+    v0_draws = rng.poisson(v_mean, n_rep)
+
+    if bound_skip is not None:
+        bounds = [extinction_upper_bound(P, l0, i0, days) for l0 in l0_draws]
+        if max(bounds) < bound_skip:
+            return {"p_extinct": 0.0, "ci_lo": 0.0, "ci_hi": float(max(bounds)),
+                    "p_upper": float(max(bounds)), "method": "bound",
+                    "mean_latent_end": float("nan"),
+                    "median_extinction_day": float("nan")}
+
     extinct = np.zeros(n_rep, dtype=bool)
     latent_end = np.zeros(n_rep)
     times = []
     for rep in range(n_rep):
-        l0 = int(rng.poisson(max(y0[1], 0.0)))
-        i0 = int(rng.poisson(max(y0[2], 0.0)))
-        t, latent, infected = _simulate_one(rng, P, float(y0[0]), l0, i0, days)
+        t, latent, infected, virus = _simulate_one(
+            rng, P, float(y0[0]), int(l0_draws[rep]), i0, int(v0_draws[rep]), days)
         latent_end[rep] = latent
-        extinct[rep] = latent == 0 and infected == 0
+        extinct[rep] = latent == 0 and infected == 0 and virus == 0
         if extinct[rep]:
             times.append(t)
     lo, hi = stats.bootstrap_ci(extinct.astype(float))
     return {"p_extinct": float(extinct.mean()), "ci_lo": lo, "ci_hi": hi,
+            "p_upper": 1.0, "method": "ssa",
             "mean_latent_end": float(latent_end.mean()),
             "median_extinction_day": float(np.median(times)) if times else float("nan")}
 
@@ -407,15 +669,17 @@ def extinction_table(n_rep: int = EXTINCTION_REPS,
     rows = []
     for sc in SCENARIOS:
         r = run_scenario(sc)
-        out = stochastic_extinction(r["_P_cure"], r["_y_after_cure"][:3],
-                                    CURE_DAYS, n_rep=n_rep, seed=seed)
+        out = stochastic_extinction(r["_P_cure"], r["_y_after_cure"],
+                                    CURE_DAYS, n_rep=n_rep, seed=seed,
+                                    reservoir_sigma=RESERVOIR_SIGMA,
+                                    bound_skip=EXTINCTION_BOUND_SKIP)
         rows.append({"scenario": sc.name,
                      "mean_reservoir_after_cure": r["reservoir_after_cure"], **out})
     return rows
 
 
 def extinction_scale_table(scales=EXTINCTION_SCALES,
-                           n_rep: int = 50,
+                           n_rep: int = 20,
                            seed: int = EXTINCTION_SEED) -> list[dict]:
     """P(extinct) as the reservoir is rescaled from 1 mL to body size.
 
@@ -428,13 +692,16 @@ def extinction_scale_table(scales=EXTINCTION_SCALES,
     rows = []
     for sc in (SCENARIOS[0], SCENARIOS[1], SCENARIOS[3]):  # ART, S&K, CRISPR
         r = run_scenario(sc)
-        T0, L0, I0 = r["_y_after_cure"][:3]
+        T0, L0, I0, V0 = r["_y_after_cure"]
         for scale in scales:
-            out = stochastic_extinction(r["_P_cure"], (T0, L0 * scale, I0 * scale),
-                                        CURE_DAYS, n_rep=n_rep, seed=seed)
+            out = stochastic_extinction(
+                r["_P_cure"], (T0, L0 * scale, I0 * scale, V0 * scale),
+                CURE_DAYS, n_rep=n_rep, seed=seed,
+                bound_skip=EXTINCTION_BOUND_SKIP)
             rows.append({"scenario": sc.name, "scale": scale,
                          "p_extinct": out["p_extinct"], "ci_lo": out["ci_lo"],
-                         "ci_hi": out["ci_hi"]})
+                         "ci_hi": out["ci_hi"], "p_upper": out["p_upper"],
+                         "method": out["method"]})
     return rows
 
 
@@ -480,6 +747,24 @@ def _plot_sensitivity(plt, sweep_rows: list[dict], stability: list[dict]) -> Non
     plt.close(fig)
 
 
+def _plot_ensemble(plt, summary: list[dict]) -> None:
+    """Median and 90% interval per scenario, from the parameter ensemble."""
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.2), sharey=True)
+    for ax, key, label in (
+            (axes[0], "reduction", "log10 reservoir reduction vs ART"),
+            (axes[1], "rebound", "days to rebound after ATI")):
+        for j, s in enumerate(summary):
+            lo, med, hi = (s[f"{key}_q05"], s[f"{key}_median"],
+                           s[f"{key}_q95"])
+            ax.plot([lo, hi], [j, j], lw=3, alpha=0.5, color="C0")
+            ax.plot(med, j, "o", color="C0")
+        ax.set_yticks(range(len(summary)), [s["scenario"] for s in summary])
+        ax.set_xlabel(label)
+    fig.tight_layout()
+    fig.savefig(os.path.join(paths.OUT, "reservoir_ensemble.png"), dpi=140)
+    plt.close(fig)
+
+
 def _plot_extinction(plt, ext_rows: list[dict]) -> None:
     """Bars = P(reservoir extinct after the cure phase), whiskers = 95% CI."""
     names = [r["scenario"] for r in ext_rows]
@@ -495,6 +780,29 @@ def _plot_extinction(plt, ext_rows: list[dict]) -> None:
     fig.tight_layout()
     fig.savefig(os.path.join(paths.OUT, "reservoir_extinction.png"), dpi=140)
     plt.close(fig)
+
+
+def _print_ensemble(params: list[dict], summary: list[dict],
+                    ati_rows: list[dict]) -> None:
+    """Console report of the parameter ensemble and the ATI comparison."""
+    print(f"\nensemble ({len(params)} draws)")
+    print(f"{'scenario':18s} {'reduction median [5,95]':>26s} "
+          f"{'P(>ART)':>8s} {'P(best)':>8s}")
+    for s in summary:
+        print(f"{s['scenario']:18s} "
+              f"{s['reduction_median']:8.2f} "
+              f"[{s['reduction_q05']:5.2f},{s['reduction_q95']:5.2f}] "
+              f"{s['p_above_art']:8.2f} {s['p_best']:8.2f}")
+
+    print("\nATI comparison (ART-only ensemble, same rebound threshold)")
+    print(f"{'study':14s} {'thr':>5s} {'draws':>6s} {'obs_med':>8s} "
+          f"{'model_med':>10s} {'obs_late':>9s} {'model_late':>10s}")
+    for a in ati_rows:
+        print(f"{a['study']:14s} {a['threshold_copies']:5d} "
+              f"{a['model_draws']:6d} {a['observed_median_days']:8.1f} "
+              f"{a['model_median_days']:10.1f} "
+              f"{a['observed_frac_not_rebounded']:9.2f} "
+              f"{a['model_frac_not_rebounded']:10.2f}")
 
 
 def run(reps: int = EXTINCTION_REPS, seed: int = EXTINCTION_SEED) -> None:
@@ -535,17 +843,43 @@ def run(reps: int = EXTINCTION_REPS, seed: int = EXTINCTION_SEED) -> None:
     _write_csv("reservoir_screening.csv", ["parameter", "effect"],
                [{"parameter": p, "effect": e} for p, e in screen])
 
+    # parameter-distribution ensemble: literature-derived priors, all
+    # scenarios paired on each draw (one draw = one plausible patient)
+    ens_rows, ens_params = uncertainty_ensemble(seed=seed)
+    ens_summary = ensemble_summary(ens_rows)
+    _write_csv("reservoir_ensemble.csv",
+               ["draw", "scenario", "setpoint_V", "log10_reduction",
+                "rebound_day", "reservoir_after_cure", "v_at_ati",
+                *[f"rebound_{int(thr)}" for thr in REBOUND_THRESHOLDS]], ens_rows)
+    _write_csv("reservoir_ensemble_params.csv", ["draw", "art", *PARAM_PRIORS],
+               ens_params)
+    _write_csv("reservoir_ensemble_summary.csv",
+               ["scenario", "n", "reduction_q05", "reduction_median",
+                "reduction_q95", "rebound_q05", "rebound_median",
+                "rebound_q95", "rebounded_fraction", "p_above_art", "p_best"],
+               ens_summary)
+
+    # external check: model rebound vs published ATI medians, same threshold
+    ati_rows = ati_comparison(ens_rows)
+    _write_csv("reservoir_ati_comparison.csv",
+               ["study", "n", "threshold_copies", "model_draws",
+                "observed_median_days", "model_median_days",
+                "observed_frac_not_rebounded", "model_frac_not_rebounded",
+                "source"], ati_rows)
+
     # stochastic extinction: how likely is the reservoir to die out by chance?
     ext_rows = extinction_table(n_rep=reps, seed=seed)
     _write_csv("reservoir_extinction.csv",
                ["scenario", "mean_reservoir_after_cure", "p_extinct", "ci_lo",
-                "ci_hi", "mean_latent_end", "median_extinction_day"], ext_rows)
+                "ci_hi", "p_upper", "method", "mean_latent_end",
+                "median_extinction_day"], ext_rows)
 
     # scale check: the SSA starts from a millilitre's reservoir, so show how
     # P(extinct) collapses when the same model is run at body scale
-    scale_rows = extinction_scale_table(n_rep=min(reps, 50), seed=seed)
+    scale_rows = extinction_scale_table(n_rep=min(reps, 20), seed=seed)
     _write_csv("reservoir_extinction_scale.csv",
-               ["scenario", "scale", "p_extinct", "ci_lo", "ci_hi"], scale_rows)
+               ["scenario", "scale", "p_extinct", "ci_lo", "ci_hi", "p_upper",
+                "method"], scale_rows)
 
     # ADCC mechanism: under ART the null is structural; without ART it moves
     mech_rows = adcc_mechanism_check()
@@ -558,8 +892,8 @@ def run(reps: int = EXTINCTION_REPS, seed: int = EXTINCTION_SEED) -> None:
     fig, axes = plt.subplots(1, 2, figsize=(13, 4.5))
     for r in results:
         tD, YD = r["_phaseD"]
-        axes[0].plot(tD - 1825, np.maximum(YD[3], 1e-2), label=r["scenario"])
-        axes[1].plot(tD - 1825, np.maximum(YD[1], 1e-6), label=r["scenario"])
+        axes[0].plot(tD - T_ATI, np.maximum(YD[3], 1e-2), label=r["scenario"])
+        axes[1].plot(tD - T_ATI, np.maximum(YD[1], 1e-6), label=r["scenario"])
     axes[0].set_yscale("log")
     axes[0].set_xlabel("days after ATI")
     axes[0].set_ylabel("viral load (copies/mL)")
@@ -575,6 +909,7 @@ def run(reps: int = EXTINCTION_REPS, seed: int = EXTINCTION_SEED) -> None:
     plt.close(fig)
 
     _plot_sensitivity(plt, sweep_rows, stability)
+    _plot_ensemble(plt, ens_summary)
     _plot_extinction(plt, ext_rows)
 
     print(f"{'scenario':18s} {'res_on_ART':>11s} {'res_after':>11s} "
@@ -593,6 +928,8 @@ def run(reps: int = EXTINCTION_REPS, seed: int = EXTINCTION_SEED) -> None:
     for name, effect in screen:
         print(f"{name:20s} {effect:14.3f}")
 
+    _print_ensemble(ens_params, ens_summary, ati_rows)
+
     print(f"\n{'scenario':18s} {'mean_res_after':>14s} {'P(extinct)':>10s} "
           f"{'95% CI':>13s} {'median_d':>9s}")
     for r in ext_rows:
@@ -600,10 +937,11 @@ def run(reps: int = EXTINCTION_REPS, seed: int = EXTINCTION_SEED) -> None:
               f"{r['p_extinct']:10.2f} [{r['ci_lo']:.2f},{r['ci_hi']:.2f}] "
               f"{r['median_extinction_day']:9.1f}")
 
-    print(f"\n{'scenario':18s} {'scale':>8s} {'P(extinct)':>10s} {'95% CI':>13s}")
+    print(f"\n{'scenario':18s} {'scale':>8s} {'P(extinct)':>10s} {'95% CI':>13s} "
+          f"{'method':>7s}")
     for r in scale_rows:
         print(f"{r['scenario']:18s} {r['scale']:8.0f} {r['p_extinct']:10.2f} "
-              f"[{r['ci_lo']:.2f},{r['ci_hi']:.2f}]")
+              f"[{r['ci_lo']:.2f},{r['ci_hi']:.2f}] {r['method']:>7s}")
     print("\nADCC mechanism (reservoir after cure):")
     for r in mech_rows:
         print(f"  art {r['art_block']:.3f}  {r['scenario']:18s} "

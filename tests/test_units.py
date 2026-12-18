@@ -78,6 +78,23 @@ def test_regression_art_blocks_target_cell_depletion():
         rm.ART_BLOCK * P.k * y[0] * y[3])
 
 
+def test_regression_ati_keeps_base_parameters():
+    # The ATI phase used to reset to Params(), silently discarding every
+    # perturbed parameter for the whole rebound phase. Compare the latent
+    # decay ratio after interruption (not the initial value, which differs
+    # already at the end of the cure phase): faster latent death must decay
+    # faster. With the old reset both ratios were identical.
+    def ratio(r):
+        t, Y = r["_phaseD"]
+        j = int(np.argmin(np.abs(t - (rm.T_ATI + 30.0))))
+        return Y[1, j] / Y[1, 0]
+
+    base = rm.run_scenario(rm.Scenario("base", "", {}))
+    fast = rm.run_scenario(rm.Scenario("base", "", {}),
+                           base=rm.Params(deltaL=4 * rm.Params().deltaL))
+    assert ratio(fast) < ratio(base)
+
+
 def test_scenario_keys_and_monotone_reservoir():
     sc = rm.Scenario("x", "y", {"edit": 0.02})
     r = rm.run_scenario(sc)
@@ -172,6 +189,66 @@ def test_rank_stability_sees_a_flip():
     assert out[("p", 4.0)] == pytest.approx(-1.0)
 
 
+def test_prior_draws_seeded_reproducible_and_positive():
+    a = rm.sample_params(np.random.default_rng(5))
+    b = rm.sample_params(np.random.default_rng(5))
+    assert a[1] == b[1]
+    assert 0.0 < a[1] < 1.0          # ART efficacy is a fraction
+    for name in rm.PARAM_PRIORS:
+        assert getattr(a[0], name) == getattr(b[0], name)
+        assert getattr(a[0], name) > 0.0
+
+
+def test_prior_medians_are_recovered():
+    # control against itself: the lognormal median must come back from 4000 draws
+    rng = np.random.default_rng(0)
+    vals = {name: [] for name in rm.PARAM_PRIORS}
+    for _ in range(4000):
+        P, _ = rm.sample_params(rng)
+        for name in vals:
+            vals[name].append(getattr(P, name))
+    for name, prior in rm.PARAM_PRIORS.items():
+        assert np.median(vals[name]) == pytest.approx(prior.median, rel=0.1)
+
+
+def test_ensemble_is_paired_conditioned_and_summarised():
+    rows, params = rm.uncertainty_ensemble(n_draws=4, seed=0)
+    assert len(params) == 4
+    assert len(rows) == 4 * len(rm.SCENARIOS)
+    by_draw: dict[int, set] = {}
+    for r in rows:
+        by_draw.setdefault(r["draw"], set()).add(r["scenario"])
+        # only draws that established an untreated set point are kept
+        assert r["setpoint_V"] >= rm.MIN_SETPOINT_V
+    assert all(s == {sc.name for sc in rm.SCENARIOS}
+               for s in by_draw.values())
+    summary = rm.ensemble_summary(rows)
+    assert {s["scenario"] for s in summary} == {sc.name for sc in rm.SCENARIOS}
+    for s in summary:
+        assert 0.0 <= s["p_best"] <= 1.0
+        assert s["reduction_q05"] <= s["reduction_median"] <= s["reduction_q95"]
+    art = next(s for s in summary if s["scenario"] == "ART only")
+    assert np.isnan(art["p_above_art"])
+
+
+def test_ati_comparison_matches_thresholds():
+    rows, _ = rm.uncertainty_ensemble(n_draws=3, seed=0)
+    studies = rm.load_ati_studies()
+    assert studies
+    out = rm.ati_comparison(rows)
+    assert out
+    for r in out:
+        assert r["threshold_copies"] in rm.REBOUND_THRESHOLDS
+        frac = r["model_frac_not_rebounded"]
+        # nan when the study reports no time point to compare against
+        assert np.isnan(frac) or 0.0 <= frac <= 1.0
+    # a study with an endpoint the model does not report is skipped, not faked
+    fake = [{"study": "x", "n": "1", "threshold_copies": "123",
+             "timepoint_days": "10", "median_days": "5",
+             "frac_not_rebounded": "0.5", "comparable": "yes", "source": "x"}]
+    assert rm.ati_comparison(rows, studies=fake) == []
+
+
 def test_extinction_zero_reservoir_is_certain():
     out = rm.stochastic_extinction(rm.Params(art=rm.ART_BLOCK), (1e6, 0.0, 0.0),
                                    days=100, n_rep=20, seed=0)
@@ -203,17 +280,49 @@ def test_extinction_seeded_reproducible_and_seed_dependent():
     # same seed -> identical result; nan-safe because the median can be nan
     def same(x, y):
         return (np.isnan(x) and np.isnan(y)) or x == y
-    assert all(same(a[k], b[k]) for k in a)
+    for k in ("p_extinct", "ci_lo", "ci_hi", "mean_latent_end",
+              "median_extinction_day"):
+        assert same(a[k], b[k])
+    assert a["method"] == b["method"]
     # different seed -> different stream
     assert a["mean_latent_end"] != c["mean_latent_end"]
 
 
-def test_extinction_mean_matches_reduced_ode():
-    # control against itself: for this linear process the SSA mean follows the ODE
+def test_extinction_mean_matches_full_ode():
+    # control against itself: the SSA mean follows the full 4-compartment ODE
+    # (explicit virions, deterministic T), not a reduced quasi-steady-state one
     P = rm.Params(art=rm.ART_BLOCK)
-    out = rm.stochastic_extinction(P, (1e6, 30.0, 0.0), days=100, n_rep=400, seed=3)
-    _, Y = rm.integrate_reduced(np.array([1e6, 30.0, 0.0]), P, 0, 100, n=100)
+    y0 = np.array([1e6, 30.0, 1.0, 20.0])
+    out = rm.stochastic_extinction(P, y0, days=100, n_rep=400, seed=3)
+    _, Y = rm.integrate(y0, P, 0, 100, n=100)
     assert np.isclose(out["mean_latent_end"], Y[1, -1], rtol=0.25)
+
+
+def test_extinction_requires_sterile_virions():
+    # L = I = 0 but virions remain: not extinct while V > 0. With infection
+    # blocked (art=1) they clear and extinction follows; with k live they can
+    # re-seed infection, so the empty cell compartment is not a cure.
+    y0 = (1e6, 0.0, 0.0, 1000.0)
+    blocked = rm.stochastic_extinction(rm.Params(art=1.0), y0, days=10, n_rep=10,
+                                       seed=0)
+    assert blocked["p_extinct"] == 1.0
+    live = rm.stochastic_extinction(rm.Params(art=0.0), y0, days=10, n_rep=10,
+                                    seed=0)
+    assert live["p_extinct"] < 1.0
+
+
+def test_extinction_bound_skips_only_negligible_runs():
+    # A huge reservoir cannot be skipped when editing can still clear it...
+    P = rm.Params(art=rm.ART_BLOCK, edit=0.5)
+    out = rm.stochastic_extinction(P, (1e6, 500.0, 0.0), days=100, n_rep=5,
+                                   seed=0, bound_skip=1e-3)
+    assert out["method"] == "ssa"
+    # ...but an unkillable one is reported as a bound, not as a measured zero.
+    out = rm.stochastic_extinction(rm.Params(art=rm.ART_BLOCK), (1e6, 1e4, 0.0),
+                                   days=100, n_rep=5, seed=0, bound_skip=1e-3)
+    assert out["method"] == "bound"
+    assert out["p_extinct"] == 0.0
+    assert 0.0 <= out["p_upper"] < 1e-3
 
 
 def test_extinction_table_covers_scenarios():
