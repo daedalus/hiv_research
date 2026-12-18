@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""N-glycosylation sequon co-preservation in Visna-maedi virus vs HIV-1 Env.
+"""N-glycosylation sequon co-preservation in Visna-maedi virus vs HIV Env.
 
 Tests hypothesis H10 (docs/visna_maedi_facts.md): if VMV Env glycans are an
 entry handle (mannose receptor) the sequon should behave as a co-preserved
@@ -7,7 +7,7 @@ unit, whereas HIV-1 Env glycans are thought to turn over under antibody
 pressure.
 
 For every available Env sequence (VMV: all nuccore records in data/vmv/;
-HIV-1: data/env_sequences.fasta) the protein is mapped onto its reference
+HIV-1: data/env_sequences.fasta; HIV-2: data/hiv_env_nt/hiv2_env_nuccore.fasta) the protein is mapped onto its reference
 Env (VMV KV1772 NC_001452.1; HIV-1 HXB2 NP_057856.1) by global alignment
 with end-gap penalties. A reference sequon is N at reference position p and
 S/T at p+2. For each sequon with enough coverage:
@@ -210,6 +210,21 @@ def hiv_ref():
     return str(next(SeqIO.parse("data/hxb2_env.fasta", "fasta")).seq)
 
 
+def hiv2_records(path="data/hiv_env_nt/hiv2_env_nuccore.fasta"):
+    return [(r.id, str(r.seq).upper()) for r in SeqIO.parse(path, "fasta")]
+
+
+def hiv2_ref(path="data/hiv_env_nt/hiv2.gb"):
+    """HIV-2 Env from the reference record (annotated by product, not gene)."""
+    for rec in SeqIO.parse(path, "genbank"):
+        for f in rec.features:
+            if f.type == "CDS" and any(
+                    p.lower().startswith("env")
+                    for p in f.qualifiers.get("product", [])):
+                return f.qualifiers["translation"][0]
+    raise SystemExit("no env CDS in %s; run the fetcher" % path)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out-dir", default="outputs")
@@ -227,7 +242,8 @@ def main():
     bins = [float(x) for x in args.bins.split(",")]
     for name, ref, records, is_nucleotide in (
             ("VMV", vmv_ref(), vmv_records(), True),
-            ("HIV1", hiv_ref(), hiv_records(), False)):
+            ("HIV1", hiv_ref(), hiv_records(), False),
+            ("HIV2", hiv2_ref(), hiv2_records(), True)):
         maps = collect(records, ref, aligner, is_nucleotide)
         clustered = cluster(maps)
         ctrl = controls(maps, ref)
