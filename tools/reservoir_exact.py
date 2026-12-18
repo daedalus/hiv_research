@@ -400,20 +400,33 @@ def mixture_weights(mean_l: float, sigma: float, v_mean: float,
     return w_l, w_v, float(1.0 - cdf[-1]), float(1.0 - w_v.sum())
 
 
-def oracle_check(reps: int = ORACLE_REPS, seed: int = SEED) -> dict:
+ORACLE_BASE = dict(label="default", params=ORACLE_PARAMS, days=ORACLE_DAYS,
+                   cap=ORACLE_CAP, mean_l=ORACLE_MEAN_L, sigma=ORACLE_SIGMA,
+                   v_mean=ORACLE_V_MEAN, i0=ORACLE_I0)
+# Second pre-registered configuration: more infection, a longer horizon and a
+# wider reservoir, where the product form has more room to fail. Same
+# criterion, fixed before the run.
+ORACLE_RUNS = (ORACLE_BASE,
+               {**ORACLE_BASE, "label": "hard", "params": dict(p=5.0, c=10.0, art=0.5),
+                "days": 60.0, "cap": (10, 6, 16), "mean_l": 3.0, "sigma": 1.0})
+
+
+def oracle_check(reps: int = ORACLE_REPS, seed: int = SEED, **overrides) -> dict:
     """Pre-registered comparison of the SSA with the master-equation mixture."""
-    P = rm.Params(**ORACLE_PARAMS)
+    cfg = {**ORACLE_BASE, **overrides}
+    P = rm.Params(**cfg["params"])
     T = P.lam / P.dT
-    M = master_extinction(P, T, ORACLE_DAYS)
+    M = master_extinction(P, T, cfg["days"], cap=cfg["cap"], i0=cfg["i0"])
     w_l, w_v, tail_l, tail_v = mixture_weights(
-        ORACLE_MEAN_L, ORACLE_SIGMA, ORACLE_V_MEAN, ORACLE_CAP[0], ORACLE_CAP[2])
+        cfg["mean_l"], cfg["sigma"], cfg["v_mean"], cfg["cap"][0], cfg["cap"][2])
     oracle = float(w_l @ M @ w_v)
     tail = float(tail_l * float(M[-1] @ w_v) + tail_v)
     ssa = rm.stochastic_extinction(
-        P, (T, ORACLE_MEAN_L, float(ORACLE_I0), ORACLE_V_MEAN), ORACLE_DAYS,
-        n_rep=reps, seed=seed, reservoir_sigma=ORACLE_SIGMA)
+        P, (T, cfg["mean_l"], float(cfg["i0"]), cfg["v_mean"]), cfg["days"],
+        n_rep=reps, seed=seed, reservoir_sigma=cfg["sigma"])
     w_lo, w_hi = stats.wilson_ci(ssa["p_extinct"] * reps, reps)
-    return {"oracle": oracle, "tail_bound": tail, "ssa_p": ssa["p_extinct"],
+    return {"label": cfg["label"], "oracle": oracle, "tail_bound": tail,
+            "ssa_p": ssa["p_extinct"],
             "wilson_lo": w_lo, "wilson_hi": w_hi,
             "abs_error": abs(ssa["p_extinct"] - oracle),
             "accepted": bool(abs(ssa["p_extinct"] - oracle) <= ORACLE_ABS_ERROR
@@ -566,12 +579,15 @@ def main() -> None:
     print(f"wrote {time_path}")
 
     print("\nPre-registered master-equation oracle (|SSA - oracle| <= 0.02, 5000 reps):")
-    oracle = oracle_check()
-    print(f"  oracle={oracle['oracle']:.4f} tail_bound={oracle['tail_bound']:.2e} "
-          f"SSA {oracle['ssa_p']:.4f} Wilson [{oracle['wilson_lo']:.4f}, "
-          f"{oracle['wilson_hi']:.4f}] |error|={oracle['abs_error']:.4f} "
-          f"accepted={oracle['accepted']}")
-    oracle_path = _write_csv("reservoir_oracle_check.csv", [oracle])
+    oracle_rows = []
+    for cfg in ORACLE_RUNS:
+        oracle = oracle_check(**cfg)
+        oracle_rows.append(oracle)
+        print(f"  {oracle['label']:8s} oracle={oracle['oracle']:.4f} "
+              f"tail_bound={oracle['tail_bound']:.2e} SSA {oracle['ssa_p']:.4f} "
+              f"Wilson [{oracle['wilson_lo']:.4f}, {oracle['wilson_hi']:.4f}] "
+              f"|error|={oracle['abs_error']:.4f} accepted={oracle['accepted']}")
+    oracle_path = _write_csv("reservoir_oracle_check.csv", oracle_rows)
     print(f"wrote {oracle_path}")
 
     path = _write_csv("reservoir_exact.csv", val + scen)
