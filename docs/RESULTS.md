@@ -12,8 +12,8 @@ readings), **illustrative** (model-dependent, not a measurement).
 Multiplicity caveat: the hypotheses were tested sequentially, each conditioned
 on the previous outcome, with no family-wise or FDR control across the ledger.
 "Proved" means a controlled test held, not a corrected discovery; the chance
-that some claim reached p < 0.05 across the 84 experimental hypotheses
-(112 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
+that some claim reached p < 0.05 across the 85 experimental hypotheses
+(113 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
 (`kind=literature`) are lookups, not tests run here.
 
 Evidence stage (`stage` column): **exploratory** = the test was chosen after
@@ -168,5 +168,6 @@ make tlc         # Track 3 invariants (needs java)
 | 3 | Real-panel cocktail ranking (documented search rule; 350 bnAbs x 253 well-measured strains): k=2 10E8+VRC07 coverage 0.980, sharp resistance bounds [0.952, 0.976], held-out 0.964 vs best single bnAb 0.487; k=3 10E8+VRC01+PGDM1400 coverage 0.996, bounds [0.965, 0.996], held-out 0.972 - the corrected worst case no longer flips the pick to k=2 | recommendation, not externally validated |
 | 3 | Cross-release check on the 2020 CATNAP release: k=2 replicates (coverage 0.992, bounds [0.963, 0.988], held-out 0.985); the k=3 ranking does not (different durability winner), and the probe's worst case (0.965) matches 2025 (0.965); the releases overlap (445/467 bnAbs, 1189/1191 strains) | cross-release stability, not independent replication |
 | 3 | Exact minimum covers (hitting sets, capped at 3): no 2-bnAb cocktail covers the working panel; exactly 940 triples do (350 x 253), 1,076 on the 2020 release (197 x 246, 376 shared by name); the durability winners are not coverage-optimal | exact computation; the panel is a measurement-filtered subset |
-| 3 | Cocktail line closed: no external labelled neutralisation panel in the repo (bNAb-ReP labels only VRC01/VRC34.01; 10E8 absent) | blocked (blocker 20) |
+| 3 | Cocktail line closed: no external labelled neutralisation panel in the repo (bNAb-ReP labels only VRC01/VRC34.01; 10E8 absent; CATNAP curates the published panels) | blocked (blocker 20) |
+| 3 | CATNAP cross-release concordance: 52,906 shared measured pairs, 89.4% identical, Spearman 0.999, 0.23% flip the 10 ug/mL threshold; cocktail call differences 38 (k=2) / 25 (k=3) of 1,189 shared strains are almost all from newly added measurements, not contradictory values | release noise bounded; releases value-consistent |
 | 1b | Untargeted-patch atlas (conserved, exposed, glycan-accessible, outside all bnAb footprints): 15 candidates in 10 mostly-singleton patches; footprint permutation p 0.86 (best score) / 0.90 (count) - no enrichment beyond a random footprint. Positive control AUC 0.563 | negative |
