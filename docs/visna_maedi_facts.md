@@ -271,7 +271,13 @@ The 14 complete genomes:
 
 - **Tat or Vpr?** The article itself reports both readings: Tat activity
   (Carruth 1994; Morse 1999) versus "Vpr-like, no Tat" (Villet 2003).
-  Unresolved.
+  A positional check (`tools/vmv_orf_colinearity.py`) favours Vpr: the
+  single 95-aa accessory ORF between vif and env starts at normalised
+  position -0.003 of that window (0 = vif 3' end, 1 = env start), where
+  HIV-1 has vpr (-0.099); HIV tat is at +0.350. Its length (95 aa) is also
+  closer to HIV-1 Vpr (96) than Tat (86). Sequence homology is null both
+  ways (Tat z +1.5, Vpr z -1.7), so position is the only discriminator and
+  the reported Tat activity remains unexplained. Not settled.
 - **Receptor identity.** MHC class II, CD4/CXCR4, proteoglycan, a
   15/30/50-kDa complex and the mannose receptor have each been proposed;
   none is established [WP][C2011][LJ2013]. MR expression on CHO cells

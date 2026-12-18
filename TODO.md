@@ -24,8 +24,7 @@ Living task list for the hiv_research project. Update on every work session.
       rebounds in 2.4-3.7 d (median) where trials see 16-32 d.
 - [ ] Patient-derived reservoir size distribution for Track 2 (IUPM/IPDA
       measurements) to replace the lognormal placeholder around the ODE mean.
-- [ ] Visna-maedi follow-ups H9/H10 (`docs/visna_maedi_facts.md`): map
-      VMV ORFs onto HIV genome coordinates to settle Tat-vs-Vpr, and test
+- [ ] Visna-maedi follow-up H10 (`docs/visna_maedi_facts.md`): test
       whether Env mannosylation sites are conserved by MR-entry constraint
       rather than immune evasion.
 - [ ] Deeper real data: the full SRP184507 study (71 samples) or a productively
@@ -55,6 +54,13 @@ Living task list for the hiv_research project. Update on every work session.
       asymmetry replicates: breadth is portable across strains, strain
       resistance is bnAb-specific. Individual-level ATI validation is blocked
       (ROAD_BLOCKERS 22: ACTG agreement, reCAPTCHA, Dryad 403).
+- [x] **Visna-maedi H9: Tat vs Vpr by genome position (2026-12-18).**
+      `tools/vmv_orf_colinearity.py`: the single 95-aa accessory ORF
+      between vif and env sits at normalised -0.003 of that window, where
+      HIV-1 has vpr (-0.099; tat +0.350), and its length (95) is closer to
+      Vpr (96) than Tat (86). Position favours the Villet 2003 Vpr reading;
+      homology is null both ways and the reported Tat activity is
+      unexplained. Tests `tests/test_visna_orf_colinearity.py` (5).
 - [x] **Cure-probability frontier (2026-12-18).**
       `tools/cure_frontier.py` + `tests/test_cure_frontier.py` (5): 72-point
       intervention grid with the exact body-scale extinction. The 730-day 50%
