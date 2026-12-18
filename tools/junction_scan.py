@@ -27,9 +27,26 @@ from src import hiv_fusion_detect as hfd  # noqa: E402
 MIN_HIV_SCORE = 40  # bowtie2 AS:i: minimum for an HIV segment to count
 
 
-def shell(cmd, out_path):
-    with open(out_path, "w") as out:
-        subprocess.run(cmd, shell=True, check=True, stdout=out)
+def shell(cmd, log_path):
+    with open(log_path, "a") as out:
+        subprocess.run(cmd, shell=True, check=True, stdout=out, stderr=out)
+
+
+def done(path):
+    """A stage is complete only if its output and its .done marker exist."""
+    return os.path.exists(path) and os.path.exists(path + ".done")
+
+
+def finish(path):
+    open(path + ".done", "w").close()
+
+
+def count_records(path):
+    n = 0
+    with gzip.open(path, "rt") as fh:
+        for _ in fh:
+            n += 1
+    return n // 4  # FASTQ
 
 
 def hiv_read_ids(sam_paths, min_score=MIN_HIV_SCORE):
@@ -82,20 +99,33 @@ def main():
     sams = []
     for mate, reads in ((1, args.reads1), (2, args.reads2)):
         sam = os.path.join(w, f"mate{mate}_hivlocal.sam")
-        shell(f"zcat {reads} | {tools}/bowtie2 --local -p 8 -x {args.hiv_index} "
-              f"-U - --no-unal -S {sam}", os.path.join(w, f"mate{mate}.log"))
+        if not done(sam):
+            tmp = sam + ".tmp"
+            shell(f"zcat {reads} | {tools}/bowtie2 --local -p 8 -x {args.hiv_index} "
+                  f"-U - --no-unal -S {tmp}", os.path.join(w, f"mate{mate}.log"))
+            os.replace(tmp, sam)
+            finish(sam)
         sams.append(sam)
 
     # 2. extract the HIV-associated read pairs
     ids = hiv_read_ids(sams)
     sub1, sub2 = os.path.join(w, "subset_1.fastq.gz"), os.path.join(w, "subset_2.fastq.gz")
-    n1 = extract_pairs(ids, args.reads1, sub1)
-    n2 = extract_pairs(ids, args.reads2, sub2)
+    if not done(sub1):
+        extract_pairs(ids, args.reads1, sub1)
+        finish(sub1)
+    if not done(sub2):
+        extract_pairs(ids, args.reads2, sub2)
+        finish(sub2)
+    n1, n2 = count_records(sub1), count_records(sub2)
 
     # 3. split-align the subset against the combined host+HIV transcriptome
     sub_sam = os.path.join(w, "subset.minimap2.sam")
-    shell(f"zcat {sub1} {sub2} | {tools}/minimap2 -t 8 -x sr -a --secondary=no "
-          f"{args.combined_ref} - > {sub_sam}", os.path.join(w, "minimap2.log"))
+    if not done(sub_sam):
+        tmp = sub_sam + ".tmp"
+        shell(f"zcat {sub1} {sub2} | {tools}/minimap2 -t 8 -x sr -a --secondary=no "
+              f"{args.combined_ref} - > {tmp}", os.path.join(w, "minimap2.log"))
+        os.replace(tmp, sub_sam)
+        finish(sub_sam)
 
     # 4. gene-pair counts (Track 5 parsing)
     tx = hfd.transcript_genes(args.tab)
