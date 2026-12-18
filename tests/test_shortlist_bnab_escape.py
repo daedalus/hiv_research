@@ -56,3 +56,21 @@ def test_sign_permutation_p_bounds():
     # all-zero deltas: every flip has the observed mean
     assert se.sign_permutation_p(np.zeros(3), n_perm=50, seed=0) == 1.0
     assert np.isnan(se.sign_permutation_p(np.array([])))
+
+
+def test_position_association_hand_derived():
+    # position 0: A carriers have mean 0.85, G carriers 0.15 -> |rd| = 0.7;
+    # position 1 is monomorphic, so no variant has both sides.
+    profiles = {"s1": {0: "A", 1: "G"}, "s2": {0: "A", 1: "G"},
+                "s3": {0: "G", 1: "G"}, "s4": {0: "G", 1: "G"}}
+    labels = {"s1": 0.9, "s2": 0.8, "s3": 0.1, "s4": 0.2}
+    out = se.position_association(profiles, labels, min_n=2)
+    assert out[1] == (pytest.approx(0.7), 2)
+    assert out[2] == (0.0, 1)
+
+
+def test_position_association_needs_both_sides():
+    # one carrier of A is below min_n, so the position is not scorable
+    profiles = {"s1": {0: "A"}, "s2": {0: "G"}, "s3": {0: "G"}}
+    labels = {"s1": 1.0, "s2": 0.0, "s3": 0.0}
+    assert se.position_association(profiles, labels, min_n=2) == {}

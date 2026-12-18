@@ -176,3 +176,25 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+def position_association(profiles, labels, min_n=MIN_N):
+    """HXB2 pos -> (max |label risk difference|, variants)."""
+    strains = sorted(profiles)
+    y = np.array([labels[s] for s in strains])
+    last = max((max(p) for p in profiles.values() if p), default=-1)
+    rows = {}
+    for p in range(last + 1):
+        vals = [profiles[s].get(p) for s in strains]
+        present = np.array([v is not None for v in vals])
+        if present.sum() < 2 * min_n:
+            continue
+        arr = np.array([v if v is not None else "" for v in vals])
+        best = 0.0
+        for v in set(arr[present]):
+            hit = present & (arr == v)
+            if hit.sum() < min_n or (present & ~hit).sum() < min_n:
+                continue
+            best = max(best, abs(y[hit].mean() - y[present & ~hit].mean()))
+        rows[p + 1] = (best, len(set(arr[present])))
+    return rows
