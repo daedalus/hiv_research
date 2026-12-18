@@ -115,11 +115,14 @@ identity and Shannon entropy. Known bnAb epitope regions are overlaid, so we can
 ask which vulnerable sites are *also* conserved. With n=120 the fusion peptide
 and MPER come out most conserved while V1/V2 and the V2 apex are hypervariable,
 consistent with the field. Subtype metadata from the GenBank protein notes
-(49 of 104 sequences, 45 in 6 groups of >=3) shows the map is not
-subtype-neutral: equal-group weighting shifts positions by up to 0.36 and
-moves 53 positions across the 0.85 robust-conservation threshold
-(label-shuffled p 0.005, `tools/subtype_balanced_conservation.py`), though
-the group weights are noisy.
+plus curated bNAb-ReP headers (56 of 104 sequences, 52 in 7 groups of >=3; the
+curated matches add 7 labels and agree 3/3 where both sources exist) shows the
+map is not subtype-neutral: equal-group weighting shifts positions by up to
+0.39 and moves 51 positions across the 0.85 robust-conservation threshold
+(label-shuffled p 0.005, `tools/subtype_balanced_conservation.py`); of the 215
+exposed shortlist positions 26 drop out and 3 enter (Jaccard 0.867), so the
+vulnerability shortlist is not subtype-neutral either. The group weights stay
+noisy: only 56 of 104 sequences carry a subtype and B dominates.
 
 **Track 1 cross-check - HIVoligoDB.** The published HIVoligoDB catalogue
 (Carneiro et al., Database 2017; 380 HIV-1 and 65 HIV-2 primers/probes with MSA
@@ -264,11 +267,13 @@ The **extinction layer is now exact**: for the linearised process the
 generating function stays a product, so P(extinct by t) =
 q_L(t)^L q_I(t)^I q_V(t)^V with q from a 3-D backward ODE (`extinction_q`,
 `exact_extinction`), validated against the SSA (3/3 CIs contain the exact
-value). At a 730-day horizon q_I = q_V = 1 to machine precision, so only
+value) and against an independent master-equation solution (agreement 1e-11,
+which caught and fixed a parent-dropping error in the first ODE). At a 730-day
+horizon q_I = q_V = 1 to machine precision, so only
 L-directed mechanisms change the cure probability, and the 50% cure threshold
 is exactly lambda_L t = ln(N/ln 2) (0.0163/day at body scale): only per-cell L
 editing crosses it. The SSA's body-scale bounds become finite exponents
-(shock-and-kill 2.5e-6, ART 1e-9987, block-and-lock 1e-57788), and expected
+(shock-and-kill 2.5e-6, ART 1e-10001, block-and-lock 1e-57790), and expected
 cure days rank CRISPR 2.1 < Combination 60 < shock-and-kill 1211 < ART 7679 <
 block-and-lock 23527 (`tools/reservoir_exact.py`).
 

@@ -44,3 +44,46 @@ def test_compare_columns_is_one_based_and_skips_thin_positions():
     # one sequence per group at position 1: uniform = balanced = 1
     assert rows[0]["identity_uniform"] == pytest.approx(1.0)
     assert rows[0]["identity_balanced"] == pytest.approx(1.0)
+
+
+def test_header_subtype_reads_the_lanl_field():
+    assert sbc.header_subtype("C.IN.0013095_2_11.EF117267") == "C"
+    assert sbc.header_subtype("B.FR.HXB2.K03455") == "B"
+    assert sbc.header_subtype("07_BC.CN.98CN009.AY669747") == "07_BC"
+
+
+def test_identities_skips_thin_profiles():
+    import numpy as np
+    b = np.array([ord("A"), ord("G"), ord("C")], dtype=np.int16)
+    C = np.array([[ord("A"), ord("G"), ord("C")],   # all three match
+                  [ord("A"), ord("A"), ord("A")],   # one of three matches
+                  [ord("G"), ord("A"), ord("G")]],  # none matches
+                 dtype=np.int16)
+    out = sbc.identities(b, C, min_shared=3)
+    assert out[0] == pytest.approx(1.0)
+    assert out[1] == pytest.approx(1 / 3)
+    assert out[2] == pytest.approx(0.0)
+    # a missing position is not shared, so this row is too thin to score
+    thin = np.array([ord("A"), -1, ord("C")], dtype=np.int16)
+    assert np.isnan(sbc.identities(thin, C[:1], min_shared=3)[0])
+
+
+def test_merge_labels_prefers_ncbi_and_fills_gaps():
+    ncbi = {"a": "B", "b": None, "c": "C"}
+    curated = {"b": "A1", "c": "B", "d": "G"}
+    assert sbc.merge_labels(ncbi, curated) == \
+        {"a": "B", "b": "A1", "c": "C", "d": "G"}
+
+
+def test_shortlist_crossings_counts_only_exposed(tmp_path):
+    csv_path = tmp_path / "exposure.csv"
+    csv_path.write_text("hxb2_pos,hxb2_aa,region,frac_identical,"
+                        "cluster_robustness,rel_sasa,score\n"
+                        "10,A,env,0,0,0.5,0\n"
+                        "20,A,env,0,0,0.1,0\n")
+    rows = [{"hxb2_pos": 10, "identity_uniform": 0.90, "identity_balanced": 0.80},
+            {"hxb2_pos": 20, "identity_uniform": 0.90, "identity_balanced": 0.80},
+            {"hxb2_pos": 10, "identity_uniform": 0.80, "identity_balanced": 0.90}]
+    # position 10 is exposed (0.5 >= 0.20) and crosses both ways; 20 is buried
+    assert sbc.shortlist_crossings(rows, str(csv_path)) == 2
+    assert sbc.shortlist_crossings(rows, str(tmp_path / "missing.csv")) is None
