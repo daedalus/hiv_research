@@ -45,6 +45,11 @@ Living task list for the hiv_research project. Update on every work session.
       needs branch and bound with a durability upper bound; only then can the
       saturation point of the durability curve be certified.
 ## Done
+- [x] **Cross-track: shortlist vs bNAb-ReP IC50 labels (2026-12-18).**
+      `tools/shortlist_bnab_escape.py` + `tests/test_shortlist_bnab_escape.py`:
+      variant-count-matched mean delta -0.307 for VRC01 (p < 0.0005) and
+      -0.028 for VRC34.01 (p 0.019): the shortlist is depleted of
+      neutralisation-associated positions, consistent with the DMS negatives.
 - [x] **Independent subtype annotation attempt (2026-12-18).**
       Nearest-reference assignment from the labelled Env nucleotide panel:
       68/104 labelled, B-reliable only (23/23 B notes agree; A/C ->
