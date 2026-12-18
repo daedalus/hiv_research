@@ -322,8 +322,11 @@ predicts triple excess better than the class sum (test r 0.64 vs 0.51; MAE
 (pair-specific overlap, class mean fallback) equals the pair sum where pairs
 were measured (0.0153 / 0.0148) but falls back on 3.0/3 pairs of held-out
 bnAbs, where it is exactly the class model and remains non-robust (0.0165 vs
-shuffled 0.0162-0.0168). The ranking runs on the synthetic panel until a
-ranking subset is chosen.
+shuffled 0.0162-0.0168). Per-strain Env features do not explain which viruses
+resist: across 1,350 CATNAP strains PNGS count has rho +0.04 with resistance
+(powered for 0.08), Env length +0.16 but only +0.09 at >=50 bnAbs, and the
+subtype difference vanishes at that depth (`tools/strain_features.py`). The
+ranking runs on the synthetic panel until a ranking subset is chosen.
 `resistance_bounds()` adds resistance-aware coverage: given the fraction of
 circulating strains resistant to each bnAb (e.g. CAPRISA 012C), it brackets
 expected coverage between independent resistance (optimistic) and fully shared
@@ -415,7 +418,7 @@ model-checks its invariants with TLC.
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 61 experimental hypotheses (89 ledger rows; the rest are
+  exploratory: 62 experimental hypotheses (90 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they

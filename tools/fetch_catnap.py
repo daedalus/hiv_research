@@ -43,7 +43,7 @@ from src.bnab_coverage import Panel, save_matrix  # noqa: E402
 import numpy as np  # noqa: E402
 
 OUTDIR = os.path.join("data", "catnap")
-KINDS = ("assay", "abs", "viruses")
+KINDS = ("assay", "abs", "viruses", "virseqs_aa")
 LIVE_PAGE = "https://hiv.lanl.gov/components/sequence/HIV/neutralization/download_db.comp"
 MAINTENANCE_MARKER = "under maintenance"
 LINK_RE = re.compile(r'href="([^"]*(?:assay|abs|viruses)_(\d{4}-\d{2}-\d{2})\.txt[^"]*)"')
@@ -54,23 +54,27 @@ USER_AGENT = "hiv_research-fetch/1.0 (+https://github.com/daedalus/hiv_research)
 # earlier release of the same database.
 _WAYBACK = ("https://web.archive.org/web/{stamp}id_/"
             "https://www.hiv.lanl.gov/cgi-bin/common_code/download.cgi"
-            "?/scratch/NEUTRALIZATION/{name}.txt")
+            "?/scratch/NEUTRALIZATION/{file}")
 ARCHIVE = {
     "2024": {
-        "assay": ("2024-09-29", _WAYBACK.format(stamp="20240929223559", name="assay")),
-        "abs": ("2024-05-27", _WAYBACK.format(stamp="20240527180514", name="abs")),
-        "viruses": ("2024-09-29", _WAYBACK.format(stamp="20240929161831", name="viruses")),
+        "assay": ("2024-09-29", _WAYBACK.format(stamp="20240929223559", file="assay.txt")),
+        "abs": ("2024-05-27", _WAYBACK.format(stamp="20240527180514", file="abs.txt")),
+        "viruses": ("2024-09-29", _WAYBACK.format(stamp="20240929161831", file="viruses.txt")),
+        # nearest capture of the sequence file; Wayback redirects if the stamp drifts
+        "virseqs_aa": ("2024-05-27", _WAYBACK.format(stamp="20240527", file="virseqs_aa.fasta")),
     },
     "2020": {
-        "assay": ("2020-10-25", _WAYBACK.format(stamp="20201025014355", name="assay")),
-        "abs": ("2020-10-28", _WAYBACK.format(stamp="20201028140940", name="abs")),
-        "viruses": ("2020-10-22", _WAYBACK.format(stamp="20201022004657", name="viruses")),
+        "assay": ("2020-10-25", _WAYBACK.format(stamp="20201025014355", file="assay.txt")),
+        "abs": ("2020-10-28", _WAYBACK.format(stamp="20201028140940", file="abs.txt")),
+        "viruses": ("2020-10-22", _WAYBACK.format(stamp="20201022004657", file="viruses.txt")),
+        "virseqs_aa": ("2020-10-22", _WAYBACK.format(stamp="20201022", file="virseqs_aa.fasta")),
     },
     # the latest archived release: newer than 2024 and still cumulative
     "2025": {
-        "assay": ("2025-04-15", _WAYBACK.format(stamp="20250415130530", name="assay")),
-        "abs": ("2025-04-15", _WAYBACK.format(stamp="20250415130548", name="abs")),
-        "viruses": ("2025-04-15", _WAYBACK.format(stamp="20250415130542", name="viruses")),
+        "assay": ("2025-04-15", _WAYBACK.format(stamp="20250415130530", file="assay.txt")),
+        "abs": ("2025-04-15", _WAYBACK.format(stamp="20250415130548", file="abs.txt")),
+        "viruses": ("2025-04-15", _WAYBACK.format(stamp="20250415130542", file="viruses.txt")),
+        "virseqs_aa": ("2025-04-15", _WAYBACK.format(stamp="20250415", file="virseqs_aa.fasta")),
     },
 }
 # CATNAP's smallest allowed value (its docs): the floor for a log mean.
