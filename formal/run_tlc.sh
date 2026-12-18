@@ -14,7 +14,7 @@ if [ ! -f tla2tools.jar ]; then
   curl -fsSL -o tla2tools.jar "$TLA_URL"
 fi
 
-for panel in CoveragePanel CoveragePanel2 CoveragePanel3 EscapeSelectionPanel NestedCVPanel StratifiedRankPanel EnvRobustPanel DmsQuartilePanel DmsQuartilePanel2 EnvMapPanel CigarWalkPanel FairUniversePanel; do
+for panel in CoveragePanel CoveragePanel2 CoveragePanel3 EscapeSelectionPanel NestedCVPanel StratifiedRankPanel EnvRobustPanel DmsQuartilePanel DmsQuartilePanel2 EnvMapPanel CigarWalkPanel FairUniversePanel DesignOrthPanel; do
   echo "== TLC: $panel =="
   java -XX:+UseParallelGC -cp tla2tools.jar tlc2.TLC \
     -config "${panel}.cfg" -workers 1 -nowarning "${panel}.tla" \

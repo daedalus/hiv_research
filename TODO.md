@@ -45,6 +45,10 @@ Living task list for the hiv_research project. Update on every work session.
       needs branch and bound with a durability upper bound; only then can the
       saturation point of the durability curve be certified.
 ## Done
+- [x] **Screening design formalized.** `formal/DesignOrth.tla`: balance,
+      pairwise orthogonality, exact main-effect recovery, folded triple-product
+      cancellation; `DesignOrthPanel` TLC green; differential test vs
+      `design.hadamard` (orders 2-16) and `design.screen`. No new bug.
 - [x] **Track 1c fair universe formalized.** `formal/FairUniverse.tla`: the
       +1 label image of the 0-based contacts, the dropna universe as an
       intersection; I1-I5. `FairUniversePanel` TLC green; differential test

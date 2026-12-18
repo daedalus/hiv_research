@@ -629,3 +629,48 @@ def test_fair_universe_matches_spec_transcription(tmp_path, monkeypatch):
         robust = {p for p, v in zip(df["hxb2_pos"], df["cluster_robustness"]) if not np.isnan(v)}
         got = set(env.load_fair_universe()["hxb2_pos"])
         assert got == spec_universe(pos, exposure, robust)
+
+
+# ---------------------------------------------------------------- design orthogonality
+def spec_dot(D, f, g):
+    """Transcription of DesignOrth.tla's Dot over a design matrix."""
+    return sum(D[r][f] * D[r][g] for r in range(len(D)))
+
+
+def spec_effect(D, f, y):
+    """Transcription of DesignOrth.tla's Eff over a response vector."""
+    return sum(D[r][f] * y[r] for r in range(len(D)))
+
+
+def spec_colsum(D, f):
+    """Transcription of I1: the signed column sum (intercept dot product)."""
+    return sum(D[r][f] for r in range(len(D)))
+
+
+def test_hadamard_design_matches_spec():
+    """hadamard columns are balanced and orthogonal; recovery is exact."""
+    from src.lib import design
+    for order in (2, 4, 8, 16):
+        H = design.hadamard(order)
+        D = [[int(H[r][f]) for f in range(1, order)] for r in range(order)]
+        for f in range(order - 1):
+            assert spec_colsum(D, f) == 0                     # I1 balance
+            assert spec_dot(D, f, f) == order                 # unit norm
+            for g in range(order - 1):
+                if f != g:
+                    assert spec_dot(D, f, g) == 0             # I2 orthogonal
+        for i in range(order - 1):
+            y = [D[r][i] for r in range(order)]
+            for j in range(order - 1):
+                # I3: recovered on its own factor, invisible elsewhere
+                assert spec_effect(D, j, y) == (order if i == j else 0)
+
+
+def test_screen_recovers_main_effect():
+    """design.screen returns the high-low difference of a pure main effect."""
+    from src.lib import design
+    factors = {"a": (1.0, 3.0), "b": (2.0, 6.0), "c": (0.5, 2.0)}
+    effects = dict(design.screen(factors, lambda cfg: cfg["a"], fold=True))
+    assert effects["a"] == pytest.approx(2.0)  # high - low
+    assert effects["b"] == pytest.approx(0.0, abs=1e-12)
+    assert effects["c"] == pytest.approx(0.0, abs=1e-12)
