@@ -12,8 +12,8 @@ readings), **illustrative** (model-dependent, not a measurement).
 Multiplicity caveat: the hypotheses were tested sequentially, each conditioned
 on the previous outcome, with no family-wise or FDR control across the ledger.
 "Proved" means a controlled test held, not a corrected discovery; the chance
-that some claim reached p < 0.05 across the 93 experimental hypotheses
-(121 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
+that some claim reached p < 0.05 across the 94 experimental hypotheses
+(122 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
 (`kind=literature`) are lookups, not tests run here.
 
 Evidence stage (`stage` column): **exploratory** = the test was chosen after
@@ -122,6 +122,17 @@ What this does **not** show:
   ODE reservoir mean as the initial count; the SSA's lognormal placeholder is
   not resolved.
 - It does not say which intervention will work in people.
+
+Prediction check against ATI studies: the exact quantity is P(reservoir
+extinct), a threshold-free lower bound on a study's "not rebounded" fraction
+(viral control also prevents rebound). At the only two comparable endpoints
+with both a timepoint and a fraction, RIO placebo (n=34, 1000 copies/mL,
+140 d) and A5345 (n=45, 1000, 168 d), the exact body-scale extinction is
+10^-40,801 and 10^-36,825 versus observed non-rebound 0.11 and 0.044. The
+bound holds and is not predictive; inverting it gives only N >= 1.3 cells,
+uninformative against the ODE mean. With n=2 the smallest two-sided rank p
+for a perfect match is 1.00, so the criterion cannot be tested here -
+recorded as a bound, not a predictor (`outputs/ati_exact_bound.csv`).
 
 ## HIVdb phenotype screen (2026-12-18)
 

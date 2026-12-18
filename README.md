@@ -275,7 +275,10 @@ is exactly lambda_L t = ln(N/ln 2) (0.0163/day at body scale): only per-cell L
 editing crosses it. The SSA's body-scale bounds become finite exponents
 (shock-and-kill 2.5e-6, ART 1e-10001, block-and-lock 1e-57790), and expected
 cure days rank CRISPR 2.1 < Combination 60 < shock-and-kill 1211 < ART 7679 <
-block-and-lock 23527 (`tools/reservoir_exact.py`).
+block-and-lock 23527 (`tools/reservoir_exact.py`). Against ATI studies the exact
+value is only a bound: at the two comparable endpoints it is 10^-40,801 and
+10^-36,825 versus observed non-rebound 0.11 and 0.044, and n=2 cannot rank-test
+(smallest two-sided p 1.00).
 
 Robustness layers on the same model:
 
@@ -519,7 +522,7 @@ model-checks its invariants with TLC.
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 93 experimental hypotheses (121 ledger rows; the rest are
+  exploratory: 94 experimental hypotheses (122 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they
