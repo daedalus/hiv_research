@@ -164,7 +164,12 @@ uninformative: score AUC 0.50 for mutation-intolerant positions and 0.50 for
 escape-hot positions. The decomposition explains why: conservation alone mildly
 predicts mutation intolerance (AUC 0.54) while exposure predicts the opposite
 (0.42 - buried residues are the intolerant ones), so the product cancels both
-signals. The fix is a stratified model, not a tuned product.
+signals. The fix is a stratified model, not a tuned product. Antibody-specific
+contacts from Env-Fab structures do not rescue it either: across 6 antibodies
+the contact footprint scores AUC 0.503 against escape-hot positions
+(permutation p 0.07-0.94), the antibody's coarse epitope region 0.510, and
+exposure 0.493 - the escape labels are not epitope-localised
+(`tools/dms_contact_validation.py`).
 
 **Track 1f - Does any combination do better?** Compares label-free combinations
 and leave-one-antibody-out logistic models on the same DMS escape labels. The
@@ -404,7 +409,7 @@ model-checks its invariants with TLC.
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 56 experimental hypotheses (84 ledger rows; the rest are
+  exploratory: 57 experimental hypotheses (85 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they

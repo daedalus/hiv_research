@@ -39,6 +39,13 @@ Living task list for the hiv_research project. Update on every work session.
       (library primitives today; no track needs them yet).
 
 ## Done
+- [x] **Track 1e: contacts vs DMS escape (2026-12-18).**
+      `tools/dms_contact_validation.py`: Env-Fab contacts for 6 DMS antibodies
+      (3BNC117, PGT151, 10-1074, PGT121, PGT128, BG18) mapped to HxB2 and scored
+      against top-quartile DMS escape. Mean AUC 0.503 (contact), 0.510
+      (coarse epitope region), 0.493 (exposure): the escape labels are not
+      epitope-localised, so antibody-specific contacts cannot be validated
+      against them. Tests: `tests/test_dms_contact_validation.py`.
 - [x] **Track 1d generalization: label-free structural score (2026-12-18).**
       `tools/labelfree_structural_score.py`: exposure (4NCO SASA) + glycan
       occlusion (CA distance to sequon Asn anchors) scored against
