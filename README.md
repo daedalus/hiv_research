@@ -427,7 +427,9 @@ rather than chase full coverage. Transfer is asymmetric: breadth measured on
 half the strains predicts the other half at AUC 0.90 (10 strains recover the
 ranking at rho 0.95), while strain difficulty predicts held-out bnAbs at only
 0.59 - breadth is portable, strain resistance is bnAb-specific
-(`tools/catnap_transfer.py`).
+(`tools/catnap_transfer.py`). A 10-strain panel preserves that ranking on
+held-out bnAbs (Spearman 0.95/0.94) but not the exact best pair (0/20 in 2025,
+18/20 in 2020).
 
 **Track 4 - Trial dashboard.** Curates the 2026 HVTN/IAVI/ACTG pipeline into a
 queryable table and produces a markdown briefing plus charts. Counts are
@@ -536,7 +538,7 @@ model-checks its invariants with TLC.
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 102 experimental hypotheses (130 ledger rows; the rest are
+  exploratory: 104 experimental hypotheses (132 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they

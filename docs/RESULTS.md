@@ -12,8 +12,8 @@ readings), **illustrative** (model-dependent, not a measurement).
 Multiplicity caveat: the hypotheses were tested sequentially, each conditioned
 on the previous outcome, with no family-wise or FDR control across the ledger.
 "Proved" means a controlled test held, not a corrected discovery; the chance
-that some claim reached p < 0.05 across the 102 experimental hypotheses
-(130 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
+that some claim reached p < 0.05 across the 104 experimental hypotheses
+(132 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
 (`kind=literature`) are lookups, not tests run here.
 
 Evidence stage (`stage` column): **exploratory** = the test was chosen after
@@ -196,6 +196,8 @@ full-panel breadth across bnAbs.
 | 1 | Breadth is portable across strains | AUC 0.899 [0.890, 0.908] (2025), 0.906 [0.899, 0.913] (2020), null 0.500; 10 strains give Spearman 0.946 / 0.950 with full breadth | proved |
 | 2 | Strain difficulty is not portable across bnAbs | AUC 0.590 [0.576, 0.602] / 0.586 [0.561, 0.606], null 0.500 - far below the strain axis | negative |
 | 3 | The asymmetry replicates across releases | Same ordering and nearly identical AUCs in 2020 and 2025 | proved (cumulative releases, not independent) |
+| 4 | A 10-strain panel preserves the pair-durability ranking on held-out bnAbs | Spearman 0.948 [0.922, 0.971] (2025), 0.938 [0.852, 0.977] (2020), minima 0.920 / 0.833; pre-specified floor 0.8 | proved |
+| 5 | A 10-strain panel preserves the exact durability-optimal pair | Winner matches 0/20 splits (2025), 18/20 (2020) | negative |
 
 What this does **not** show:
 
