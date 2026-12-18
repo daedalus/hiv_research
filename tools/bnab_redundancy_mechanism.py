@@ -38,16 +38,19 @@ import sys
 
 import numpy as np
 from Bio import SeqIO
+from Bio.Align import PairwiseAligner, substitution_matrices
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import bnab_real_panel as brp  # noqa: E402
 from src.bnab_coverage import THRESHOLD, load_matrix  # noqa: E402
+from src.lib import env as envlib  # noqa: E402
 from src.lib import paths, stats  # noqa: E402
 
 PANEL_PATH = os.path.join(paths.DATA, "catnap", "panel_matrix.csv")
 HEAVY_PATH = os.path.join(paths.DATA, "catnap", "antibody", "heavy_seqs_aa.fasta")
 VIRUS_META = os.path.join(paths.DATA, "catnap", "raw", "viruses.txt")
+HXB2_ENV = os.path.join(paths.DATA, "hxb2_env.fasta")
 MIN_MEASURED = 10       # measured bnAbs for a strain's difficulty to be defined
 N_BINS = 10            # difficulty deciles
 MIN_STRATUM = 2        # a stratum needs this many common strains to count
@@ -60,8 +63,19 @@ MIN_N_PROFILE = 60     # measured sequenced strains for a positional profile
 MIN_ALLELE = 5         # carriers for an allele to enter the association
 MIN_SHARED_SEQ = 50    # common sequenced strains for a pair's profile correlation
 N_PROFILE_PERM = 5     # resistance permutations behind each pair's z score
+TOP_POSITIONS = 20    # top positions per class in the epitope control
+MIN_CLASS_MEMBERS = 5  # bnAbs behind a class mean profile
 N_PERM = 10_000
 SEED = 0
+
+
+# Coarse CATNAP class -> approximate HxB2 epitope region (src/lib/env.py)
+CLASS_REGIONS = {
+    "V3 glycan": ("V3 loop", "V3 glycan (N332)"),
+    "V2 apex": ("V2 apex",),
+    "CD4bs": ("CD4 binding site",),
+    "MPER": ("MPER (gp41)",),
+}
 
 
 def strain_difficulty(panel, min_measured: int = MIN_MEASURED) -> np.ndarray:
@@ -356,7 +370,7 @@ def alignment_codes(seqs: dict[str, str],
     codes = np.full(aln.shape, -1, dtype=np.int32)
     for p in range(aln.shape[1]):
         col = aln[:, p]
-        ok = (col != b"-") & (col != b".") & (col != b"X") & (col != b"*")
+        ok = (col != b"-") & (col != b".") & (col != b"#") & (col != b"X") & (col != b"*")
         _, inv = np.unique(col[ok], return_inverse=True)
         codes[ok, p] = inv
     return codes, names
@@ -402,8 +416,8 @@ def profile_corr(x: np.ndarray, y: np.ndarray, min_positions: int = 50) -> float
 def positional_rows(panel, codes: np.ndarray, subm: np.ndarray,
                     strain_cols: np.ndarray,
                     permutations: int = N_PROFILE_PERM,
-                    seed: int = SEED) -> tuple[list[dict], list[dict]]:
-    """Per pair: profile correlation, and its z against permuted resistance."""
+                    seed: int = SEED) -> tuple[list[dict], list[dict], dict]:
+    """Per pair profile correlation and z, plus mean profiles per class."""
     rng = np.random.default_rng(seed)
     measured = panel.measured()
     eligible = [i for i in range(len(panel.bnabs))
@@ -428,7 +442,114 @@ def positional_rows(panel, codes: np.ndarray, subm: np.ndarray,
         corr_rows.append(dict(r, excess=observed))
         z_rows.append(dict(r, excess=(observed - np.mean(null))
                            / max(np.std(null), 1e-3)))
-    return corr_rows, z_rows
+    class_profiles = {}
+    names = sorted(set(brp.coarse_class(panel.classes[i]) for i in eligible))
+    means = {}
+    for name in names:
+        members = [i for i in eligible if brp.coarse_class(panel.classes[i]) == name]
+        if len(members) < MIN_CLASS_MEMBERS:
+            continue
+        stack = np.array([profiles[i] for i in members])
+        valid = np.isfinite(stack).sum(axis=0) >= MIN_CLASS_MEMBERS
+        mean = np.full(codes.shape[1], np.nan)
+        mean[valid] = np.nanmean(stack[:, valid], axis=0)
+        means[name] = mean
+    # class-specific profile: this class minus the mean of the other classes,
+    # so strain-wide effects shared by every bnAb cancel
+    for name, mean in means.items():
+        others = [m for other, m in means.items() if other != name]
+        if not others:
+            continue
+        with np.errstate(invalid="ignore"):
+            class_profiles[name] = mean - np.nanmean(np.array(others), axis=0)
+    return corr_rows, z_rows, class_profiles
+
+
+def make_aligner():
+    a = PairwiseAligner()
+    a.substitution_matrix = substitution_matrices.load("BLOSUM62")
+    a.mode = "global"
+    a.open_gap_score, a.extend_gap_score = -10.0, -0.5
+    a.open_end_gap_score, a.extend_end_gap_score = -5.0, -0.5
+    return a
+
+
+def hxb2_column_map(seqs: dict[str, str], strains: list[str],
+                    path: str = HXB2_ENV) -> np.ndarray:
+    """Alignment column -> 1-based HxB2 Env position (NaN where unmapped).
+
+    The alignment consensus is aligned to the HxB2 Env protein, so every
+    column inherits the HxB2 position of its consensus residue.
+    """
+    names = [s for s in strains if s in seqs]
+    aln = np.stack([np.frombuffer(seqs[s].upper().encode(), dtype="S1")
+                    for s in names])
+    consensus = []
+    for p in range(aln.shape[1]):
+        col = aln[:, p]
+        ok = (col != b"-") & (col != b".") & (col != b"#") & (col != b"X") & (col != b"*")
+        values, counts = np.unique(col[ok], return_counts=True)
+        consensus.append(values[counts.argmax()].decode() if len(values) else "-")
+    hxb2 = str(next(SeqIO.parse(path, "fasta")).seq)
+    # align against the ungapped consensus, then map back to columns
+    columns = [(p, r) for p, r in enumerate(consensus) if r != "-"]
+    alignment = make_aligner().align(
+        hxb2, "".join(r for _, r in columns))[0]
+    mapping = np.full(aln.shape[1], np.nan)
+    hpos = cpos = -1
+    for a, c in zip(alignment[0], alignment[1]):
+        if a != "-":
+            hpos += 1
+        if c != "-":
+            cpos += 1
+        if a != "-" and c != "-":
+            mapping[columns[cpos][0]] = hpos + 1
+    return mapping
+
+
+def region_mask(col_hxb2: np.ndarray, regions: tuple[str, ...]) -> np.ndarray:
+    """Columns whose HxB2 position falls in any of the named regions."""
+    mask = np.zeros(len(col_hxb2), bool)
+    for name in regions:
+        lo, hi = envlib.EPITOPE_REGIONS[name]
+        mask |= (col_hxb2 >= lo) & (col_hxb2 <= hi)
+    return mask
+
+
+def epitope_control(class_profiles: dict[str, np.ndarray],
+                    col_hxb2: np.ndarray,
+                    top: int = TOP_POSITIONS) -> dict:
+    """Positive control: each class's top positions in its own epitope region.
+
+    Reports the hit count against the region's base rate (exact binomial),
+    the mean hit count of the other classes in the same region (empirical
+    off-diagonal null), and the top HxB2 positions.
+    """
+    from scipy.stats import binom
+
+    classes = [c for c in CLASS_REGIONS if c in class_profiles]
+    matrix, tops = {}, {}
+    for c in classes:
+        profile = class_profiles[c]
+        valid = np.flatnonzero(np.isfinite(profile))
+        tops[c] = valid[np.argsort(profile[valid])[::-1][:top]]
+        for region_class in classes:
+            mask = region_mask(col_hxb2, CLASS_REGIONS[region_class])
+            matrix[(c, region_class)] = float(mask[tops[c]].mean())
+    out = {}
+    for c in classes:
+        mask = region_mask(col_hxb2, CLASS_REGIONS[c])
+        base = float(mask[np.isfinite(class_profiles[c])].mean())
+        hits = matrix[(c, c)] * top
+        others = [matrix[(o, c)] for o in classes if o != c]
+        out[f"epitope_control_{c}_hits"] = hits
+        out[f"epitope_control_{c}_expected"] = top * base
+        out[f"epitope_control_{c}_binom_p"] = float(binom.sf(hits - 1, top, base))
+        out[f"epitope_control_{c}_offdiag"] = float(np.mean(others))
+        out[f"epitope_control_{c}_top_hxb2"] = ",".join(
+            str(int(col_hxb2[i])) if np.isfinite(col_hxb2[i]) else "?"
+            for i in tops[c])
+    return out
 
 
 def positional_link(panel, labels: dict[int, str],
@@ -448,11 +569,14 @@ def positional_link(panel, labels: dict[int, str],
     families = family_ids(seqs, list(panel.strains))[cols]
     _, first = np.unique(families, return_index=True)
     out = {}
+    class_profiles = {}
     for tag, keep in (("", np.arange(len(names))),
                       ("family_reps", first)):
         label = f"_{tag}" if tag else ""
-        corr_rows, z_rows = positional_rows(
+        corr_rows, z_rows, profiles = positional_rows(
             panel, codes[keep], measured[:, cols[keep]], cols[keep], seed=seed)
+        if not tag:
+            class_profiles = profiles
         out[f"positional_corr_contrast{label}"] = brp.matched_contrast(corr_rows)
         z_contrast, z_p = perm_p(z_rows, labels, permutations, seed)
         out[f"positional_z_contrast{label}"] = z_contrast
@@ -461,6 +585,7 @@ def positional_link(panel, labels: dict[int, str],
         if not tag:
             _, se = brp.jackknife_contrast(z_rows, sorted(labels))
             out["positional_z_jackknife_se"] = se
+    out.update(epitope_control(class_profiles, hxb2_column_map(seqs, list(panel.strains))))
     return out
 
 

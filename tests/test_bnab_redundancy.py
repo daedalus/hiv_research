@@ -219,10 +219,10 @@ def test_perm_p_is_seeded_and_bounded():
 
 # ------------------------------------------------ positional link
 def test_alignment_codes_marks_gaps_unknown():
-    codes, names = mech.alignment_codes({"s0": "AC-D", "s1": "ACXD", "s2": "ACGD"},
+    codes, names = mech.alignment_codes({"s0": "AC-D", "s1": "AC#D", "s2": "ACGD"},
                                         ["s0", "s1", "s2", "s3"])
     assert names == ["s0", "s1", "s2"]
-    assert codes[0, 2] == -1 and codes[1, 2] == -1  # gap and X are unknown
+    assert codes[0, 2] == -1 and codes[1, 2] == -1  # gap and # are unknown
     assert codes[2, 2] >= 0
     assert codes[0, 0] == codes[1, 0] == codes[2, 0]
     assert codes[2, 2] != codes[0, 2]
@@ -252,3 +252,36 @@ def test_regression_absent_allele_does_not_nan_the_profile():
     prof = mech.association_profile(resist, np.ones(4, bool), codes,
                                     min_n=2, min_allele=1)
     assert np.isfinite(prof[0]) and prof[0] > 0.9
+
+
+# ------------------------------------------------ epitope positive control
+def test_hxb2_column_map_toy(tmp_path):
+    ref = tmp_path / "hxb2.fasta"
+    ref.write_text(">hxb2\nMKVTA\n")
+    mapping = mech.hxb2_column_map({"s0": "MK-VTA"}, ["s0"], str(ref))
+    assert mapping[0] == 1
+    assert mapping[-1] == 5
+    assert np.isnan(mapping[2])          # gap column carries no HxB2 residue
+    known = mapping[np.isfinite(mapping)]
+    assert np.all(np.diff(known) > 0)    # strictly increasing
+
+
+def test_region_mask_uses_hxb2_coordinates():
+    col = np.array([10.0, 300.0, 320.0, 400.0, 700.0])
+    assert mech.region_mask(col, ("V3 loop",)).tolist() == [
+        False, True, True, False, False]
+
+
+def test_epitope_control_positive_control():
+    # V3 class spikes at V3 columns, CD4bs at a CD4bs column: the diagonal
+    # dominates while the off-diagonal stays empty
+    col = np.array([10.0, 300.0, 320.0, 400.0, 380.0])
+    profiles = {
+        "V3 glycan": np.array([0.0, 0.9, 0.8, 0.1, 0.0]),
+        "CD4bs": np.array([0.0, 0.1, 0.0, 0.9, 0.8]),
+    }
+    out = mech.epitope_control(profiles, col, top=2)
+    assert out["epitope_control_V3 glycan_hits"] == 2
+    assert out["epitope_control_CD4bs_hits"] == 2
+    assert out["epitope_control_V3 glycan_offdiag"] == 0
+    assert out["epitope_control_CD4bs_offdiag"] == 0
