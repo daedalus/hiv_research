@@ -39,6 +39,15 @@ Living task list for the hiv_research project. Update on every work session.
       (library primitives today; no track needs them yet).
 
 ## Done
+- [x] **Track 1d generalization: label-free structural score (2026-12-18).**
+      `tools/labelfree_structural_score.py`: exposure (4NCO SASA) + glycan
+      occlusion (CA distance to sequon Asn anchors) scored against
+      BF520-007 (5 antibodies), BF520-CD4bs (7) and TRO.11 (5) DMS escape
+      labels with no training. Negative: max-statistic p 0.080/0.063/0.843,
+      occlusion adds nothing beyond exposure (stratified AUC 0.49-0.53),
+      and the nominal hits flip direction across datasets. TRO.11
+      exposure-only AUC 0.470 reproduces the documented 0.473. Blocker 10
+      stays open.
 - [x] **Challenge pass on Track 1d: found a real bug.** `contact_enrichment`
       compared 0-based structure contacts with 1-based HxB2 positions
       (off-by-one, regression test `test_regression_contact_positions_are_zero_based`).
