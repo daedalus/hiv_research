@@ -249,3 +249,12 @@ def test_holds_respects_interval_and_bounds():
     assert rex.holds(0.5, {"method": "ssa", "ci_lo": 0.4, "ci_hi": 0.6})
     assert not rex.holds(0.7, {"method": "ssa", "ci_lo": 0.4, "ci_hi": 0.6})
     assert rex.holds(0.5, {"method": "bound", "ci_lo": 0.0, "ci_hi": 0.6}) is None
+
+
+def test_acceptance_needs_all_three_conditions():
+    good = ([{"holds": True, "predicted_rounded": 0.5, "ssa_p": 0.5}] * 16
+            + [{"holds": None, "predicted_rounded": 0.0, "ssa_p": 0.0}] * 2)
+    assert rex.acceptance(good)["accepted"]
+    off = [dict(r, predicted_rounded=0.9) for r in good[:8]] + good[8:]
+    assert not rex.acceptance(off)["accepted"]      # one cell off by 0.4
+    assert not rex.acceptance(good[:10])["accepted"]  # too few measured cells

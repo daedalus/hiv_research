@@ -19,7 +19,10 @@ Checks:
   - ATI studies: exact extinction as a lower bound on observed non-rebound
     (the exact quantity is threshold-free), and the rank power 2/n!;
   - blind sigma prediction: q does not depend on the reservoir distribution,
-    so the formula predicts the SSA at sigma 0 and 2 before those runs.
+    so the formula predicts the SSA before those runs. The confirmation at
+    sigma 0.5/1.0/1.5 (1000 reps) is pre-registered: accepted only if >= 16 of
+    the 18 cells are inside the Wilson interval, |mean error| <= 0.05 and
+    every cell <= 0.20 absolute error. The verdict is reported as it falls.
 
 Usage:
     python tools/reservoir_exact.py [--reps 2000] [--seed 0]
@@ -153,8 +156,13 @@ def ati_bound_rows() -> list[dict]:
     return rows
 
 
-SIGMA_CHECK = (0.0, 2.0)
-SIGMA_REPS = 200
+# Pre-registered confirmation: sigma values, reps and the acceptance
+# criterion are fixed here before the run and are not changed afterwards.
+SIGMA_CHECK = (0.5, 1.0, 1.5)
+SIGMA_REPS = 1000
+ACCEPT_MIN_CELLS = 16       # of 18 scenario x sigma cells
+ACCEPT_MAX_ABS_BIAS = 0.05  # |mean(predicted - SSA)|
+ACCEPT_MAX_ABS_ERROR = 0.20 # every cell
 ROUND_DRAWS = 200_000
 
 
@@ -214,6 +222,21 @@ def sigma_prediction_rows(sigmas=SIGMA_CHECK, n_rep: int = SIGMA_REPS,
                          "holds": holds(rounded, {**ssa, "ci_lo": w_lo,
                                                   "ci_hi": w_hi})})
     return rows
+
+
+def acceptance(rows: list[dict]) -> dict:
+    """Pre-registered verdict: >=16/18 inside, small bias and no large miss."""
+    measured = [r for r in rows if r["holds"] is not None]
+    errors = np.array([r["predicted_rounded"] - r["ssa_p"] for r in measured])
+    inside = sum(1 for r in measured if r["holds"])
+    bias = float(errors.mean()) if len(errors) else float("nan")
+    worst = float(np.abs(errors).max()) if len(errors) else float("nan")
+    return {"n_measured": len(measured), "n_inside": inside,
+            "mean_signed_error": bias, "max_abs_error": worst,
+            "accepted": bool(len(measured) >= ACCEPT_MIN_CELLS
+                             and inside >= ACCEPT_MIN_CELLS
+                             and abs(bias) <= ACCEPT_MAX_ABS_BIAS
+                             and worst <= ACCEPT_MAX_ABS_ERROR)}
 
 
 def _write_csv(name: str, rows: list[dict]) -> str:
@@ -284,6 +307,8 @@ def main() -> None:
     holds_n = sum(1 for r in sigma_rows if r["holds"])
     ssa_n = sum(1 for r in sigma_rows if r["holds"] is not None)
     print(f"  {holds_n}/{ssa_n} predictions inside the SSA interval")
+    verdict = acceptance(sigma_rows)
+    print(f"  pre-registered verdict: {verdict}")
     sigma_path = _write_csv("reservoir_sigma_prediction.csv", sigma_rows)
     print(f"wrote {sigma_path}")
 
