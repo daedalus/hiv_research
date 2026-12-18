@@ -1,0 +1,294 @@
+#!/usr/bin/env python3
+"""Track 3b - epitope redundancy in the real CATNAP neutralisation panel.
+
+Question: Track 3 ranks bnAb combinations on a synthetic panel where an
+antibody neutralises exactly when its epitope class is present. On real
+viruses, does pairing bnAbs from different epitope classes actually buy
+coverage, and how redundant is each class pair?
+
+Model: for every bnAb pair assayed against at least MIN_COMMON common
+strains, restrict to those strains and call a strain hit when IC50 <
+THRESHOLD (ug/mL). If the two bnAbs were independent given their measured
+breadths b_i and b_j, union coverage would be 1-(1-b_i)(1-b_j). The excess
+e = observed union - independent union is negative when the pair is
+redundant (overlapping epitopes or shared resistance) and positive when
+complementary. Pairs are labelled by CATNAP's coarse binding class.
+
+Statistics: same-class and different-class pairs differ in breadth, so the
+contrast is a nearest-neighbour match on both breadths (caliper CALIPER).
+Significance comes from permuting class labels across bnAbs (the pair
+structure is kept), uncertainty from a leave-one-bnAb-out jackknife, and
+stability from a split-half repeat of every pair measurement.
+
+Usage:
+    python tools/bnab_real_panel.py [--permutations 10000] [--seed 0]
+
+Outputs:
+    outputs/bnab_real_pairs.csv, outputs/bnab_real_classes.csv,
+    outputs/bnab_real_summary.csv
+"""
+import argparse
+import itertools
+import os
+import re
+import sys
+
+import numpy as np
+from scipy.spatial import cKDTree
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from src.bnab_coverage import THRESHOLD, Panel, load_matrix  # noqa: E402
+from src.lib import paths, stats  # noqa: E402
+
+PANEL_PATH = os.path.join(paths.DATA, "catnap", "panel_matrix.csv")
+MIN_STRAINS = 200      # a bnAb needs this many measured strains to enter
+MIN_COMMON = 100       # a pair needs this many common strains to be compared
+MIN_GROUP = 20         # class pairs with fewer pairs are left out of reliability
+CALIPER = 0.05         # breadth tolerance for a matched pair
+N_PERM = 10_000
+SEED = 0
+# CATNAP binding type -> coarse class. A binding type matching more than one
+# class (e.g. "V2-CD4bs") or marked multi-specific is dropped, not forced.
+CLASS_PATTERNS = (
+    (r"cd4bs", "CD4bs"),
+    (r"\bv3\b", "V3 glycan"),
+    (r"\bv2\b", "V2 apex"),
+    (r"mper", "MPER"),
+    (r"fusion|gp41-gp120 interface", "fusion/interface"),
+    (r"cd4i|corbs", "CD4i"),
+    (r"silent face", "silent face"),
+    (r"gp41-gp41", "gp41 interface"),
+)
+
+
+def coarse_class(binding_type: str) -> str | None:
+    """Coarse epitope class from a CATNAP binding type; None if ambiguous."""
+    text = binding_type.lower()
+    if ";" in text or "non-hiv" in text:
+        return None
+    hits = {name for pattern, name in CLASS_PATTERNS if re.search(pattern, text)}
+    return hits.pop() if len(hits) == 1 else None
+
+
+def load_panel(path: str = PANEL_PATH) -> Panel:
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"{path} not found - run tools/fetch_catnap.py first")
+    return load_matrix(path)
+
+
+def pair_excess(ic50: np.ndarray, measured: np.ndarray, a: int, b: int,
+                thresh: float = THRESHOLD, min_common: int = MIN_COMMON) -> dict | None:
+    """Union-coverage excess over independence for one bnAb pair, or None."""
+    common = measured[a] & measured[b]
+    n = int(common.sum())
+    if n < min_common:
+        return None
+    hit = ic50[:, common] < thresh
+    ha, hb = hit[a], hit[b]
+    ba, bb = float(ha.mean()), float(hb.mean())
+    union = float((ha | hb).mean())
+    lo, hi = sorted((ba, bb))
+    return {"n": n, "breadth_a": ba, "breadth_b": bb, "lo": lo, "hi": hi,
+            "union": union, "excess": union - (1.0 - (1.0 - ba) * (1.0 - bb))}
+
+
+def pair_rows(panel: Panel, thresh: float = THRESHOLD,
+              min_strains: int = MIN_STRAINS,
+              min_common: int = MIN_COMMON) -> list[dict]:
+    """One row per comparable bnAb pair, with classes and breadth order."""
+    measured = panel.measured()
+    eligible = [i for i in range(len(panel.bnabs))
+                if measured[i].sum() >= min_strains and coarse_class(panel.classes[i])]
+    classes = {i: coarse_class(panel.classes[i]) for i in eligible}
+    rows = []
+    for a, b in itertools.combinations(eligible, 2):
+        r = pair_excess(panel.ic50, measured, a, b, thresh, min_common)
+        if r is None:
+            continue
+        r.update(a=a, b=b, a_name=panel.bnabs[a], b_name=panel.bnabs[b],
+                 a_class=classes[a], b_class=classes[b],
+                 same=classes[a] == classes[b])
+        rows.append(r)
+    return rows
+
+
+def _matched_contrast(lo, hi, excess, same, caliper: float = CALIPER) -> float:
+    """Mean excess(same) - excess(nearest matched different), caliper on both breadths."""
+    same_idx = np.flatnonzero(same)
+    diff_idx = np.flatnonzero(~same)
+    if len(same_idx) == 0 or len(diff_idx) == 0:
+        return float("nan")
+    tree = cKDTree(np.column_stack([lo[diff_idx], hi[diff_idx]]))
+    dist, j = tree.query(np.column_stack([lo[same_idx], hi[same_idx]]), k=1, p=1)
+    keep = dist <= 2 * caliper
+    if not keep.any():
+        return float("nan")
+    return float(np.mean(excess[same_idx][keep] - excess[diff_idx][j[keep]]))
+
+
+def matched_contrast(rows: list[dict], caliper: float = CALIPER) -> float:
+    return _matched_contrast(
+        np.array([r["lo"] for r in rows]), np.array([r["hi"] for r in rows]),
+        np.array([r["excess"] for r in rows]),
+        np.array([r["same"] for r in rows]), caliper)
+
+
+def permutation_null(rows: list[dict], labels: dict[int, str], n_perm: int = N_PERM,
+                     seed: int = SEED, caliper: float = CALIPER) -> np.ndarray:
+    """Null contrasts after shuffling class labels across the bnAbs in ``rows``."""
+    if not rows:
+        return np.full(n_perm, np.nan)
+    keys = sorted(labels)
+    index = {k: i for i, k in enumerate(keys)}
+    values = np.array([labels[k] for k in keys])
+    pair_ab = np.array([[index[r["a"]], index[r["b"]]] for r in rows])
+    lo = np.array([r["lo"] for r in rows])
+    hi = np.array([r["hi"] for r in rows])
+    excess = np.array([r["excess"] for r in rows])
+    rng = np.random.default_rng(seed)
+    out = np.empty(n_perm)
+    for i in range(n_perm):
+        perm = rng.permutation(values)
+        out[i] = _matched_contrast(lo, hi, excess,
+                                  perm[pair_ab[:, 0]] == perm[pair_ab[:, 1]], caliper)
+    return out
+
+
+def jackknife_contrast(rows: list[dict], bnabs: list[int]) -> tuple[float, float]:
+    """Leave-one-bnAb-out SE of the matched contrast."""
+    values = np.array([matched_contrast([r for r in rows if b not in (r["a"], r["b"])])
+                       for b in bnabs])
+    n = len(values)
+    return float(values.mean()), float(np.sqrt((n - 1) / n * np.sum((values - values.mean()) ** 2)))
+
+
+def split_half(panel: Panel, rows: list[dict], seed: int = SEED) -> dict:
+    """Repeat every pair on two random strain halves; Spearman of the repeats."""
+    rng = np.random.default_rng(seed)
+    measured = panel.measured()
+    first, second = [], []
+    for r in rows:
+        common = np.flatnonzero(measured[r["a"]] & measured[r["b"]])
+        order = rng.permutation(len(common))
+        halves = (common[order[: len(common) // 2]], common[order[len(common) // 2:]])
+        for out, strains in zip((first, second), halves):
+            hit = panel.ic50[:, strains] < THRESHOLD
+            ha, hb = hit[r["a"]], hit[r["b"]]
+            ba, bb = ha.mean(), hb.mean()
+            out.append((ha | hb).mean() - (1 - (1 - ba) * (1 - bb)))
+    by_class: dict[tuple[str, str], tuple[list, list]] = {}
+    for r, x1, x2 in zip(rows, first, second):
+        key = tuple(sorted((r["a_class"], r["b_class"])))
+        by_class.setdefault(key, ([], []))
+        by_class[key][0].append(x1)
+        by_class[key][1].append(x2)
+    groups = [k for k, (v1, _) in by_class.items() if len(v1) >= MIN_GROUP]
+    class_rho = (float(stats.spearman(
+        [np.mean(by_class[k][0]) for k in groups],
+        [np.mean(by_class[k][1]) for k in groups])) if groups else float("nan"))
+    return {
+        "pair_spearman": float(stats.spearman(first, second)),
+        "class_spearman": class_rho,
+        "n_pairs": len(rows), "n_classes": len(groups),
+    }
+
+
+def class_table(rows: list[dict]) -> list[dict]:
+    groups: dict[tuple[str, str], list[dict]] = {}
+    for r in rows:
+        groups.setdefault(tuple(sorted((r["a_class"], r["b_class"]))), []).append(r)
+    out = []
+    for (c1, c2), group in sorted(groups.items()):
+        values = np.array([r["excess"] for r in group])
+        out.append({"class_a": c1, "class_b": c2, "n_pairs": len(group),
+                    "mean_excess": float(values.mean()),
+                    "median_excess": float(np.median(values)),
+                    "frac_redundant": float((values < 0).mean())})
+    return sorted(out, key=lambda r: r["mean_excess"])
+
+
+def _write_csv(name: str, rows: list[dict]) -> None:
+    keys = list(rows[0])
+    with open(os.path.join(paths.OUT, name), "w") as fh:
+        fh.write(",".join(keys) + "\n")
+        for r in rows:
+            fh.write(",".join(
+                r[k] if isinstance(r[k], str) else f"{r[k]:.6g}" for k in keys) + "\n")
+
+
+def run(permutations: int = N_PERM, seed: int = SEED) -> None:
+    paths.ensure_dir(paths.OUT)
+    panel = load_panel()
+    rows = pair_rows(panel)
+    if not rows:
+        raise RuntimeError("no comparable pairs - is the CATNAP matrix complete?")
+    labels = {i: coarse_class(panel.classes[i])
+              for i in {r["a"] for r in rows} | {r["b"] for r in rows}}
+    observed = matched_contrast(rows)
+    null = permutation_null(rows, labels, permutations, seed)
+    p_value = (1 + np.sum(np.abs(null) >= abs(observed))) / (1 + len(null))
+    _, jack_se = jackknife_contrast(rows, sorted(labels))
+    half = split_half(panel, rows, seed)
+    by_thresh = {t: matched_contrast(pair_rows(panel, thresh=t))
+                 for t in (1.0, THRESHOLD, 50.0)}
+    classes = sorted(set(labels.values()))
+    loo = {c: matched_contrast([r for r in rows
+                               if r["a_class"] != c and r["b_class"] != c])
+           for c in classes}
+    same = np.array([r["excess"] for r in rows if r["same"]])
+    diff = np.array([r["excess"] for r in rows if not r["same"]])
+
+    _write_csv("bnab_real_pairs.csv", rows)
+    _write_csv("bnab_real_classes.csv", class_table(rows))
+    summary = [
+        {"metric": "n_bnabs", "value": len(labels)},
+        {"metric": "n_pairs", "value": len(rows)},
+        {"metric": "n_same_class_pairs", "value": int(len(same))},
+        {"metric": "mean_excess_same", "value": float(same.mean())},
+        {"metric": "mean_excess_diff", "value": float(diff.mean())},
+        {"metric": "matched_contrast", "value": observed},
+        {"metric": "permutation_p", "value": float(p_value)},
+        {"metric": "null_mean", "value": float(null.mean())},
+        {"metric": "null_sd", "value": float(null.std())},
+        {"metric": "null_min", "value": float(null.min())},
+        {"metric": "null_max", "value": float(null.max())},
+        {"metric": "jackknife_se", "value": jack_se},
+        {"metric": "ci95_lo", "value": observed - 1.96 * jack_se},
+        {"metric": "ci95_hi", "value": observed + 1.96 * jack_se},
+        {"metric": "split_half_pair_spearman", "value": half["pair_spearman"]},
+        {"metric": "split_half_class_spearman", "value": half["class_spearman"]},
+        {"metric": "split_half_classes", "value": half["n_classes"]},
+    ]
+    for t, value in by_thresh.items():
+        summary.append({"metric": f"matched_contrast_at_ic50_{t:g}", "value": value})
+    for c, value in loo.items():
+        summary.append({"metric": f"matched_contrast_without_{c.replace(' ', '_')}",
+                        "value": value})
+    _write_csv("bnab_real_summary.csv", summary)
+
+    print(f"{len(labels)} bnAbs, {len(rows)} pairs ({len(same)} same-class)")
+    print(f"matched same-minus-different contrast {observed:+.4f} "
+          f"(jackknife SE {jack_se:.4f}, 95% CI "
+          f"[{observed - 1.96 * jack_se:+.4f}, {observed + 1.96 * jack_se:+.4f}])")
+    print(f"permutation null {null.mean():+.4f} +/- {null.std():.4f}, "
+          f"p = {p_value:.4f} ({permutations} permutations)")
+    print(f"split-half Spearman: pairs {half['pair_spearman']:.3f}, "
+          f"class pairs {half['class_spearman']:.3f} ({half['n_classes']} groups)")
+    print(f"threshold sensitivity (IC50 1/10/50): "
+          + " / ".join(f"{v:+.4f}" for v in by_thresh.values()))
+    print(f"{'class pair':32s} {'n':>5s} {'mean e':>8s} {'frac<0':>7s}")
+    for r in class_table(rows):
+        print(f"{r['class_a'] + ' + ' + r['class_b']:32s} {r['n_pairs']:5d} "
+              f"{r['mean_excess']:+8.4f} {r['frac_redundant']:7.2f}")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--permutations", type=int, default=N_PERM)
+    ap.add_argument("--seed", type=int, default=SEED)
+    args = ap.parse_args()
+    run(permutations=args.permutations, seed=args.seed)
+
+
+if __name__ == "__main__":
+    main()
