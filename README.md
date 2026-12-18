@@ -391,7 +391,12 @@ HIV mate and one host mate, with no split read spanning a junction. That is the
 template-switching signature of HIV-abundant libraries, not HIV-host fusion
 transcripts. The raw 16k count comes from 27 bp MAPQ-0 host segments inside a
 KLF15 repeat, so pair counting without segment filters overstates HIV-host
-chimeras by ~1800x.
+chimeras by ~1800x. A second GFP+ run (SRR26701238) behaves the same: 12,268
+naive HIV1-containing reads, 20 under the strict filter (SELENOF 8, MAP2K2 6,
+MT-CYB 3, MT-ND5 3). No gene pair is shared between the two runs
+(`recurrent_pairs` is empty), which is the random-locus distribution expected
+from template switching - a real HIV-host junction would recur at the same host
+locus in independent libraries.
 
 ## Formal verification (TLA+)
 

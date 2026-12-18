@@ -264,6 +264,30 @@ def validate(called: set[tuple[str, str]], expected: set[tuple[str, str]]) -> di
     }
 
 
+def load_pair_counts(path: str) -> dict[tuple[str, str], int]:
+    """Read a junction_scan pairs CSV (gene1,gene2,reads) into a count dict."""
+    counts: dict[tuple[str, str], int] = {}
+    with open(path) as fh:
+        for row in csv.DictReader(fh):
+            counts[normalize_pair(row["gene1"], row["gene2"])] = int(row["reads"])
+    return counts
+
+
+def recurrent_pairs(runs: list[dict[tuple[str, str], int]],
+                    min_runs: int = 2) -> dict[tuple[str, str], list[int]]:
+    """Pairs present in at least min_runs runs, with per-run read counts.
+
+    Independent libraries are the discriminator between a real junction
+    (recurs at the same host locus) and template switching (random loci).
+    """
+    seen: dict[tuple[str, str], list[int]] = {}
+    for i, run_counts in enumerate(runs):
+        for pair, n in run_counts.items():
+            seen.setdefault(pair, [0] * len(runs))[i] = n
+    return {pair: counts for pair, counts in seen.items()
+            if sum(1 for n in counts if n) >= min_runs}
+
+
 def run(summary: str, truth: str, tab: str, out: str = OUTPUT_PATH) -> None:
     """Validate JAFFA calls against simulated truth and write the report."""
     for path in (summary, truth, tab):

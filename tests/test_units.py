@@ -1167,6 +1167,18 @@ def test_reference_genes_maps_hiv_and_host_names():
     assert genes == {"HIV1", "CCR5"}
 
 
+def test_load_pair_counts_reads_csv(tmp_path):
+    p = tmp_path / "pairs.csv"
+    p.write_text("gene1,gene2,reads\nHIV1,KLF15,7\nCCR5,HIV1,2\n")
+    assert hfd.load_pair_counts(str(p)) == {("HIV1", "KLF15"): 7, ("CCR5", "HIV1"): 2}
+
+
+def test_recurrent_pairs_requires_multiple_runs():
+    runs = [{("CCR5", "HIV1"): 3, ("KLF15", "HIV1"): 9},
+            {("CCR5", "HIV1"): 1, ("TNFRSF25", "HIV1"): 4}]
+    assert hfd.recurrent_pairs(runs) == {("CCR5", "HIV1"): [3, 1]}
+
+
 def test_chimera_gene_pair_counts_only_multi_gene_reads():
     segments = {"r1": {"ENST1|x|", "HIV1_gag|HIV1|"},
                 "r2": {"ENST1|x|", "HIV1_tat|HIV1|"},
