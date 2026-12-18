@@ -1,0 +1,126 @@
+# Glossary
+
+Shared vocabulary for this repository. Where a term has a project-specific
+meaning (a metric, a label convention, a file's status word), that meaning is
+stated; otherwise the entry is the standard HIV-research or statistics sense in
+which the code uses it. Terms are grouped by domain and alphabetical within a
+group.
+
+No entry here is a clinical claim.
+
+---
+
+## HIV biology and immunology
+
+| Term | Meaning |
+|---|---|
+| **ADCC** | Antibody-dependent cellular cytotoxicity: antibody-coated infected cells are killed by effector cells. In Track 2 it is the "antibody killing" intervention knob (`ab_kill`). |
+| **ART** | Antiretroviral therapy. Suppresses replication but does not eliminate the latent reservoir. |
+| **ATI** | Analytical treatment interruption: ART is paused under monitoring to measure time to viral rebound. Track 2's final phase. |
+| **bNAb** | Broadly neutralising antibody: an antibody that neutralises many HIV-1 strains, usually by targeting a conserved epitope. |
+| **bNAb-ReP** | Public repository (RedaRawi et al.) of aligned Env sequences, neutralisation labels and per-bnAb feature importance, cloned into `data/`. Label **1 means sensitive**, not resistant; the code filters direction explicitly. |
+| **CATNAP** | LANL's neutralisation database (bnAb x strain IC50 tables), fetched by `tools/fetch_catnap.py`. Track 3's real matrix is 927 bnAbs x 2354 strains. |
+| **CD4bs** | CD4-binding site of gp120; one of Track 3's epitope classes. |
+| **clade / subtype** | Phylogenetic grouping of HIV-1 (A, B, C, ...). The code often uses sequence-identity clusters as a clade proxy because NCBI headers carry no subtype. |
+| **DMS** | Deep mutational scanning: an experimental library of Env mutants scored for entry and for antibody escape, giving per-position functional effects. Track 1e-1g use BF520 and TRO.11 DMS data. |
+| **Env** | HIV envelope glycoprotein, the only target of neutralising antibodies. Translated as gp160, cleaved into gp120 (surface) and gp41 (transmembrane). |
+| **epitope / epitope class** | The antibody's binding site / its coarse category (CD4bs, V2 apex, V3 glycan, MPER, gp120-gp41 interface). |
+| **escape** | Loss of neutralisation by mutation. An "escape position" is a residue whose variation is associated with resistance. Escape is a property of a bnAb-strain pair, not of a position alone. |
+| **Fab** | Antigen-binding fragment of an antibody. Env-Fab complexes in the PDB provide the crystal-contact ground truth (Track 1c, 1e). |
+| **fusion peptide** | Hydrophobic gp41 region that inserts into the target-cell membrane; an Env vulnerability site and VRC34.01's epitope. |
+| **glycan shield / glycan hole** | The carbohydrate layer that hides Env protein surfaces, and the gaps in it that bnAbs exploit. |
+| **gp120 / gp41 / gp160** | Env's surface subunit, transmembrane subunit, and uncleaved precursor. |
+| **HxB2** | Reference HIV-1 clone whose numbering defines Env positions. All position indices in reports are 1-based HxB2 unless stated otherwise. |
+| **IC50** | Half-maximal inhibitory concentration. Lower is more potent; the neutralisation cutoff here is `THRESHOLD = 10 ug/mL`. A missing IC50 stays NaN and is never read as resistance. |
+| **immunogen** | The antigen a vaccine delivers to steer a B-cell response. |
+| **latent reservoir** | Long-lived CD4 T cells carrying transcriptionally silent integrated provirus. The barrier to cure. |
+| **LRA** | Latency-reversing agent: a drug that forces proviral expression (HDAC inhibitors, BET inhibitors, PKC agonists). The `lra` knob in Track 2. |
+| **MPER** | Membrane-proximal external region of gp41; a conserved vulnerability site and a Track 3 epitope class. |
+| **neutralisation** | Loss of viral infectivity by antibody binding. In the panel model a bnAb neutralises a strain only if its target epitope class is present. |
+| **panel** | A set of strains (Track 3) or antibodies used together. The synthetic panel is illustrative; the CATNAP matrix is real but cumulative. |
+| **PrEP** | Pre-exposure prophylaxis. Context for how high the bar for a vaccine now is; not modelled here. |
+| **provirus** | Viral DNA integrated into a host cell's genome. |
+| **qVOA** | Quantitative viral outgrowth assay: the classical, activation-based measure of the infectious reservoir. |
+| **SOSIP** | Soluble, cleavable, prefusion-stabilised Env trimer. 4NCO, a BG505 SOSIP, supplies the exposures used throughout Track 1. |
+| **solvent accessibility (SASA / relative SASA)** | Per-residue solvent-accessible surface area, and its normalisation to the maximum for that residue type. Used as the exposure feature. |
+| **strain** | A viral isolate. Strains are not independent samples: they carry subtype structure, which is why Track 1d stratifies by it. |
+| **V1/V2, V2 apex, V3 glycan** | Hypervariable Env loops and the two epitope classes centred on them. |
+
+## Cure strategies (Track 2)
+
+| Term | Meaning |
+|---|---|
+| **shock and kill** | Reactivate latent provirus with an LRA, then kill the expressing cell. |
+| **block and lock** | Permanently silence the provirus so it never reactivates (`lock`). |
+| **CRISPR excision** | Cut the provirus out of the host genome (`edit`); acts per cell, so it survives at body scale. |
+| **antibody (ADCC) killing** | Kill productively infected cells with antibody; in Track 2 calibrated illustratively to mogamulizumab in HAM/TSP. |
+
+## Statistics, modelling and machine learning
+
+| Term | Meaning |
+|---|---|
+| **AUC (rank AUC)** | P(a positive scores higher than a negative), ties counted half. 0.5 is chance; below 0.5 means anti-predictive, not "weakly positive". |
+| **base rate** | Prevalence of positives in the evaluated universe; precision is only interpretable against it. |
+| **Benjamini-Hochberg (BH)** | Step-up procedure controlling the false discovery rate; its adjusted value is the **q-value**. |
+| **bootstrap** | Resampling with replacement to get an interval for a statistic (e.g. AUC). Seeded, so intervals are reproducible. |
+| **CMH (Cochran-Mantel-Haenszel)** | Association test stratified by a nuisance variable; here stratifies by subtype so clade discrimination cannot masquerade as escape. |
+| **confidence interval** | An interval estimate. The repo reports bootstrap, Wilson, and Woolf (odds-ratio) intervals, always labelled by method. |
+| **cross-validation (LOOCV, nested CV)** | Held-out scoring. Leave-one-antibody-out is the unit here; nested CV tunes on inner folds and scores on outer folds so the score is not selected on the labels it is judged by. |
+| **ensemble (parameter-distribution ensemble)** | Many parameter draws from literature-derived priors, with every scenario run on the *same* draw so comparisons are paired. |
+| **extinction probability** | P(reservoir reaches zero) in the stochastic model. A per-mL property unless explicitly scaled to body size. |
+| **Fisher exact test** | Exact test of association in a 2x2 table; Track 1d's per-column escape test. |
+| **FDR / q-value** | Expected fraction of false discoveries among rejections; BH's output. |
+| **Gillespie SSA** | Exact stochastic simulation of chemical kinetics, with integer molecule counts and no mean-field approximation. |
+| **hypergeometric test** | Null distribution of an overlap between two fixed-size sets; used for contact enrichment and for ground-truth independence. |
+| **lognormal prior** | Right-skewed positive prior for rate constants; each parameter's source is cited in the reservoir module. |
+| **ODE** | Ordinary differential equation model: deterministic, mean-field. Track 2's four compartments `T, L, I, V`. |
+| **odds ratio (OR)** | Enrichment of positives among hits vs non-hits, with interval. |
+| **p-value** | Tail probability under the null. Reported exactly, never as "significant" alone. Min-p over variants is itself a selection and is corrected for. |
+| **permutation test** | Null built by relabelling or shuffling, recomputing the statistic each time; the +1 correction is used. |
+| **Plackett-Burman design** | Two-level screening design that estimates main effects in few runs; used to rank reservoir parameters, not to optimise them. |
+| **power** | Probability of rejecting under an assumed effect and consistency rate; the ceiling at small n (e.g. 7 antibodies) is reported honestly. |
+| **R0** | Basic reproduction number of the virus in the reservoir model. |
+| **RMSE / MAE** | Root-mean-square and mean absolute error of a coverage prediction. |
+| **sensitivity sweep** | Re-run the whole comparison with one parameter scaled (0.25x/4x) and rank-correlate against baseline. |
+| **sign test** | Exact binomial test on how many antibodies beat chance; a null with n=7 is a bounded null. |
+| **Spearman rank correlation** | Monotone association between two rankings; used for ranking stability. |
+| **Wilcoxon signed-rank** | Paired nonparametric test; here nested score vs exposure alone. |
+| **Wilson interval** | Score interval for a binomial proportion; used where a count is 0 or n. |
+
+## Formal methods and software verification
+
+| Term | Meaning |
+|---|---|
+| **TLA+** | Specification language for state machines and temporal properties (`formal/Coverage.tla`, `formal/Syscalls.tla`). |
+| **TLC** | Explicit-state model checker for TLA+, pinned by `formal/run_tlc.sh` (`TLA_VERSION`). |
+| **invariant / property** | A predicate required in every reachable state. The coverage spec checks P1-P4 over *all* antibody combinations. |
+| **P1-P4** | P1 coverage monotone in antibodies; P2 resilient coverage monotone; P3 resilient => covered; P4 resilient iff hit by >=2 distinct epitope classes. P4 justifies `durability = |Resilient| / |S|`. |
+| **AG EF** | CTL path formula: from every reachable state ("AG"), some path ("EF") reaches a goal. `formal/tla_recover.py` checks it on a TLC state dump. |
+| **wedge** | A reachable state with no remaining path to a goal; the failure a bounded run hides. The tool prints the shortest trace. |
+| **panel (TLA+ panel)** | A concrete small instance (`CoveragePanel*.tla/.cfg`) that TLC can exhaustively check. |
+| **differential test** | Cross-check two implementations of the same semantics against each other over random inputs (`tests/test_spec_consistency.py`: Python vs. the TLA+ operators transcribed by hand). |
+| **regression test** | A test named `test_regression_<description>` pinned to a bug that was actually fixed. |
+
+## Project vocabulary, labels and files
+
+| Term | Meaning |
+|---|---|
+| **Track** | One numbered research module (`Track 1` conservation, `1b-1g` its validations and models, `2` reservoir, `3` bnAb coverage, `4` trials, `5` HIV-host fusion). |
+| **shortlist** | Env positions that are cross-cluster conserved *and* antibody-accessible; the heuristic whose validation is the subject of Tracks 1c-1g. |
+| **fair universe** | The positions on which a comparison is fair: both exposure and conservation are defined (and, for contact tests, the position is resolved in the structure). Every set is restricted to it before scoring. |
+| **pooled_fisher** | Track 1d call: Fisher + BH over all strains, ignoring subtype. |
+| **cmh_subtype** | Track 1d call: CMH within subtype, with the columnwise min-p procedure. |
+| **cmh_subtype_global** | Same as `cmh_subtype`, but corrected over the whole residue-level family, because the min p over a column's variants is itself a selection. |
+| **de-noised set** | The positives that survive within-subtype testing. It is not necessarily a subset of the pooled set (the two families differ). |
+| **honest negative** | A validation that failed, kept and documented with its numbers rather than tuned away. |
+| **coverage** | Track 3: fraction of strains neutralised by at least one bnAb in a combination. |
+| **escape resilience** | Among covered strains, the fraction where losing one epitope class would not leave the strain uncovered. |
+| **durability score** | `coverage * escape_resilience`. |
+| **resistance-aware coverage** | Coverage bracketed between independent resistance (optimistic) and fully shared resistance (pessimistic worst case), given per-bnAb resistance fractions. |
+| **status vocabulary** | In `docs/RESULTS.md` / `HYPOTHESES.csv`: **proved** (a controlled test held), **negative** (tested, claim failed), **undecided / need more info** (evidence cannot separate readings), **illustrative** (model-dependent, not a measurement). |
+| **stage vocabulary** | **exploratory** (test chosen after earlier results), **confirmatory** (fixed before seeing the data), **replicated** (reproduced on independent data). Currently every experimental row is exploratory. |
+| **HYPOTHESES.csv** | The hypothesis ledger: one row per test with conclusion, notes, `kind` (experiment/literature) and `stage`; counts in README/RESULTS/UNCERTAINTY are enforced by a test. |
+| **AB_LEDGER.md** | Append-only run-level A/B verdicts for changes. |
+| **ROAD_BLOCKERS.md** | Living list of blockers (missing data, inconclusive evidence, external dependencies) with what would unblock each. |
+| **0-based vs 1-based** | Structure contacts and array indices are 0-based; HxB2 positions are 1-based. Mixing them caused a real off-by-one bug, now covered by a regression test. |
+| **outputs/** | Generated CSVs and figures only; gitignored. `data/` holds downloaded datasets, also gitignored. |

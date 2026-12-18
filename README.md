@@ -46,6 +46,7 @@ data/
   hxb2_env.fasta        # HxB2 gp160 reference
   trials_2026.csv       # curated 2026 HVTN/IAVI/ACTG pipeline trials
 docs/
+  glossary.md           # shared vocabulary: HIV, statistics, TLA+, project labels
   research_brief.md     # literature synthesis: state of the field + open problems
   VALIDATION_LOG.md     # before/after evidence for statistical changes
   bug_classes.md        # recurring pipeline/statistics bug patterns
