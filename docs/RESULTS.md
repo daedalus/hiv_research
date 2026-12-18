@@ -12,8 +12,8 @@ readings), **illustrative** (model-dependent, not a measurement).
 Multiplicity caveat: the hypotheses were tested sequentially, each conditioned
 on the previous outcome, with no family-wise or FDR control across the ledger.
 "Proved" means a controlled test held, not a corrected discovery; the chance
-that some claim reached p < 0.05 across the 88 experimental hypotheses
-(116 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
+that some claim reached p < 0.05 across the 89 experimental hypotheses
+(117 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
 (`kind=literature`) are lookups, not tests run here.
 
 Evidence stage (`stage` column): **exploratory** = the test was chosen after
@@ -170,5 +170,6 @@ make tlc         # Track 3 invariants (needs java)
 | 3 | Exact minimum covers (hitting sets, capped at 3): no 2-bnAb cocktail covers the working panel; exactly 940 triples do (350 x 253), 1,076 on the 2020 release (197 x 246, 376 shared by name); the durability winners are not coverage-optimal | exact computation; the panel is a measurement-filtered subset |
 | 3 | Cocktail line closed: no external labelled neutralisation panel in the repo (bNAb-ReP labels only VRC01/VRC34.01; 10E8 absent; CATNAP curates the published panels) | blocked (blocker 20) |
 | 4 | Trial portfolio gaps: 35 trials, 10 targets x 3 types, 17 empty cells vs 16.7 +/- 0.8 expected under fixed marginals (p 0.839); the skew (30 preventive, CD4BS 16/35) explains the gaps | descriptive, no target x type bias detected |
+| 1 | Subtype-stratified Env conservation (blocker 13 unblock path): GenBank subtype metadata for 1,000 Env records (521 labelled; B 266, C 173, CRF07_BC 50, CRF02 15); equal-group vs pooled map Spearman 0.950 vs a permuted-label null 0.982 +/- 0.006 (p < 0.005); largest shifts at gp41 798, V3 310, gp120 500, gp41 583, CD4bs 408 | proved - the unstratified map is composition-biased |
 | 3 | CATNAP cross-release concordance: 52,906 shared measured pairs, 89.4% identical, Spearman 0.999, 0.23% flip the 10 ug/mL threshold; cocktail call differences 38 (k=2) / 25 (k=3) of 1,189 shared strains are almost all from newly added measurements, not contradictory values | release noise bounded; releases value-consistent |
 | 1b | Untargeted-patch atlas (conserved, exposed, glycan-accessible, outside all bnAb footprints): 15 candidates in 10 mostly-singleton patches; footprint permutation p 0.86 (best score) / 0.90 (count) - no enrichment beyond a random footprint. Positive control AUC 0.563 | negative |
