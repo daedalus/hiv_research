@@ -12,8 +12,8 @@ readings), **illustrative** (model-dependent, not a measurement).
 Multiplicity caveat: the hypotheses were tested sequentially, each conditioned
 on the previous outcome, with no family-wise or FDR control across the ledger.
 "Proved" means a controlled test held, not a corrected discovery; the chance
-that some claim reached p < 0.05 across the 96 experimental hypotheses
-(124 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
+that some claim reached p < 0.05 across the 99 experimental hypotheses
+(127 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
 (`kind=literature`) are lookups, not tests run here.
 
 Evidence stage (`stage` column): **exploratory** = the test was chosen after
@@ -120,8 +120,10 @@ What this does **not** show:
 - Not a clinical claim: the parameters are literature-scale, not a patient fit,
   so the absolute years are illustrative.
 - The exact probability is for the linearised process (T fixed) and uses the
-  ODE reservoir mean as the initial count; the SSA's lognormal placeholder is
-  not resolved.
+  ODE reservoir mean as the initial count. Under the SSA's lognormal initial
+  reservoir the body-scale exponents are not the mean-based ones (ART
+  -10001 dex vs -29.25): they are prior-dependent bounds, method-dependent at
+  the 1-3 dex level for the extreme cases, not measurements (HYPOTHESES row).
 - It does not say which intervention will work in people.
 
 Prediction check against ATI studies: the exact quantity is P(reservoir
