@@ -6,6 +6,10 @@ Living task list for the hiv_research project. Update on every work session.
 - (none)
 
 ## Queued
+- [ ] Visna-maedi follow-ups H9/H10 (`docs/visna_maedi_facts.md`): map
+      VMV ORFs onto HIV genome coordinates to settle Tat-vs-Vpr, and test
+      whether Env mannosylation sites are conserved by MR-entry constraint
+      rather than immune evasion.
 - [ ] Deeper real data: the full SRP184507 study (71 samples) or a productively
       infected sample; SRR8545439 alone is too shallow for HIV-host junctions.
 - [ ] Obtain real HIV-infected cell or patient RNA-seq (public GEO/ArrayExpress or
@@ -25,6 +29,12 @@ Living task list for the hiv_research project. Update on every work session.
       (library primitives today; no track needs them yet).
 
 ## Done
+- [x] **Visna-maedi facts doc and sequences (2026-12-18).**
+      `docs/visna_maedi_facts.md`: the Wikipedia article (oldid 1383267995)
+      cross-referenced with Larruskain & Jugo 2013 and Crespo 2011, plus
+      8 literature hypotheses in `HYPOTHESES.csv`. `tools/fetch_vmv_sequences.py`
+      fetched all 487 NCBI nuccore records for taxid 11741 (432,483 nt;
+      14 complete genomes; RefSeq NC_001452.1) into gitignored `data/vmv/`.
 - [x] **Real CATNAP neutralisation data (2026-12-18).** `tools/fetch_catnap.py`
       downloads the CATNAP assay/antibody/virus tables (live LANL first; the
       site is under maintenance, so pinned Wayback snapshots from 2024-05/09

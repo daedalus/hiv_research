@@ -13,7 +13,7 @@ Multiplicity caveat: the hypotheses were tested sequentially, each conditioned
 on the previous outcome, with no family-wise or FDR control across the ledger.
 "Proved" means a controlled test held, not a corrected discovery; the chance
 that some claim reached p < 0.05 across the 42 experimental hypotheses
-(62 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
+(70 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
 (`kind=literature`) are lookups, not tests run here.
 
 Evidence stage (`stage` column): **exploratory** = the test was chosen after
