@@ -12,9 +12,17 @@ readings), **illustrative** (model-dependent, not a measurement).
 Multiplicity caveat: the hypotheses were tested sequentially, each conditioned
 on the previous outcome, with no family-wise or FDR control across the ledger.
 "Proved" means a controlled test held, not a corrected discovery; the chance
-that some claim reached p < 0.05 across the 36 sequential experimental tries
-(58 ledger rows) is not controlled. Literature
-rows in `HYPOTHESES.csv` (`kind=literature`) are lookups, not tests run here.
+that some claim reached p < 0.05 across the 42 experimental hypotheses
+(62 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
+(`kind=literature`) are lookups, not tests run here.
+
+Evidence stage (`stage` column): **exploratory** = the test was chosen after
+earlier results; **confirmatory** = the test and analysis were fixed before
+the data were seen; **replicated** = the finding was reproduced on independent
+data. Every experimental row is currently exploratory; none is confirmatory
+(no pre-registration) or replicated (no independent replication). "Proved" in
+the table below is therefore a strong exploratory result at most: the status
+vocabulary does not override the stage.
 
 ## Track 1d - clade-aware escape calling (2026-12-17)
 

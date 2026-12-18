@@ -102,7 +102,9 @@ def rhs(t, y, P: Params):
     inf_eff = (1.0 - P.art) * P.k * T * V          # ART blocks new infection
     react = (1.0 - P.lock) * (P.r + P.lra) * L     # reactivation (block-and-lock reduces)
     killI = P.deltaI + P.kill_boost + P.ab_kill
-    dT = P.lam - P.dT * T - P.k * T * V
+    # ART must block the infection loss of target cells too: using the raw
+    # k*T*V here would deplete CD4 at the untreated rate under 99.5% ART.
+    dT = P.lam - P.dT * T - inf_eff
     dL = P.alpha * inf_eff - P.deltaL * L - react - P.edit * L
     dI = (1.0 - P.alpha) * inf_eff + react - killI * infected - P.edit * infected
     dV = P.p * infected - P.c * V

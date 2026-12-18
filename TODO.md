@@ -23,6 +23,21 @@ Living task list for the hiv_research project. Update on every work session.
       (library primitives today; no track needs them yet).
 
 ## Done
+- [x] **External review fixes (2026-12-18).** Track 2: `dT` now uses the
+      ART-blocked infection term (`inf_eff`); regression test
+      `test_regression_art_blocks_target_cell_depletion`. Documented reservoir
+      numbers are unchanged after a full re-run (L is decoupled under ART).
+      Track 3: `load_matrix` keeps unmeasured IC50s as NaN (`NA` round-trips),
+      a missing cell never vetoes another bnAb's neutralisation, and
+      `breadth()` averages over measured strains; a real matrix is still
+      blocker 2. Track 5: `match_pairs` is a maximum bipartite matching
+      (regression test), and `truth_pairs` raises on transcripts missing from
+      the annotation instead of silently dropping them. CI: a separate
+      `formal` job runs `formal/run_tlc.sh` (TLC 1.8.0, Temurin 17). Ledger:
+      new `stage` column (exploratory/confirmatory/replicated/na); every
+      experiment row is exploratory, none confirmatory or replicated. Counts
+      reconciled to 42 experimental / 62 ledger rows in README, RESULTS and
+      UNCERTAINTY, guarded by `test_documented_counts_match_ledger`.
 - [x] **Prior-work / novelty check (2026-12-18).** Headline claims of every
       track searched against the literature; assessment in
       `docs/PRIOR_WORK.md`. No wholly novel biological result; methodological

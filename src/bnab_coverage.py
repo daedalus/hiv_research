@@ -42,6 +42,9 @@ CLASSES = ["CD4bs", "V2 apex", "V3 glycan", "MPER", "gp120-gp41 interface"]
 # probability a strain carries an intact epitope for each class
 PREVALENCE = dict(zip(CLASSES, [0.70, 0.50, 0.62, 0.28, 0.42]))
 THRESHOLD = 10.0  # ug/mL, neutralisation cutoff
+# Cell values meaning "not measured". They stay NaN: a missing IC50 is
+# unknown, never resistance, and must not be filled with a large number.
+MISSING_TOKENS = frozenset({"", "NA", "N/A", "NaN", "nan", "."})
 
 
 @dataclass
@@ -52,8 +55,18 @@ class Panel:
     ic50: np.ndarray          # shape (n_bnabs, n_strains)
     strain_epitopes: np.ndarray  # shape (n_strains, n_classes) bool
 
+    def measured(self) -> np.ndarray:
+        """Boolean mask of the IC50 cells that were actually measured."""
+        return np.isfinite(self.ic50)
+
     def suppressed(self, ab_idx, thresh=THRESHOLD):
+        # missing values compare False: they are not evidence of sensitivity
         return self.ic50[ab_idx] < thresh
+
+    def breadth(self, ab_idx, thresh=THRESHOLD) -> float:
+        """Fraction of measured strains neutralised (NaN if none measured)."""
+        m = self.measured()[ab_idx]
+        return float((self.ic50[ab_idx][m] < thresh).mean()) if m.any() else float("nan")
 
 
 def synth_panel(seed: int = 7, n_strains: int = 200) -> Panel:
@@ -80,11 +93,21 @@ def synth_panel(seed: int = 7, n_strains: int = 200) -> Panel:
     return Panel(bnabs, classes, strains, np.array(rows), strain_ep)
 
 
+def _fmt_ic50(value: float) -> str:
+    """Write a missing IC50 as NA so a round trip keeps it missing."""
+    return "NA" if not np.isfinite(value) else f"{value:.3f}"
+
+
+def _parse_ic50(token: str) -> float:
+    token = token.strip()
+    return np.nan if token in MISSING_TOKENS else float(token)
+
+
 def save_matrix(panel: Panel, path: str) -> None:
     with open(path, "w") as fh:
         fh.write("bnab,class," + ",".join(panel.strains) + "\n")
         for i, (ab, cl) in enumerate(zip(panel.bnabs, panel.classes)):
-            fh.write(f"{ab},{cl}," + ",".join(f"{v:.3f}" for v in panel.ic50[i]) + "\n")
+            fh.write(f"{ab},{cl}," + ",".join(_fmt_ic50(v) for v in panel.ic50[i]) + "\n")
 
 
 def load_matrix(path: str) -> Panel:
@@ -96,10 +119,14 @@ def load_matrix(path: str) -> Panel:
     strains = header[2:]
     bnabs, classes, vals = [], [], []
     for r in rows[1:]:
+        if len(r) - 2 != len(strains):
+            raise ValueError(
+                f"{r[0]}: {len(r) - 2} IC50 values for {len(strains)} strains")
         bnabs.append(r[0])
         classes.append(r[1])
-        vals.append([float(x) for x in r[2:]])
-    # epitopes unknown for external data; approximate from susceptibility
+        vals.append([_parse_ic50(x) for x in r[2:]])
+    # epitopes unknown for external data; the matrix may carry NaNs for
+    # unmeasured bnAb-strain pairs, which stay NaN
     ic50 = np.array(vals)
     return Panel(bnabs, classes, strains, ic50, np.zeros((len(strains), len(CLASSES)), bool))
 
@@ -109,9 +136,13 @@ def evaluate_combo(panel: Panel, combo, thresh=THRESHOLD) -> dict:
     if not combo:
         # matches the TLA+ spec: Hit({}) = {}, Resilient({}) = {}
         return {"combo": "", "k": 0, "coverage": 0.0, "covered": 0,
-                "escape_resilience": 1.0, "durability_score": 0.0}
+                "escape_resilience": 1.0, "durability_score": 0.0,
+                "missing_measurements": 0}
     ic = panel.ic50[combo]                 # (k, n_strains)
-    best = ic.min(axis=0)                  # per-strain best potency
+    measured = np.isfinite(ic)
+    # a missing IC50 is unknown, not resistant: it must not veto a strain that
+    # another bnAb in the combo does neutralise (nanmin would, by propagating)
+    best = np.where(measured, ic, np.inf).min(axis=0)
     covered = best < thresh
     n_cov = int(covered.sum())
     n = len(panel.strains)
@@ -133,6 +164,7 @@ def evaluate_combo(panel: Panel, combo, thresh=THRESHOLD) -> dict:
         "covered": n_cov,
         "escape_resilience": resilience,
         "durability_score": (n_cov / n) * resilience,
+        "missing_measurements": int((~measured).sum()),
     }
 
 
@@ -171,6 +203,7 @@ def resistance_bounds(panel: Panel, combo, resistance, weights=None,
     if not combo:
         return out
 
+    # NaN compares False: a missing measurement is neither a hit nor a failure
     hit = panel.ic50[combo] < thresh           # (k, n_strains)
     frac = np.where(hit, f[combo, None], 1.0)  # non-neutralisers never fail
     wsum = w.sum()
@@ -197,7 +230,7 @@ def plot(panel: Panel, path: str) -> None:
 
     fig, axes = plt.subplots(1, 2, figsize=(13, 4.5))
     # breadth per bnAb grouped by class
-    breadth = [panel.suppressed(i).mean() for i in range(len(panel.bnabs))]
+    breadth = [panel.breadth(i) for i in range(len(panel.bnabs))]
     colors = {c: plt.cm.tab10(i) for i, c in enumerate(CLASSES)}
     xs = np.arange(len(panel.bnabs))
     axes[0].bar(xs, breadth, color=[colors[c] for c in panel.classes])

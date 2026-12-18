@@ -12,3 +12,15 @@ jobs:
           python-version: "3.13"
       - run: pip install -r requirements.txt
       - run: python -m pytest -q
+
+  formal:
+    # TLC is the only checker of the TLA+ invariants P1-P4; the Python
+    # differential test transcribes the spec but does not explore the state space.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: formal/run_tlc.sh

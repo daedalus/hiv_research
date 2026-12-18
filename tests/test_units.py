@@ -64,6 +64,20 @@ def test_integrate_is_finite():
     assert Y.shape[0] == 4
 
 
+def test_regression_art_blocks_target_cell_depletion():
+    # ART must suppress the infection loss of target cells, not only the
+    # infection terms of L and I: 99.5% suppression left dT at its untreated
+    # value in the old code. Exact check on the derivative, so it fails on any
+    # regression to k*T*V in dT.
+    y = [1.0e6, 0.0, 0.0, 1.0e5]
+    P = rm.Params()
+    untreated = rm.rhs(0.0, y, P)[0]
+    treated = rm.rhs(0.0, y, rm.Params(art=rm.ART_BLOCK))[0]
+    assert treated > untreated
+    assert treated - untreated == pytest.approx(
+        rm.ART_BLOCK * P.k * y[0] * y[3])
+
+
 def test_scenario_keys_and_monotone_reservoir():
     sc = rm.Scenario("x", "y", {"edit": 0.02})
     r = rm.run_scenario(sc)
@@ -283,6 +297,42 @@ def test_synth_panel_shape_and_determinism():
     b = bc.synth_panel(seed=1, n_strains=20)
     assert a.ic50.shape == (20, 20)
     assert np.allclose(a.ic50, b.ic50)
+
+
+def test_regression_missing_ic50_is_not_resistance(tmp_path):
+    # Unmeasured cells must stay missing: filling them with a big IC50 would
+    # read as resistance and shrink coverage.
+    path = tmp_path / "matrix.csv"
+    path.write_text("bnab,class,s0,s1\n"
+                    "A1,X,0.1,NA\n"
+                    "A2,X,,50\n")
+    panel = bc.load_matrix(str(path))
+    assert panel.ic50[0, 0] == pytest.approx(0.1)
+    assert np.isnan(panel.ic50[0, 1])
+    assert np.isnan(panel.ic50[1, 0])
+    out = bc.evaluate_combo(panel, (0, 1))
+    assert out["covered"] == 1              # s0 via A1, s1 not held by A2
+    assert out["missing_measurements"] == 2
+    # a missing cell alone can never become a neutralisation
+    assert bc.evaluate_combo(panel, (1,))["covered"] == 0
+
+
+def test_save_load_roundtrip_keeps_missing(tmp_path):
+    ic50 = np.array([[0.1, np.nan], [np.nan, 50.0]])
+    panel = bc.Panel(["A1", "A2"], ["X", "Y"], ["s0", "s1"], ic50,
+                     np.zeros((2, len(bc.CLASSES)), bool))
+    path = tmp_path / "m.csv"
+    bc.save_matrix(panel, str(path))
+    back = bc.load_matrix(str(path))
+    assert back.strains == panel.strains
+    assert np.allclose(back.ic50, ic50, equal_nan=True)
+
+
+def test_load_matrix_rejects_ragged_rows(tmp_path):
+    path = tmp_path / "bad.csv"
+    path.write_text("bnab,class,s0,s1\nA1,X,0.1\n")
+    with pytest.raises(ValueError):
+        bc.load_matrix(str(path))
 
 
 # ---------------------------------------------------------------- Track 1b
@@ -774,10 +824,19 @@ def test_validate_empty_control_has_no_sensitivity():
 
 def test_truth_pairs_uses_transcript_to_gene_map():
     truth = [{"host_transcript": "ENST1", "hiv_transcript": "HIV1_gag",
+              "fragments": "3"}]
+    assert hfd.truth_pairs(truth, {"ENST1": "CCR5"}) == {("CCR5", "HIV1")}
+
+
+def test_truth_pairs_rejects_unmapped_transcript():
+    # An annotation miss must fail loudly: silently dropping the row shrinks
+    # the truth set and inflates sensitivity.
+    truth = [{"host_transcript": "ENST1", "hiv_transcript": "HIV1_gag",
               "fragments": "3"},
              {"host_transcript": "ENST_UNKNOWN", "hiv_transcript": "HIV1_env",
               "fragments": "1"}]
-    assert hfd.truth_pairs(truth, {"ENST1": "CCR5"}) == {("CCR5", "HIV1")}
+    with pytest.raises(ValueError, match="ENST_UNKNOWN"):
+        hfd.truth_pairs(truth, {"ENST1": "CCR5"})
 
 
 def test_transcript_genes_reads_tab(tmp_path):
@@ -803,6 +862,16 @@ def test_match_pairs_locus_level_counts_antisense_as_tp():
     loci = {"CCR5": ("chr3", 100, 200), "CCR5AS": ("chr3", 150, 250),
             "HIV1": ("chrHIV", 0, 9000)}
     assert hfd.match_pairs({("CCR5AS", "HIV1")}, {("CCR5", "HIV1")}, loci) == (1, 0, 0)
+
+
+def test_regression_match_pairs_is_maximum_not_greedy():
+    # (A,Y) matches both calls, (X,B1) only the first. Greedy spends the
+    # first call on (A,Y) and strands (X,B1) -> tp 1; the maximum is 2.
+    loci = {"A": ("chr1", 5, 15), "X": ("chr1", 0, 10), "Z": ("chr1", 12, 22),
+            "Y": ("chr2", 5, 15), "B1": ("chr2", 0, 10), "B2": ("chr2", 12, 22)}
+    expected = {("A", "Y"), ("X", "B1")}
+    called = {("X", "B1"), ("Z", "B2")}
+    assert hfd.match_pairs(called, expected, loci) == (2, 0, 0)
 
 
 def test_gene_loci_merges_transcripts(tmp_path):

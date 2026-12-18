@@ -88,14 +88,19 @@ def called_pairs(rows: list[dict[str, str]]) -> set[tuple[str, str]]:
 
 
 def truth_pairs(truth: list[dict[str, str]], tx_to_gene: dict[str, str]) -> set[tuple[str, str]]:
-    """Gene pairs implied by the simulated fusion events."""
-    pairs = set()
-    for row in truth:
-        host = tx_to_gene.get(row["host_transcript"])
-        if host is None:
-            continue
-        pairs.add(normalize_pair(host, row["hiv_transcript"].split("_")[0]))
-    return pairs
+    """Gene pairs implied by the simulated fusion events.
+
+    An unmapped host transcript is an annotation error, not a fusion to skip:
+    silently dropping it would shrink the truth set and inflate sensitivity.
+    """
+    unknown = sorted({row["host_transcript"] for row in truth
+                      if row["host_transcript"] not in tx_to_gene})
+    if unknown:
+        raise ValueError(
+            f"truth transcripts missing from the annotation: {unknown}")
+    return {normalize_pair(tx_to_gene[row["host_transcript"]],
+                           row["hiv_transcript"].split("_")[0])
+            for row in truth}
 
 
 def gene_loci(tab_path: str) -> dict[str, tuple[str, int, int]]:
@@ -143,16 +148,31 @@ def _pair_matches(expected: tuple[str, str], call: tuple[str, str],
 
 def match_pairs(called: set[tuple[str, str]], expected: set[tuple[str, str]],
                 loci: dict[str, tuple[str, int, int]]) -> tuple[int, int, int]:
-    """Locus-level (tp, fp, fn): each expected pair consumes one matching call."""
-    remaining = set(called)
-    tp = 0
-    for exp in sorted(expected):
-        for call in sorted(remaining):
-            if _pair_matches(exp, call, loci):
-                tp += 1
-                remaining.discard(call)
-                break
-    return tp, len(remaining), len(expected) - tp
+    """Locus-level (tp, fp, fn) under a maximum bipartite matching.
+
+    Greedy assignment can be suboptimal when two expected pairs overlap the
+    same call: taking it for the first expected pair may strand the second
+    with no alternative, under-counting true positives and sensitivity.
+    Kuhn's augmenting-path algorithm finds the maximum matching instead.
+    """
+    calls = sorted(called)
+    exp_rows = sorted(expected)
+    adj = [[j for j, call in enumerate(calls) if _pair_matches(exp, call, loci)]
+           for exp in exp_rows]
+    call_to_exp = [-1] * len(calls)
+
+    def augment(e: int, seen: list[bool]) -> bool:
+        for j in adj[e]:
+            if seen[j]:
+                continue
+            seen[j] = True
+            if call_to_exp[j] == -1 or augment(call_to_exp[j], seen):
+                call_to_exp[j] = e
+                return True
+        return False
+
+    tp = sum(1 for e in range(len(exp_rows)) if augment(e, [False] * len(calls)))
+    return tp, len(calls) - tp, len(exp_rows) - tp
 
 
 def parse_sam_segments(path: str) -> dict[str, set[str]]:

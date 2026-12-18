@@ -87,6 +87,7 @@ python -m src.main bnab_coverage
 python -m src.main trial_pipeline
 python -m src.main hiv_fusion_detect --summary <summary> --truth <truth.csv> --tab <annotation.tab>
 pytest -q                                 # or: make test (CI runs the same)
+formal/run_tlc.sh                         # TLA+ model check (CI runs it too; needs java)
 ```
 
 ## What each track actually does
@@ -241,7 +242,8 @@ Robustness layers on the same model:
 classes and antibodies neutralise only if their target is present. Ranks bnAb
 combinations by coverage and by escape resilience (whether a covered strain is
 held by more than one epitope class). It accepts a real neutralisation matrix
-from CSV. Diversity across epitope classes wins, as the field expects.
+from CSV; unmeasured IC50 cells are kept missing (NaN) and are never read as
+resistance. Diversity across epitope classes wins, as the field expects.
 `resistance_bounds()` adds resistance-aware coverage: given the fraction of
 circulating strains resistant to each bnAb (e.g. CAPRISA 012C), it brackets
 expected coverage between independent resistance (optimistic) and fully shared
@@ -327,11 +329,12 @@ model-checks its invariants with TLC.
   transmission-cluster metadata, so subtype balance and repeated sampling
   cannot be controlled here; LANL-style curated data would be needed.
 - `HYPOTHESES.csv` mixes experimental rows with literature lookups (the `kind`
-  column). Literature conclusions are as reported by their sources, not tested
-  in this repo, and the ledger is exploratory: 36 sequential experimental
-  hypotheses (58 rows; the rest are literature lookups) with no family-wise
-  control, so "proved" means a controlled test holds, not a corrected
-  discovery.
+  column) and records the evidence stage of each test (the `stage` column:
+  exploratory, confirmatory, replicated). Literature conclusions are as
+  reported by their sources, not tested in this repo, and the ledger is
+  exploratory: 42 experimental hypotheses (62 ledger rows; the rest are
+  literature lookups) with no family-wise control, so "proved" means a
+  controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they
   show the HIV-aware reference works, not that viral-host fusions are common in
   infected cells. The JAFFA install lives outside the repo; its `aligns` flag
