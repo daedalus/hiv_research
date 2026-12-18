@@ -203,6 +203,22 @@ def bootstrap_ci(values, n_boot: int = 2000, seed: int = 0) -> tuple[float, floa
     return (float(np.quantile(means, 0.025)), float(np.quantile(means, 0.975)))
 
 
+def wilson_ci(successes: float, n: float, z: float = 1.96) -> tuple[float, float]:
+    """Wilson score interval for a binomial proportion.
+
+    Unlike the normal approximation it stays inside [0, 1] and keeps a
+    non-zero width at 0/n and n/n, which is exactly where the stochastic
+    cure probabilities sit.
+    """
+    if n <= 0:
+        return (float("nan"), float("nan"))
+    ph = successes / n
+    denom = 1.0 + z * z / n
+    centre = (ph + z * z / (2.0 * n)) / denom
+    half = z * math.sqrt(ph * (1.0 - ph) / n + z * z / (4.0 * n * n)) / denom
+    return (max(0.0, centre - half), min(1.0, centre + half))
+
+
 # ---------------------------------------- Dirichlet-Multinomial concentration
 # Shift x up to this before the asymptotic series (error < 1e-15 beyond it).
 _DIGAMMA_ASYMPTOTIC_MIN = 10.0

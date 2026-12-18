@@ -6,8 +6,9 @@ Living task list for the hiv_research project. Update on every work session.
 - (none)
 
 ## Queued
-- [ ] Calibrate the Track 2 ATI phase: stochastic seeding and immune control,
-      then re-compare against the ATI datasets. At realistic R0 the ensemble
+- [ ] Calibrate the Track 2 ATI phase: add immune control, then re-compare
+      against the ATI datasets. The whole-body stochastic ATI fixes the
+      fractional-cell artifact, but at realistic R0 the ensemble still
       rebounds in 2.4-3.7 d (median) where trials see 16-32 d.
 - [ ] Patient-derived reservoir size distribution for Track 2 (IUPM/IPDA
       measurements) to replace the lognormal placeholder around the ODE mean.
@@ -53,8 +54,22 @@ Living task list for the hiv_research project. Update on every work session.
       class-pair matrix predicts pair redundancy (Spearman 0.43) and cuts
       triple-coverage MAE 0.0224 -> 0.0169 vs breadth alone (2020: 0.0263 ->
       0.0200; inclusion-exclusion 0.0514 and shuffled labels 0.0185 do not
-      help). Tests: `tests/test_bnab_real_panel.py`; HYPOTHESES.csv (CATNAP
-      entries); counts updated.
+      help). Held-out bnAbs: pair RMSE improves in both releases (0.0261 ->
+      0.0208; 0.0357 -> 0.0276, rho 0.44/0.25) but the triple correction is not
+      robust (2024 shuffled 0.0162 vs class 0.0165). On the 2025-04 snapshot
+      (89 new bnAbs, 13,401 new pairs), the 2024 class means score 3,036 unseen
+      pairs with RMSE 0.0280 -> 0.0247 and rho 0.35 but MAE 0.0152 -> 0.0156.
+      Tests: `tests/test_bnab_real_panel.py`; HYPOTHESES.csv (CATNAP entries);
+      counts updated.
+- [x] **Track 2: whole-body stochastic ATI (2026-12-18).** The deterministic
+      ATI is per mL and rebounds from fractional cells (CRISPR: ~0.03 cells
+      per body). A whole-body stochastic ATI (explicit virions early,
+      cell-level tail, deterministic finish at I = 50) reproduces the
+      deterministic times for macroscopic reservoirs (118 vs 111 d ART, 200
+      vs 197 S&K, 104 vs 94 B&L) but not for deep cure: CRISPR 0/100 rebounds
+      (P(extinct) 1.00) vs 451 d deterministic; combination 1/100. The split
+      survives r x0.1-10 and 1000-10000 mL. HYPOTHESES row appended
+      (50 experimental / 78 ledger rows).
 - [x] **Track 2: explicit-virion SSA, parameter ensemble, ATI comparison
       (2026-12-18).**
       ATI now keeps each scenario's parameters (`ati_params`; regression test

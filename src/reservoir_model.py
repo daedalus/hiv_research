@@ -27,10 +27,14 @@ Outputs:
     outputs/reservoir_screening.csv, outputs/reservoir_ensemble.csv,
     outputs/reservoir_ensemble_params.csv,
     outputs/reservoir_ensemble_summary.csv,
-    outputs/reservoir_ati_comparison.csv, outputs/reservoir_extinction.csv,
+    outputs/reservoir_ati_comparison.csv,
+    outputs/reservoir_ati_stochastic.csv,
+    outputs/reservoir_ati_stochastic_sensitivity.csv,
+    outputs/reservoir_extinction.csv,
     outputs/reservoir_extinction_scale.csv, outputs/reservoir_mechanism.csv,
     outputs/reservoir_model.png, outputs/reservoir_sensitivity.png,
-    outputs/reservoir_ensemble.png, outputs/reservoir_extinction.png
+    outputs/reservoir_ensemble.png, outputs/reservoir_extinction.png,
+    outputs/reservoir_ati_stochastic.png
 """
 from __future__ import annotations
 
@@ -543,6 +547,56 @@ def extinction_upper_bound(P: Params, latent: float, infected: float,
     return float(p_l ** latent * p_i ** infected)
 
 
+def _cell_virion_event(rng, P: Params, T: float, latent: int, infected: int,
+                       virus: int):
+    """One exact event of the (L, I, V) process with T deterministic.
+
+    Returns (T, L, I, V, dt) after the event, or None when nothing can happen.
+    T is advanced over dt exactly for the current V:
+    dT = lam - (dT + (1-art) k V) T.
+    """
+    a = P.dT + (1.0 - P.art) * P.k * virus
+    T_ss = P.lam / a
+    rates = (
+        (1.0 - P.art) * P.k * T * virus,                  # V + T -> L or I
+        (P.deltaL + P.edit) * latent,                     # L -> dead
+        (1.0 - P.lock) * (P.r + P.lra) * latent,          # L -> I
+        (P.deltaI + P.kill_boost + P.edit + P.ab_kill) * infected,  # I -> dead
+        P.p * infected,                                  # I -> V
+        P.c * virus,                                     # V -> cleared
+    )
+    total = sum(rates)
+    if total <= 0.0:
+        return None                                          # nothing can happen
+    dt = rng.exponential(1.0 / total)
+    T = T_ss + (T - T_ss) * math.exp(-a * dt)
+    u = rng.random() * total
+    cum = 0.0
+    event = len(rates) - 1
+    for j, rate in enumerate(rates):
+        cum += rate
+        if u <= cum:
+            event = j
+            break
+    if event == 0:
+        if rng.random() < P.alpha:
+            latent += 1
+        else:
+            infected += 1
+    elif event == 1:
+        latent -= 1
+    elif event == 2:
+        latent -= 1
+        infected += 1
+    elif event == 3:
+        infected -= 1
+    elif event == 4:
+        virus += 1
+    else:
+        virus -= 1
+    return T, latent, infected, virus, dt
+
+
 def _simulate_one(rng, P: Params, T: float, latent: int, infected: int,
                   virus: int, days: float) -> tuple[float, int, int, int]:
     """SSA for one replicate; returns (time, L, I, V) at horizon/absorption.
@@ -555,50 +609,15 @@ def _simulate_one(rng, P: Params, T: float, latent: int, infected: int,
     """
     t = 0.0
     while t < days and (latent or infected or virus):
-        # T between events: dT = lam - (dT + (1-art) k V) T, exactly solved.
-        a = P.dT + (1.0 - P.art) * P.k * virus
-        T_ss = P.lam / a
-        rates = (
-            (1.0 - P.art) * P.k * T * virus,                  # V + T -> L or I
-            (P.deltaL + P.edit) * latent,                     # L -> dead
-            (1.0 - P.lock) * (P.r + P.lra) * latent,          # L -> I
-            (P.deltaI + P.kill_boost + P.edit + P.ab_kill) * infected,  # I -> dead
-            P.p * infected,                                  # I -> V
-            P.c * virus,                                     # V -> cleared
-        )
-        total = sum(rates)
-        if total <= 0.0:
-            break                                            # nothing can happen
-        dt = rng.exponential(1.0 / total)
+        step = _cell_virion_event(rng, P, T, latent, infected, virus)
+        if step is None:
+            break
+        T2, latent2, infected2, virus2, dt = step
         if t + dt >= days:
             t = days
             break
         t += dt
-        T = T_ss + (T - T_ss) * math.exp(-a * dt)
-        u = rng.random() * total
-        cum = 0.0
-        event = len(rates) - 1
-        for j, rate in enumerate(rates):
-            cum += rate
-            if u <= cum:
-                event = j
-                break
-        if event == 0:
-            if rng.random() < P.alpha:
-                latent += 1
-            else:
-                infected += 1
-        elif event == 1:
-            latent -= 1
-        elif event == 2:
-            latent -= 1
-            infected += 1
-        elif event == 3:
-            infected -= 1
-        elif event == 4:
-            virus += 1
-        else:
-            virus -= 1
+        T, latent, infected, virus = T2, latent2, infected2, virus2
     return t, latent, infected, virus
 
 
@@ -705,6 +724,211 @@ def extinction_scale_table(scales=EXTINCTION_SCALES,
     return rows
 
 
+# ------------------------------------------- stochastic ATI layer
+# The deterministic ATI is scale-free: being per mL, it rebounds from a
+# fractional reservoir (CRISPR leaves ~0.03 of a cell in a body) and its
+# rebound time does not depend on how many cells a patient actually has.
+# Rebound is a count question, so this layer simulates ATI from the
+# whole-body reservoir: explicit virions while the infected-cell count is
+# small, then a cell-level tail with V in quasi-steady state once V
+# fluctuations are small. The tail is validated against the full process.
+
+ATI_THRESHOLD = 1.0e3     # copies/mL: the rebound definition used throughout
+ATI_SWITCH_I = 5          # infected cells at which the cell-level tail starts
+# Above this many infected cells the takeoff is certain (the extinction
+# probability of a supercritical chain is q**I with q < 1), so the tail
+# finishes with the ODE instead of simulating to the viral-load threshold.
+ATI_COMMIT_I = 50
+ATI_REPS = 100
+ATI_SEED = EXTINCTION_SEED
+
+
+def _ati_tail(rng, P: Params, T: float, latent: int, infected: int,
+              days_left: float, threshold: float,
+              volume: float) -> tuple[float, str]:
+    """Cell-level SSA tail (V quasi-steady): returns (time, outcome).
+
+    outcome is "rebound" when the QSS viral load crosses ``threshold``
+    copies/mL, "extinct" when L = I = 0, else "horizon". Counts are whole-body;
+    the deterministic finish converts them to per-mL equivalents, where the
+    ODE's units are consistent.
+    """
+    t = 0.0
+    beta0 = (1.0 - P.art) * P.k * (P.p / P.c)
+    i_threshold = P.c * threshold * volume / P.p
+    while t < days_left and (latent or infected):
+        if infected >= i_threshold:
+            return t, "rebound"
+        if infected >= ATI_COMMIT_I:
+            # committed takeoff: deterministic finish from the per-mL state
+            y0 = [T, latent / volume, infected / volume,
+                  P.p * infected / (P.c * volume)]
+            tt, Y = integrate(y0, P, t, t + days_left, n=100)
+            idx = np.where(Y[3] > threshold)[0]
+            if len(idx):
+                return float(tt[idx[0]]), "rebound"
+            return days_left, "horizon"
+        beta = beta0 * T
+        rates = (
+            (P.deltaL + P.edit) * latent,                     # L -> dead
+            (1.0 - P.lock) * (P.r + P.lra) * latent,          # L -> I
+            (P.deltaI + P.kill_boost + P.edit + P.ab_kill) * infected,  # I -> dead
+            (1.0 - P.alpha) * beta * infected,                # I -> 2I
+            P.alpha * beta * infected,                       # I -> I + L
+        )
+        total = sum(rates)
+        if total <= 0.0:
+            break
+        dt = rng.exponential(1.0 / total)
+        if t + dt >= days_left:
+            return days_left, "horizon"
+        t += dt
+        T = P.lam / P.dT + (T - P.lam / P.dT) * math.exp(-P.dT * dt)
+        u = rng.random() * total
+        cum = 0.0
+        event = len(rates) - 1
+        for j, rate in enumerate(rates):
+            cum += rate
+            if u <= cum:
+                event = j
+                break
+        if event == 0:
+            latent -= 1
+        elif event == 1:
+            latent -= 1
+            infected += 1
+        elif event == 2:
+            infected -= 1
+        elif event == 3:
+            infected += 1
+        else:
+            latent += 1
+    return t, "extinct"
+
+
+def _ati_one(rng, P: Params, T: float, latent: int, infected: int,
+             virus: int, days: float, threshold: float,
+             volume: float, i_switch: int) -> tuple[float, str]:
+    """One ATI replicate; returns (rebound time or nan, outcome).
+
+    ``threshold`` is in copies/mL, so the whole-body virion count is compared
+    against ``threshold * volume``.
+    """
+    t = 0.0
+    while t < days:
+        if infected >= i_switch:
+            dt, outcome = _ati_tail(rng, P, T, latent, infected, days - t,
+                                    threshold, volume)
+            if outcome == "rebound":
+                return t + dt, outcome
+            return float("nan"), outcome
+        if not (latent or infected or virus):
+            return float("nan"), "extinct"
+        step = _cell_virion_event(rng, P, T, latent, infected, virus)
+        if step is None:
+            return float("nan"), "horizon"
+        T2, latent2, infected2, virus2, dt = step
+        if t + dt >= days:
+            return float("nan"), "horizon"
+        t += dt
+        T, latent, infected, virus = T2, latent2, infected2, virus2
+        if virus > threshold * volume:
+            return t, "rebound"
+    return float("nan"), "horizon"
+
+
+def stochastic_ati(P: Params, y0, days: float = ATI_DAYS,
+                   n_rep: int = ATI_REPS, seed: int = ATI_SEED,
+                   threshold: float = ATI_THRESHOLD,
+                   i_switch: int = ATI_SWITCH_I,
+                   volume: float = VOLUME_ML,
+                   reservoir_sigma: float = RESERVOIR_SIGMA) -> dict:
+    """Rebound probability and timing after ATI from the whole-body reservoir.
+
+    ``y0`` = [T, L, I, V] per mL after the cure phase. Counts are drawn for
+    ``volume`` millilitres (L lognormal around the mean, I and V Poisson);
+    rebound is V > ``threshold`` (or its QSS equivalent in the tail), and
+    "extinct" means the reservoir and all virions are gone - a sterilising
+    cure, not just a missing rebound in the window.
+    """
+    if n_rep < 1:
+        raise ValueError("n_rep must be >= 1")
+    rng = np.random.default_rng(seed)
+    l_mean = max(float(y0[1]), 0.0) * volume
+    if reservoir_sigma > 0 and l_mean > 0:
+        mu = math.log(l_mean) - 0.5 * reservoir_sigma ** 2   # mean-preserving
+        l0 = np.maximum(np.round(rng.lognormal(mu, reservoir_sigma, n_rep)), 0)
+    else:
+        l0 = np.full(n_rep, round(l_mean))
+    i0 = rng.poisson(max(float(y0[2]), 0.0) * volume, n_rep)
+    v0 = rng.poisson(max(float(y0[3]), 0.0) * volume, n_rep)
+    rebound = np.full(n_rep, np.nan)
+    outcomes = []
+    for rep in range(n_rep):
+        t, outcome = _ati_one(rng, P, float(y0[0]), int(l0[rep]), int(i0[rep]),
+                              int(v0[rep]), days, threshold, volume, i_switch)
+        outcomes.append(outcome)
+        if outcome == "rebound":
+            rebound[rep] = t
+    n_reb = int(np.count_nonzero(~np.isnan(rebound)))
+    lo, hi = stats.wilson_ci(n_reb, n_rep)
+    return {"p_rebound": n_reb / n_rep, "p_rebound_ci_lo": lo,
+            "p_rebound_ci_hi": hi,
+            "p_extinct": outcomes.count("extinct") / n_rep,
+            "median_rebound_day": (float(np.median(rebound[~np.isnan(rebound)]))
+                                   if n_reb else float("nan")),
+            "n_rep": n_rep}
+
+
+def ati_stochastic_table(n_rep: int = ATI_REPS,
+                         seed: int = ATI_SEED) -> list[dict]:
+    """Deterministic vs stochastic ATI for every cure scenario.
+
+    The deterministic time is the per-mL ODE's; the stochastic one starts from
+    the same post-cure state but counts whole-body cells, so the two answer
+    different questions and a disagreement is the point.
+    """
+    rows = []
+    for sc in SCENARIOS:
+        r = run_scenario(sc)
+        out = stochastic_ati(Params(), r["_y_after_cure"], n_rep=n_rep, seed=seed)
+        rows.append({"scenario": sc.name,
+                     "reservoir_after_cure": r["reservoir_after_cure"],
+                     "deterministic_rebound_day": r["rebound_day_after_ATI"], **out})
+    return rows
+
+
+ATI_SENS_FOLDS = (0.1, 1.0, 10.0)
+ATI_SENS_VOLUMES = (1000.0, 5000.0, 10000.0)
+
+
+def ati_stochastic_sensitivity(folds=ATI_SENS_FOLDS,
+                               volumes=ATI_SENS_VOLUMES,
+                               n_rep: int = 50,
+                               seed: int = ATI_SEED) -> list[dict]:
+    """Challenge the ATI split: reactivation rate x assumed body volume.
+
+    CRISPR/combination are the deep-cure cases and shock-and-kill the
+    macroscopic control. If the split survived only at r = 1e-3 and
+    5000 mL it would be an assumption, not a result.
+    """
+    names = ("CRISPR excision", "Combination", "Shock-and-kill")
+    scs = {s.name: s for s in SCENARIOS}
+    base = Params()
+    rows = []
+    for name in names:
+        r0 = run_scenario(scs[name])
+        for fold in folds:
+            for vol in volumes:
+                out = stochastic_ati(replace(base, r=base.r * fold),
+                                     r0["_y_after_cure"], n_rep=n_rep,
+                                     seed=seed, volume=vol)
+                rows.append({"scenario": name, "r_fold": fold, "volume": vol,
+                             "p_rebound": out["p_rebound"],
+                             "p_extinct": out["p_extinct"]})
+    return rows
+
+
 def adcc_mechanism_check() -> list[dict]:
     """The ADCC null is conditional on suppressive ART, not vacuous.
 
@@ -762,6 +986,26 @@ def _plot_ensemble(plt, summary: list[dict]) -> None:
         ax.set_xlabel(label)
     fig.tight_layout()
     fig.savefig(os.path.join(paths.OUT, "reservoir_ensemble.png"), dpi=140)
+    plt.close(fig)
+
+
+def _plot_ati_stochastic(plt, rows: list[dict]) -> None:
+    """P(rebound) with Wilson CI; deterministic rebound day annotated."""
+    names = [r["scenario"] for r in rows]
+    p = np.array([r["p_rebound"] for r in rows])
+    lo = np.array([r["p_rebound_ci_lo"] for r in rows])
+    hi = np.array([r["p_rebound_ci_hi"] for r in rows])
+    fig, ax = plt.subplots(figsize=(8.0, 4.0))
+    ax.bar(range(len(names)), p, yerr=np.clip([p - lo, hi - p], 0, None), capsize=3)
+    ax.set_xticks(range(len(names)), names, rotation=25, ha="right")
+    ax.set_ylabel("P(rebound within 2 years)")
+    ax.set_ylim(0, 1.05)
+    for j, r in enumerate(rows):
+        ax.text(j, max(p[j], hi[j]) + 0.03,
+                f"{r['deterministic_rebound_day']:.0f} d", ha="center", fontsize=7)
+    ax.set_title("Stochastic ATI (whole-body reservoir); labels = deterministic ATI")
+    fig.tight_layout()
+    fig.savefig(os.path.join(paths.OUT, "reservoir_ati_stochastic.png"), dpi=140)
     plt.close(fig)
 
 
@@ -867,6 +1111,19 @@ def run(reps: int = EXTINCTION_REPS, seed: int = EXTINCTION_SEED) -> None:
                 "observed_frac_not_rebounded", "model_frac_not_rebounded",
                 "source"], ati_rows)
 
+    # ATI at whole-body scale: the deterministic per-mL rebound is not a
+    # patient statistic, so compare the two on every cure scenario
+    ati_stoch_rows = ati_stochastic_table(n_rep=min(reps, ATI_REPS), seed=seed)
+    _write_csv("reservoir_ati_stochastic.csv",
+               ["scenario", "reservoir_after_cure", "deterministic_rebound_day",
+                "p_rebound", "p_rebound_ci_lo", "p_rebound_ci_hi",
+                "p_extinct", "median_rebound_day", "n_rep"], ati_stoch_rows)
+    # challenge: reactivation rate x body volume must not be what decides it
+    ati_sens_rows = ati_stochastic_sensitivity(n_rep=min(reps, 50), seed=seed)
+    _write_csv("reservoir_ati_stochastic_sensitivity.csv",
+               ["scenario", "r_fold", "volume", "p_rebound", "p_extinct"],
+               ati_sens_rows)
+
     # stochastic extinction: how likely is the reservoir to die out by chance?
     ext_rows = extinction_table(n_rep=reps, seed=seed)
     _write_csv("reservoir_extinction.csv",
@@ -911,6 +1168,7 @@ def run(reps: int = EXTINCTION_REPS, seed: int = EXTINCTION_SEED) -> None:
     _plot_sensitivity(plt, sweep_rows, stability)
     _plot_ensemble(plt, ens_summary)
     _plot_extinction(plt, ext_rows)
+    _plot_ati_stochastic(plt, ati_stoch_rows)
 
     print(f"{'scenario':18s} {'res_on_ART':>11s} {'res_after':>11s} "
           f"{'log10↓':>7s} {'rebound_d':>10s}")
@@ -929,6 +1187,15 @@ def run(reps: int = EXTINCTION_REPS, seed: int = EXTINCTION_SEED) -> None:
         print(f"{name:20s} {effect:14.3f}")
 
     _print_ensemble(ens_params, ens_summary, ati_rows)
+
+    print(f"\nstochastic ATI ({ati_stoch_rows[0]['n_rep']} reps, whole-body reservoir)")
+    print(f"{'scenario':18s} {'P(rebound)':>10s} {'95% CI':>13s} "
+          f"{'P(extinct)':>10s} {'median_d':>9s} {'det_d':>8s}")
+    for r in ati_stoch_rows:
+        print(f"{r['scenario']:18s} {r['p_rebound']:10.2f} "
+              f"[{r['p_rebound_ci_lo']:.2f},{r['p_rebound_ci_hi']:.2f}] "
+              f"{r['p_extinct']:10.2f} {r['median_rebound_day']:9.1f} "
+              f"{r['deterministic_rebound_day']:8.1f}")
 
     print(f"\n{'scenario':18s} {'mean_res_after':>14s} {'P(extinct)':>10s} "
           f"{'95% CI':>13s} {'median_d':>9s}")

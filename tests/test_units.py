@@ -231,6 +231,50 @@ def test_ensemble_is_paired_conditioned_and_summarised():
     assert np.isnan(art["p_above_art"])
 
 
+def test_wilson_ci_stays_in_range_at_extremes():
+    lo, hi = stats.wilson_ci(0, 100)
+    assert lo == 0.0 and 0.03 < hi < 0.05      # non-zero width at 0/100
+    lo, hi = stats.wilson_ci(100, 100)
+    assert hi == pytest.approx(1.0) and 0.95 < lo < 0.97
+    assert stats.wilson_ci(50, 100) == pytest.approx((0.404, 0.596), abs=2e-3)
+    assert all(np.isnan(stats.wilson_ci(0, 0)))
+
+
+def test_stochastic_ati_deep_cure_mostly_does_not_rebound():
+    rows = {r["scenario"]: r for r in rm.ati_stochastic_table(n_rep=20, seed=0)}
+    crispr = rows["CRISPR excision"]
+    assert crispr["p_rebound"] == 0.0
+    assert crispr["p_extinct"] > 0.8
+    # the deterministic ODE rebounds from a fractional cell: the artifact
+    assert crispr["deterministic_rebound_day"] > 0
+
+
+def test_stochastic_ati_matches_deterministic_for_large_reservoir():
+    rows = {r["scenario"]: r for r in rm.ati_stochastic_table(n_rep=20, seed=0)}
+    art = rows["ART only"]
+    assert art["p_rebound"] == 1.0
+    assert art["median_rebound_day"] == pytest.approx(
+        art["deterministic_rebound_day"], rel=0.5)
+
+
+def test_stochastic_ati_split_robust_to_r_and_volume():
+    # challenge pass: the split must not hinge on r = 1e-3 or 5000 mL
+    rows = rm.ati_stochastic_sensitivity(n_rep=5, seed=0)
+    assert len(rows) == 3 * len(rm.ATI_SENS_FOLDS) * len(rm.ATI_SENS_VOLUMES)
+    for name in ("CRISPR excision", "Combination"):
+        assert max(r["p_rebound"] for r in rows if r["scenario"] == name) <= 0.2
+    assert min(r["p_rebound"] for r in rows
+               if r["scenario"] == "Shock-and-kill") >= 0.6
+
+
+def test_stochastic_ati_seeded_reproducible():
+    P = rm.Params()
+    y0 = (1e6, 10.0, 0.0, 0.5)
+    a = rm.stochastic_ati(P, y0, n_rep=10, seed=3)
+    b = rm.stochastic_ati(P, y0, n_rep=10, seed=3)
+    assert a == b
+
+
 def test_ati_comparison_matches_thresholds():
     rows, _ = rm.uncertainty_ensemble(n_draws=3, seed=0)
     studies = rm.load_ati_studies()

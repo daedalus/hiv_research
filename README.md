@@ -205,8 +205,9 @@ The **antibody (ADCC) scenario** is calibrated to the mogamulizumab phase 3
 trial in HAM/TSP (-59.39% HTLV-1 proviral load over 24 weeks). That is an
 illustrative analogy, not a measured HIV ADCC rate: mogamulizumab is
 anti-CCR4 acting on HTLV-1-infected cells. In the HIV model it does not
-reduce the latent reservoir vs ART alone (log10 reduction 0.48 for both,
-P(extinct) 0.09 for both): the implied kill rate (~5.4e-3/day) is far below
+reduce the latent reservoir vs ART alone (log10 reduction 0.48 for both;
+P(extinct) 0.055 for ART-only vs 0.09 for ADCC, overlapping 95% CIs):
+the implied kill rate (~5.4e-3/day) is far below
 the natural death of productively infected cells (~1/day), and under ART the
 reservoir is set by its own slow decay and reactivation, not de novo
 infection. The mechanism check shows this is structural, not a wiring gap:
@@ -242,22 +243,34 @@ Robustness layers on the same model:
   (no quasi-steady state), deterministic target cells that follow
   their exact ART-blocked solution, V = 0 required for a sterilising cure,
   and a mean-preserving lognormal initial reservoir. P(reservoir extinct
-  after 2 years of cure): 0.09 [0.05, 0.14] for ART-only and ADCC, 1.00 for
-  shock-and-kill, 0.00 for block-and-lock, 1.00 for CRISPR and combination.
-  The SSA mean of L tracks the full ODE within 25%. At 100x reservoir
-  shock-and-kill is 0.60, at 1000x 0/20 replicates, and at body size its
-  probability is bounded below 3e-6; CRISPR stays 1.00 at body scale (excision
-  acts per cell). Runs whose
-  rigorous extinction bound is below 0.01 are reported as bounds, not
-  measured zeros. These are per-mL numbers, not cure predictions.
+  after 2 years of cure): 0.055 [0.025, 0.09] for ART-only, 0.09 [0.05, 0.13]
+  for ADCC, 1.00 for shock-and-kill, 0.00 for block-and-lock, 1.00 for CRISPR
+  and combination. The SSA mean of L tracks the full ODE within 25%. At 100x
+  reservoir shock-and-kill is 0.65, at 1000x 0/20 replicates, and at body size
+  its probability is bounded below 3e-6; CRISPR stays 1.00 at body scale
+  (excision acts per cell). Runs whose rigorous extinction bound is below 0.01
+  are reported as bounds, not measured zeros. These are per-mL numbers, not
+  cure predictions.
 - An **ATI comparison** against published treatment-interruption summaries at
   the same viral-load thresholds (`data/ati_literature.csv`). It is a
   calibration failure: the ensemble's ART-only median rebound is 2.4-3.7 days
   vs 16-32 days observed (RIO placebo, A5345, pooled ATI, A5340), and the
   fraction not rebounded by the trial time point is 0.02 vs 0.11 (RIO) and
-  0.015 vs 0.044 (A5345). The ATI phase has no immune control and no
-  stochastic seeding, so it rebounds too fast at realistic R0; the point
-  estimate (111 days) is not evidence of agreement.
+  0.015 vs 0.044 (A5345). The ensemble ATI has no immune control, so it
+  rebounds too fast at realistic R0; the point estimate (111 days) is not
+  evidence of agreement.
+- A **whole-body stochastic ATI**: the deterministic ATI is per mL and
+  rebounds from a fractional reservoir (CRISPR leaves 5.6e-6 cells/mL, about
+  0.03 cells per body). Simulating ATI from the whole-body reservoir (explicit
+  virions while I is small, cell-level tail, deterministic finish at I = 50),
+  100 replicates, reproduces the deterministic times for macroscopic
+  reservoirs (ART 118 vs 111 days, shock-and-kill 200 vs 197, block-and-lock
+  104 vs 94) - a scale-up validation - but not for the deep-cure strategies:
+  CRISPR rebounds 0/100 times (P(extinct) 1.00, Wilson upper 0.037) against a
+  deterministic 451 days, and combination 1/100 (P(extinct) 0.65) against 370
+  days. The split survives r x0.1-10 and 1000-10000 mL (CRISPR 0.00
+  throughout, combination <=0.10, shock-and-kill >=0.56). The deterministic
+  ATI ranking is valid only while the reservoir is macroscopic.
 
 **Track 3 - bnAb coverage.** Models a strain panel where strains carry epitope
 classes and antibodies neutralise only if their target is present. Ranks bnAb
@@ -275,8 +288,19 @@ more than CD4bs (-0.026) or MPER (-0.018) pairs. Diversity across epitope
 classes still wins, but "class" is a weaker guarantee for some classes than
 the synthetic panel assumed. The contrast replicates in the 2020 CATNAP
 release (-0.0334, p = 1e-4) and in both disjoint strain halves; CATNAP is
-cumulative, so this is not independent measurement replication. The ranking
-runs on the synthetic panel until a ranking subset is chosen.
+cumulative, so this is not independent measurement replication. Out of sample
+(fit on half the strains, score the other half) the class-pair matrix predicts
+pair redundancy (Spearman 0.43) and cuts triple-coverage error from 0.0224 to
+0.0169 MAE versus breadth alone (2020 release: 0.0263 -> 0.0200); the
+sign-reversed inclusion-exclusion correction fails (0.0514) and shuffled class
+labels give no gain. Holding out bnAbs instead of strains keeps the pair-level
+RMSE advantage in both releases (0.0261 -> 0.0208; 0.0357 -> 0.0276) with rank
+rho 0.44 / 0.25, but the triple correction is not robust there (shuffled labels
+nearly match it): the model generalises across strains better than across
+bnAbs. On the 2025-04 CATNAP snapshot (archived, LANL is down), the class
+means fitted on 2024 score 3,036 pairs absent from 2024 with RMSE 0.0280 ->
+0.0247 and rank rho 0.35, but MAE 0.0152 -> 0.0156. The ranking runs on the
+synthetic panel until a ranking subset is chosen.
 `resistance_bounds()` adds resistance-aware coverage: given the fraction of
 circulating strains resistant to each bnAb (e.g. CAPRISA 012C), it brackets
 expected coverage between independent resistance (optimistic) and fully shared
@@ -353,8 +377,9 @@ model-checks its invariants with TLC.
   to clinical data and should not be read as predictions. The stochastic layer
   runs on a millilitre's reservoir: at body scale its extinction probabilities
   collapse (only per-cell mechanisms survive), so they are not cure estimates.
-  Its ATI rebound times disagree with every comparable published study; the
-  ATI phase is the least validated part of the model.
+  ATI rebound is the least validated part: the per-mL deterministic time is an
+  artifact for deep cures, and the ensemble's rebound times are faster than
+  every comparable published study.
 - Track 1 regions are coarse residue ranges, not precise contact maps.
 - Exposure comes from one closed trimer (4NCO): 17 of the 24 MPER positions
   survive in the fair universe (11 exposed); 660-661 and 679-683 have no SASA,
@@ -367,7 +392,7 @@ model-checks its invariants with TLC.
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 48 experimental hypotheses (76 ledger rows; the rest are
+  exploratory: 50 experimental hypotheses (78 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they
