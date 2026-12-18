@@ -45,6 +45,12 @@ Living task list for the hiv_research project. Update on every work session.
       needs branch and bound with a durability upper bound; only then can the
       saturation point of the durability curve be certified.
 ## Done
+- [x] **Inducible immune control in the ATI phase (2026-12-18).**
+      `tools/ati_immune_inducible.py` + `tests/test_ati_immune_inducible.py` (6):
+      the pre-registered form s*V/(V+K), K=1e4, calibrated on A5345, fails - no
+      s reaches a 22 d median and the fully suppressed stratum already rebounds
+      in 3.7 d at s=0. It converts rebounds into non-rebounds instead of
+      delaying them. Recorded as disproved; the mismatch stays structural.
 - [x] **Independent DMS escape check (2026-12-18).**
       `tools/fetch_dms_3bnc117_101074.py` caches the 2025 3BNC117/10-1074 DMS
       tables; `tools/dms_escape_conservation.py` tests cross-strain and
