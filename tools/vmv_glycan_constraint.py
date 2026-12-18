@@ -140,6 +140,23 @@ def sequon_rows(maps, ref):
     return rows
 
 
+def controls(maps, ref):
+    """Mean N and S/T preservation at non-sequon positions (context)."""
+    cover = {}
+    for _, m in maps:
+        for pos, res in m.items():
+            cover.setdefault(pos, []).append(res)
+    n_vals, st_vals = [], []
+    for p, entries in cover.items():
+        if len(entries) < MIN_COVER:
+            continue
+        if ref[p] == "N" and (p + 2 >= len(ref) or ref[p + 2] not in "ST"):
+            n_vals.append(sum(1 for r in entries if r == "N") / len(entries))
+        if ref[p] in "ST" and (p - 2 < 0 or ref[p - 2] != "N"):
+            st_vals.append(sum(1 for r in entries if r in "ST") / len(entries))
+    return {"N_not_sequon": n_vals, "ST_not_sequon": st_vals}
+
+
 def aggregate(rows, permutations, rng):
     """Mean observed and mean independence expectation, with permutation p."""
     if not rows:
@@ -213,6 +230,12 @@ def main():
             ("HIV1", hiv_ref(), hiv_records(), False)):
         maps = collect(records, ref, aligner, is_nucleotide)
         clustered = cluster(maps)
+        ctrl = controls(maps, ref)
+        context = {
+            "N_not_sequon": round(sum(ctrl["N_not_sequon"])
+                                  / max(len(ctrl["N_not_sequon"]), 1), 4),
+            "ST_not_sequon": round(sum(ctrl["ST_not_sequon"])
+                                   / max(len(ctrl["ST_not_sequon"]), 1), 4)}
         for label, subset in (("all", maps), ("clustered97", clustered)):
             rows = sequon_rows(subset, ref)
             agg = aggregate(rows, args.permutations, rng)
@@ -220,7 +243,7 @@ def main():
                 continue
             summary.append({"virus": name, "set": label,
                             "bin_lo": "", "bin_hi": "",
-                            "sequences": len(subset), **agg})
+                            "sequences": len(subset), **agg, **context})
             print(summary[-1])
             if label == "clustered97":
                 for r in rows:

@@ -80,6 +80,14 @@ def cds_proteins(path, fmt):
     return out
 
 
+def make_aligner():
+    aligner = PairwiseAligner()
+    aligner.substitution_matrix = substitution_matrices.load("BLOSUM62")
+    aligner.open_gap_score, aligner.extend_gap_score = -11, -1
+    aligner.mode = "local"
+    return aligner
+
+
 def score_pair(aligner, a, b):
     """(score, identities, aligned residues) of the best local alignment."""
     aln = max(aligner.align(a, b), key=lambda x: x.score)
@@ -109,10 +117,7 @@ def main():
                 os.remove(path)
     genome_path, protein_path = fetch_hxb2(args.hxb2_dir)
 
-    aligner = PairwiseAligner()
-    aligner.substitution_matrix = substitution_matrices.load("BLOSUM62")
-    aligner.open_gap_score, aligner.extend_gap_score = -11, -1
-    aligner.mode = "local"
+    aligner = make_aligner()
 
     vmv = cds_proteins(args.vmv_gb, "genbank")
     hiv = cds_proteins(protein_path, "fasta")

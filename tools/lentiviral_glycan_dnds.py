@@ -195,6 +195,18 @@ def accumulate(maps, ref_codons, bins=None):
     return stats
 
 
+def bh_adjust(pvals):
+    """Benjamini-Hochberg q-values for {key: p}, monotone from the top."""
+    m = len(pvals)
+    ranked = sorted(pvals, key=pvals.get)
+    q, q_min = {}, 1.0
+    for i in range(m, 0, -1):
+        key = ranked[i - 1]
+        q_min = min(q_min, pvals[key] * m / i)
+        q[key] = q_min
+    return q
+
+
 def site_tests(stats):
     """Per-position binomial test of omega != 1 (FEL-like), then BH q.
 
@@ -219,14 +231,9 @@ def site_tests(stats):
         q = row["N"] / (row["N"] + row["S"])
         row["site_p"] = min(1.0, binom_upper(row["Nd1"], n, q))
         tested.append(p)
-    # Benjamini-Hochberg q-values, walking from the largest p down
-    m = len(tested)
-    ranked = sorted(tested, key=lambda p: stats[p]["site_p"])
-    q_min = 1.0
-    for i in range(m, 0, -1):
-        p = ranked[i - 1]
-        q_min = min(q_min, stats[p]["site_p"] * m / i)
-        stats[p]["site_q"] = round(q_min, 4)
+    qvals = bh_adjust({p: stats[p]["site_p"] for p in tested})
+    for p, q_val in qvals.items():
+        stats[p]["site_q"] = round(q_val, 4)
     return stats
 
 

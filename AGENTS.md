@@ -20,6 +20,7 @@ number.
 | `TODO.md` | Picking up, closing, or reprioritising work. |
 | `ROAD_BLOCKERS.md` | Before starting queued work, or when a task stalls on missing data or inconclusive evidence. |
 | `formal/Coverage.tla` + `formal/run_tlc.sh` | Touching the bnAb coverage/durability logic or its invariants P1-P4. |
+| `docs/*_facts.md` | Needing sourced background facts on a virus or topic (facts section, then labelled cross-reference and hypotheses). |
 
 ## Hard Rules
 
@@ -106,6 +107,7 @@ number.
 56. When claming a breakthrough always make sure to measure significance, uncertainity and exhaustively challenge the claim itself first.
 57. Notify `ntfy.sh/hiv_research_breakthrough` (`curl -d "<message>" https://ntfy.sh/hiv_research_breakthrough`) when a breakthrough claim is established - a proved claim with significance and uncertainty measured. Do not notify for routine commits or provisional results.
 58. Every time we need to fetch data, make a fetcher script and keep it under tools/.
+59. Record every hypothesis outcome in `HYPOTHESES.csv` (`kind` experiment|literature, `stage`) and keep the counts in `README.md`, `docs/RESULTS.md` and `docs/UNCERTAINTY.md` in sync - `tests/test_hypotheses_ledger.py` enforces it. Tool analyses get tests too (`tests/test_lentiviral_tools.py` pattern): import the script by adding `tools/` to `sys.path`, test the pure functions on hand-derived toy inputs, and name a regression test `test_regression_<brief_description>` for every fixed bug.
 
 ## Research soundness
 
@@ -137,7 +139,7 @@ number.
 | Command | Description |
 |---------|-------------|
 | `pip install numpy scipy pandas matplotlib biopython tabulate pytest` | Dependencies |
-| `pytest -q` | Test suite (network-free) |
+| `python -m pytest -q` | Test suite (network-free; plain `pytest` does not put the repo on `sys.path`) |
 | `formal/run_tlc.sh` | Model-check `CoveragePanel*.tla` with TLC (downloads `tla2tools.jar` if missing; needs java) |
 | `python -m src.env_conservation --n 120` | Track 1 (needs NCBI once) |
 | `python -m src.env_vulnerability --n 150` | Track 1b |
@@ -147,6 +149,11 @@ number.
 | `python -m src.reservoir_model` | Track 2 |
 | `python -m src.bnab_coverage` | Track 3 |
 | `python -m src.trial_pipeline` | Track 4 |
+| `python3 tools/fetch_vmv_sequences.py` | Visna-maedi sequences from NCBI (cached in `data/vmv/`) |
+| `python3 tools/fetch_hiv_env_sequences.py` | HIV-1 Env nucleotide set (cached in `data/hiv_env_nt/`) |
+| `python3 tools/compare_vmv_hiv.py` | VMV vs HIV-1 protein homology and 20-mer sharing |
+| `python3 tools/vmv_glycan_constraint.py` | Sequon co-preservation, VMV vs HIV-1 |
+| `python3 tools/lentiviral_glycan_dnds.py` | Codon-level dN/dS and site-level selection at glycan sequons |
 | `lizard --CCN=15 -w src/` | Cyclomatic complexity violations |
 
 ## Layout
@@ -161,7 +168,9 @@ formal/         Coverage.tla (spec), CoveragePanel*.tla/.cfg (concrete panels),
                 run_tlc.sh (downloads TLC if needed and model-checks),
                 tla2tools.jar + states/ (gitignored, fetched/generated)
 data/           cached public data: Env FASTAs, HxB2 reference, trials CSV,
-                PDB complexes, bNAb-ReP, DMS repos (fetches are gitignored)
-docs/           research_brief.md (literature synthesis, state of the field)
+                PDB complexes, bNAb-ReP, DMS repos, VMV/HIV Env nucleotide
+                caches (fetches are gitignored)
+docs/           research_brief.md (literature synthesis, state of the field),
+                <topic>_facts.md (sourced facts), RESULTS/UNCERTAINTY/PRIOR_WORK
 outputs/        generated CSVs, figures, dashboards (gitignored, never committed)
 ```
