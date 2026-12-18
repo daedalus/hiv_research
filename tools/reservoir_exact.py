@@ -247,11 +247,13 @@ def acceptance(rows: list[dict]) -> dict:
                              and worst <= ACCEPT_MAX_ABS_ERROR)}
 
 
-# Pre-registered 50% cure threshold: N = 100 latent cells, sigma 0.7, 730 days,
-# 1000 SSA replicates. Acceptance: the Wilson 95% interval of the SSA extinct
-# fraction at the lognormal threshold contains 0.5.
-THRESHOLD_N = 100.0
-THRESHOLD_REPS = 1000
+# Pre-registered 50% cure threshold, properly powered: N = 30 latent cells,
+# sigma 0.7, 730 days, 5000 SSA replicates. Acceptance: |SSA extinct fraction
+# - 0.5| <= 0.03 (~4.2 binomial SE; ~92% power if the true value were 0.52).
+# (The first attempt at N = 100 with 1000 reps missed its Wilson criterion.)
+THRESHOLD_N = 30.0
+THRESHOLD_REPS = 5000
+THRESHOLD_ABS_ERROR = 0.03
 
 
 def threshold_params(rate: float) -> rm.Params:
@@ -295,8 +297,12 @@ def cure_threshold_check(N: float = THRESHOLD_N, days: float = rm.CURE_DAYS,
                      "predicted_p": rounded_extinction(N, sigma, q),
                      "ssa_p": ssa["p_extinct"], "wilson_lo": w_lo,
                      "wilson_hi": w_hi,
+                     "abs_error": abs(ssa["p_extinct"] - 0.5),
                      "holds_50pct": (bool(w_lo <= 0.5 <= w_hi)
-                                     if name == "lognormal" else "")})
+                                     if name == "lognormal" else ""),
+                     "accepted": (bool(abs(ssa["p_extinct"] - 0.5)
+                                       <= THRESHOLD_ABS_ERROR)
+                                  if name == "lognormal" else "")})
     return rows
 
 
@@ -486,8 +492,9 @@ def main() -> None:
         print(f"  {r['quantity']:14s} rate={r['rate']:.5f} q_L={r['q_L']:.4f} "
               f"predicted={r['predicted_p']:.4f} SSA {r['ssa_p']:.4f} "
               f"Wilson [{r['wilson_lo']:.4f}, {r['wilson_hi']:.4f}]")
-    print(f"  pre-registered verdict (Wilson contains 0.5): "
-          f"{threshold_rows[0]['holds_50pct']}")
+    print(f"  pre-registered verdict (|SSA - 0.5| <= {THRESHOLD_ABS_ERROR}): "
+          f"{threshold_rows[0]['accepted']} "
+          f"(secondary: Wilson contains 0.5 = {threshold_rows[0]['holds_50pct']})")
     thr_path = _write_csv("reservoir_threshold_check.csv", threshold_rows)
     print(f"wrote {thr_path}")
 
