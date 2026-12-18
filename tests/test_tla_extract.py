@@ -102,6 +102,25 @@ def test_coverage_falsification_empty_dir(tmp_path, monkeypatch):
     assert f"0/{len(tla_extract.problems())} tracks modeled" in out
 
 
+def test_coverage_reads_headers_not_body_comments(tmp_path, monkeypatch):
+    # a track named only in a body comment is not modeled by that spec
+    (tmp_path / "BodyMention.tla").write_text(
+        "---- MODULE BodyMention ----\n"
+        "\\* a spec that models nothing in particular\n"
+        "EXTENDS Naturals\n"
+        "\\* related work: src/reservoir_model.py\n"
+        "VARIABLE x\n"
+        "====\n")
+    monkeypatch.setattr(tla_extract, "TLA_DIR", tmp_path)
+    assert tla_extract.modeled() == {}
+    # positive control: the same mention in the header does count
+    (tmp_path / "HeaderMention.tla").write_text(
+        "---- MODULE HeaderMention ----\n"
+        "\\* Formal specification of the core of src/reservoir_model.py.\n"
+        "EXTENDS Naturals\n")
+    assert "reservoir_model" in tla_extract.modeled()
+
+
 def test_coverage_filter_and_cli(capsys):
     assert tla_extract.main(["--coverage", "bnab"]) == 0
     out = capsys.readouterr().out

@@ -38,11 +38,6 @@ Living task list for the hiv_research project. Update on every work session.
       toolchain, and a check that `Coverage.tla` fits the emitted fragment.
 - [ ] Consumers for the Beta-Binomial BLUP and Dirichlet-Multinomial alpha
       (library primitives today; no track needs them yet).
-- [ ] HIVoligoDB integration: fetch the SQLite catalogue
-      (`tools/fetch_hivoligodb.py`) and validate it
-      (`tools/hivoligodb_analysis.py`: score formula, primer vs window
-      conservation, Env primers vs Track 1). The published MSA sequences are
-      not in the DB, so window metrics cannot be recomputed from alignments.
 - [ ] Track 3: exact minimal cocktails. A combo covering all strains is a set
       cover, and the minimal ones are the minimal transversals of the
       strain -> sensitive-bnAb hypergraph. Enumerate exactly (Murakami-Uno) and
@@ -117,7 +112,8 @@ Living task list for the hiv_research project. Update on every work session.
 - [x] **`tla_extract.py --coverage`.** Ported from quadfix's `tla_coverage.py`:
       `--coverage [FILTER]` reports which src/ tracks have a TLA+ model (from the
       formal header comments), marks stateful unmodeled tracks with `*`, tested in
-      `tests/test_tla_extract.py`. Current report: 1/11 tracks modeled.
+      `tests/test_tla_extract.py`. Run `python tools/tla_extract.py
+      --coverage` for the current report; it grows as specs land.
 - [x] **Resistance bounds formalized.** `Coverage.tla` gains P5-P7 (bracket,
       zero-resistance identity, resistance monotonicity) over integer numerators;
       `CoveragePanel3` exercises them, TLC green; hand transcription in

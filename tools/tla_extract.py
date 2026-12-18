@@ -2656,11 +2656,35 @@ def problems() -> list[str]:
                   if p.name not in ("__init__.py", "main.py"))
 
 
+def header_comments(text: str) -> str:
+    """Leading comment block of a .tla file, before the first declaration.
+
+    Coverage is a claim about what a model specifies; a track named deeper in
+    the file (an example, a comparison) is not modeled by it.
+    """
+    kept, in_block = [], False
+    for line in text.splitlines():
+        stripped = line.strip()
+        if in_block:
+            kept.append(line)
+            in_block = "*)" not in stripped
+            continue
+        is_comment = stripped.startswith("\\*") or stripped.startswith("(*")
+        if (not stripped or is_comment or "MODULE" in stripped
+                or set(stripped) <= {"-"}):
+            kept.append(line)
+            in_block = "(*" in stripped and "*)" not in stripped
+            continue
+        break
+    return "\n".join(kept)
+
+
 def modeled() -> dict[str, set[str]]:
     """Track -> names of the TLA+ models whose header reaches it."""
     out: dict[str, set[str]] = {}
     for model in sorted(TLA_DIR.glob("*.tla")):
-        words = set(_WORD.findall(" ".join(_COMMENT.findall(model.read_text()))))
+        words = set(_WORD.findall(
+            " ".join(_COMMENT.findall(header_comments(model.read_text())))))
         for track in problems():
             if track in words:
                 out.setdefault(track, set()).add(model.stem)
