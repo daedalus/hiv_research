@@ -54,3 +54,14 @@ def test_bootstrap_ci_is_seeded_and_inside_unit_interval():
     b = rk.bootstrap_ci(panel, (0, 1), n_boot=50, seed=0)
     assert a == b
     assert 0.0 <= a[0] <= a[1] <= 1.0
+
+
+def test_regression_missing_ic50_is_not_resistance():
+    # A3 is measured on s0, s1 only (both sensitive). The old inline
+    # 1 - mean(ic50 < THRESHOLD) counted the four NaN cells as resistant
+    # (0.667); missing cells must not enter the resistance fraction.
+    resistance = rk.resistance_fractions(_panel())
+    assert resistance[3] == pytest.approx(0.0)
+    # fully measured bnAbs are the plain resistant fraction
+    assert resistance[0] == pytest.approx(3 / 6)
+    assert resistance[4] == pytest.approx(2 / 6)

@@ -127,6 +127,19 @@ def pair_table(panel: Panel) -> list[dict]:
     return rows
 
 
+def resistance_fractions(panel) -> list[float]:
+    """Per-bnAb resistant fraction over *measured* strains only.
+
+    A missing IC50 is not resistance (same rule as bnab_coverage.breadth):
+    averaging over all strains counted every NaN as a non-hit and inflated
+    the fraction by the missingness, median +0.46 on the real panel.
+    """
+    measured = panel.measured()
+    return [float(((panel.ic50[i] >= THRESHOLD) & measured[i]).sum()
+                  / measured[i].sum()) if measured[i].any() else 0.0
+            for i in range(len(panel.bnabs))]
+
+
 def run(top: int = TOP, bootstrap: int = N_BOOT, seed: int = SEED) -> None:
     paths.ensure_dir(paths.OUT)
     panel = common_panel(load_panel(PANEL))
@@ -142,8 +155,7 @@ def run(top: int = TOP, bootstrap: int = N_BOOT, seed: int = SEED) -> None:
                      key=lambda r: r["durability_score"], reverse=True)[:top]
     best_by_k = {k: max((r for r in pairs + triple_rows if r["k"] == k),
                         key=lambda r: r["durability_score"]) for k in (2, 3)}
-    resistance = [1.0 - (panel.ic50[i] < THRESHOLD).mean()
-                  for i in range(len(panel.bnabs))]
+    resistance = resistance_fractions(panel)
     # the best rows of each k need the same uncertainty columns as the top list
     by_id = {id(r): r for r in ranking + list(best_by_k.values())}
     for r in by_id.values():
