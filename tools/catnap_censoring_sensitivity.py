@@ -81,7 +81,34 @@ def _contrast(panel, n_perm: int) -> dict:
             "null_mean": float(null.mean()), "null_sd": float(null.std())}
 
 
-def run(n_perm: int = N_PERM) -> list[dict]:
+def ranking_rows(panel, cells) -> list[dict]:
+    """k=2/k=3 durability winners under the optimistic and pessimistic bounds.
+
+    The documented ranking rule (tools/bnab_real_cocktails.py) is re-run after
+    resolving every ambiguous cell at each bound, so the spread is the
+    censoring-identifiability range of the pick.
+    """
+    import bnab_real_cocktails as rc
+
+    out = []
+    for tag, value in (("optimistic", 0.01), ("pessimistic", RESISTANT)):
+        p = type(panel)(panel.bnabs, panel.classes, panel.strains,
+                        impute_resistant(panel.ic50, cells, value),
+                        panel.strain_epitopes)
+        wp = rc.working_panel(p)
+        breadth = np.array([wp.breadth(i) for i in range(len(wp.bnabs))])
+        order = np.argsort(-breadth)
+        for k in (2, 3):
+            pool = order[:rc.pool_size(len(wp.bnabs), k)]
+            rows, _ = rc.rank(wp, pool, k)
+            dur, cov, _, combo = rows[0]
+            out.append({"variant": tag, "k": k,
+                        "winner": "+".join(wp.bnabs[i] for i in combo),
+                        "durability": dur, "coverage": cov})
+    return out
+
+
+def run(n_perm: int = N_PERM, ranking: bool = False) -> list[dict]:
     panel = brp.load_panel()
     base = _contrast(panel, n_perm)
     df = pd.read_csv(LONG_PATH)
@@ -112,17 +139,24 @@ def run(n_perm: int = N_PERM) -> list[dict]:
                      "null_mean": float("nan"), "null_sd": float("nan"),
                      "cells": int(n), "bnabs": n_meas, "strains": float("nan"),
                      "note": f"max breadth shift {n / n_meas:.3f}"})
+    if ranking:
+        rows += ranking_rows(panel, cells)
     return rows
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--permutations", type=int, default=N_PERM)
+    ap.add_argument("--ranking", action="store_true",
+                    help="also re-run the durability ranking at both bounds (slow)")
     args = ap.parse_args()
     paths.ensure_dir(paths.OUT)
-    rows = run(args.permutations)
+    rows = run(args.permutations, ranking=args.ranking)
     for r in rows:
-        if np.isnan(r["contrast"]):
+        if "winner" in r:
+            print(f"{r['variant']:42s} k={r['k']} {'+'.join(r['winner'].split('+')):32s} "
+                  f"durability {r['durability']:.4f} coverage {r['coverage']:.4f}")
+        elif np.isnan(r["contrast"]):
             print(f"{r['variant']:42s} cells {r['cells']} of {r['bnabs']} "
                   f"- {r['note']}")
         else:
