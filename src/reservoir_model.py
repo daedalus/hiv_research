@@ -45,6 +45,7 @@ from dataclasses import dataclass, field, replace
 
 import numpy as np
 from scipy.integrate import solve_ivp
+from scipy.special import digamma
 
 from .lib import design, paths, plotting, stats
 
@@ -545,6 +546,96 @@ def extinction_upper_bound(P: Params, latent: float, infected: float,
     p_l = 1.0 - math.exp(-rate_l * days) if rate_l > 0 else 0.0
     p_i = 1.0 - math.exp(-rate_i * days) if rate_i > 0 else 0.0
     return float(p_l ** latent * p_i ** infected)
+
+
+def reservoir_loss_rate(P: Params) -> float:
+    """Per-cell loss rate of the latent reservoir: death + edit + reactivation."""
+    return P.deltaL + P.edit + (1.0 - P.lock) * (P.r + P.lra)
+
+
+def extinction_rhs(t: float, q, P: Params, T: float):
+    """Backward-equation RHS for the per-cell extinction probabilities.
+
+    dq_L/dt = (deltaL+edit)(1-q_L) + (1-lock)(r+lra)(q_I-q_L)
+    dq_I/dt = (deltaI+kill+ab+edit)(1-q_I) + p(q_V-q_I)
+    dq_V/dt = c(1-q_V) + beta[alpha(q_L-q_V) + (1-alpha)(q_I-q_V)]
+    with beta = (1-art) k T. At q = 0 the slope is the per-cell loss rates.
+    """
+    q_l, q_i, q_v = q
+    beta = (1.0 - P.art) * P.k * T
+    return [
+        (P.deltaL + P.edit) * (1.0 - q_l)
+        + (1.0 - P.lock) * (P.r + P.lra) * (q_i - q_l),
+        (P.deltaI + P.kill_boost + P.ab_kill + P.edit) * (1.0 - q_i)
+        + P.p * (q_v - q_i),
+        P.c * (1.0 - q_v)
+        + beta * (P.alpha * (q_l - q_v) + (1.0 - P.alpha) * (q_i - q_v)),
+    ]
+
+
+def extinction_q(P: Params, T: float, days: float) -> np.ndarray:
+    """Per-cell extinction probabilities q = (q_L, q_I, q_V) at ``days``.
+
+    For the linearised process (target cells fixed at T) the probability
+    generating function stays a product, so the extinction probability from
+    (L, I, V) is exactly q_L**L * q_I**I * q_V**V. q solves the backward ODE
+    below from q(0) = 0; its t -> infinity limit is the minimal fixed point of
+    the same equations. Once the fast I/V chain has died out, q_I = q_V = 1
+    and q_L(t) = 1 - exp(-reservoir_loss_rate(P) * t).
+    """
+    sol = solve_ivp(extinction_rhs, (0.0, days), [0.0, 0.0, 0.0],
+                    args=(P, T), method="LSODA", rtol=1e-12, atol=1e-14)
+    if not sol.success:
+        raise RuntimeError(f"extinction ODE failed: {sol.message}")
+    return sol.y[:, -1]
+
+
+def exact_extinction(P: Params, y0, days: float, volume: float = 1.0) -> dict:
+    """Exact P(extinct by ``days``) for the linearised process, no sampling.
+
+    ``y0`` = [T, L, I, V] per mL and counts scale with ``volume`` (1 = one
+    millilitre, VOLUME_ML = body). T is held fixed, the same linearisation the
+    SSA makes within a waiting interval. ``log10_p`` stays finite when the
+    probability underflows, which is the normal case at body scale.
+    """
+    q = extinction_q(P, float(y0[0]), days)
+    counts = np.array([y0[1], y0[2], y0[3]], dtype=float) * volume
+    log10_p = float(np.sum(counts * np.log10(q)))
+    p = float(10.0 ** log10_p) if log10_p > -323.0 else 0.0
+    return {"q_L": float(q[0]), "q_I": float(q[1]), "q_V": float(q[2]),
+            "counts": [float(x) for x in counts],
+            "log10_p": log10_p, "p": p, "method": "exact"}
+
+
+def cure_threshold_rate(N: float, days: float) -> float:
+    """Per-cell L-loss rate needed for a 50% chance of cure within ``days``.
+
+    Inverts P = exp(-N*exp(-lambda*days)) = 0.5, i.e.
+    lambda = ln(N / ln 2) / days. For N = 1e5 cells and 730 days this is
+    ~0.0163/day: only mechanisms that raise the L-loss rate above it can cure
+    half the time at body scale within two years.
+    """
+    if N <= 1 or days <= 0:
+        return 0.0
+    return math.log(N / math.log(2.0)) / days
+
+
+def expected_cure_days(P: Params, y0, volume: float = 1.0) -> float:
+    """Expected days to sterilising cure in the L-limited regime: H_N / lambda.
+
+    Each latent cell is lost independently at rate lambda = reservoir_loss_rate;
+    the last of N exponential clocks has expectation H_N (harmonic number,
+    digamma(N+1)+Euler gamma). The short I/V transient is not included. This is
+    the timescale the horizon probability depends on, and unlike an SSA median
+    it is not conditioned on rare early extinction.
+    """
+    n = max(float(y0[1]) * volume, 0.0)
+    lam = reservoir_loss_rate(P)
+    if n <= 0:
+        return 0.0
+    if lam <= 0:
+        return float("inf")
+    return float((digamma(n + 1.0) + np.euler_gamma) / lam)
 
 
 def _cell_virion_event(rng, P: Params, T: float, latent: int, infected: int,

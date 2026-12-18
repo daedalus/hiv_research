@@ -51,6 +51,16 @@ Living task list for the hiv_research project. Update on every work session.
       needs branch and bound with a durability upper bound; only then can the
       saturation point of the durability curve be certified.
 ## Done
+- [x] **Exact extinction probability for the reservoir model (2026-12-18).**
+      `src.reservoir_model.extinction_q` / `exact_extinction`: the linearised
+      process has a product-form generating function, so P(extinct by t) is
+      exactly q_L^L q_I^I q_V^V from a 3-D backward ODE. Validated against the
+      Gillespie SSA (3/3 Wilson CIs contain the exact value). At 730 days
+      q_I=q_V=1 to machine precision, so only L-directed mechanisms matter and
+      the 50% cure threshold is lambda_L*t = ln(N/ln 2) (0.0163/day at body
+      scale); `tools/reservoir_exact.py` turns the SSA's underflowing bounds
+      into finite exponents and ranks expected cure days. Tests
+      `tests/test_reservoir_exact.py` (9).
 - [x] **Track 3 identifiability of the exact cocktail search (2026-12-18).**
       `tools/bnab_identifiability.py`: exact pair/triple durability over the
       whole bnAb set with intersection counts, near-optimum counts, strain

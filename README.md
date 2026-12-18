@@ -67,6 +67,7 @@ tools/
   fetch_hivdb.py        # caches Stanford HIVdb genotype-phenotype tables under data/hivdb/
   fetch_unaids.py       # caches the newest UNAIDS AIDSinfo downloads under data/unaids/
   bnab_identifiability.py # exact CATNAP cocktail optima and identifiability checks
+  reservoir_exact.py    # exact extinction probabilities for the reservoir model
 outputs/                # generated CSVs, figures, dashboard
 tests/
   test_units.py         # fast, network-free unit tests
@@ -99,6 +100,7 @@ python tools/fetch_hivdb.py               # Stanford HIVdb phenotype tables (onc
 python tools/fetch_unaids.py --list       # available UNAIDS AIDSinfo downloads
 python tools/fetch_unaids.py              # latest UNAIDS estimates (once)
 python tools/bnab_identifiability.py      # exact CATNAP cocktail search (needs data/catnap)
+python tools/reservoir_exact.py           # exact Track 2 extinction (no SSA noise)
 pytest -q                                 # or: make test (CI runs the same)
 formal/run_tlc.sh                         # TLA+ model check (CI runs it too; needs java)
 ```
@@ -250,6 +252,18 @@ infection. The mechanism check shows this is structural, not a wiring gap:
 with ART off, the same knob lowers the post-cure reservoir (253.8 -> 229.8);
 under ART both runs give 11.29. Killing productively infected cells does not
 substitute for a cure directed at the latent reservoir.
+
+The **extinction layer is now exact**: for the linearised process the
+generating function stays a product, so P(extinct by t) =
+q_L(t)^L q_I(t)^I q_V(t)^V with q from a 3-D backward ODE (`extinction_q`,
+`exact_extinction`), validated against the SSA (3/3 CIs contain the exact
+value). At a 730-day horizon q_I = q_V = 1 to machine precision, so only
+L-directed mechanisms change the cure probability, and the 50% cure threshold
+is exactly lambda_L t = ln(N/ln 2) (0.0163/day at body scale): only per-cell L
+editing crosses it. The SSA's body-scale bounds become finite exponents
+(shock-and-kill 2.5e-6, ART 1e-9987, block-and-lock 1e-57788), and expected
+cure days rank CRISPR 2.1 < Combination 60 < shock-and-kill 1211 < ART 7679 <
+block-and-lock 23527 (`tools/reservoir_exact.py`).
 
 Robustness layers on the same model:
 
@@ -483,7 +497,7 @@ model-checks its invariants with TLC.
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 82 experimental hypotheses (110 ledger rows; the rest are
+  exploratory: 84 experimental hypotheses (112 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they

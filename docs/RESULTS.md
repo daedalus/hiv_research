@@ -12,8 +12,8 @@ readings), **illustrative** (model-dependent, not a measurement).
 Multiplicity caveat: the hypotheses were tested sequentially, each conditioned
 on the previous outcome, with no family-wise or FDR control across the ledger.
 "Proved" means a controlled test held, not a corrected discovery; the chance
-that some claim reached p < 0.05 across the 82 experimental hypotheses
-(110 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
+that some claim reached p < 0.05 across the 84 experimental hypotheses
+(112 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
 (`kind=literature`) are lookups, not tests run here.
 
 Evidence stage (`stage` column): **exploratory** = the test was chosen after
@@ -93,6 +93,35 @@ What this does **not** show:
 - Epitope classes are CATNAP binding-type strings (a quarter are ambiguous);
   coarse-graining them does not change the exact k=2/k=3 winners, but the
   resilience of other combinations can be inflated by class splitting.
+
+## Track 2 - exact extinction probability for the reservoir model (2026-12-18)
+
+Question: the stochastic extinction layer reports P(extinct) from a Gillespie
+SSA, and at body scale the SSA returns 0 or an upper bound. Can the extinction
+probability be computed exactly instead?
+
+Method: for the linearised process (target cells fixed), the probability
+generating function of (L, I, V) stays a product, so
+P(extinct by t | L, I, V) = q_L(t)^L q_I(t)^I q_V(t)^V with q the solution of a
+3-D backward ODE from q(0) = 0 (`src.reservoir_model.extinction_q`,
+`exact_extinction`). Validated against the Gillespie SSA on small states, and
+applied to every scenario at 1 mL and body scale (`tools/reservoir_exact.py`).
+
+| # | Claim | Evidence | Status |
+|---|-------|----------|--------|
+| 1 | The exact extinction probability is a product of per-cell probabilities | The generator maps product-form functions to product form; the ODE is solved to 1e-12; the pure-death case matches its closed form and the initial slopes are the loss rates; the SSA CI contains the exact value in all 3 validation cases (e.g. edit 0.02, 5L: SSA 0.0200 [0.0147, 0.0271] vs exact 0.0243) | proved |
+| 2 | At horizons long compared with I/V clearance, only L-directed mechanisms matter | q_I = q_V = 1 to machine precision by 730 days, so P = (1 - exp(-lambda_L t))^N with lambda_L = deltaL + edit + (1-lock)(r+lra): killing infected cells (ADCC, kill_boost) cannot change the cure probability | proved (linearised model) |
+| 3 | Body-scale cure is governed by an exact threshold | 50% cure needs lambda_L t = ln(N/ln 2), i.e. 0.0163/day for N=1e5 and t=730: CRISPR (0.0215) and Combination (0.0165) cross it, while reactivation or killing strategies (<=0.0065) do not | proved (model); parameters illustrative |
+| 4 | The exact values change the SSA's body-scale statements | SSA: shock-and-kill upper bound 2.73e-6, CRISPR 1.0, ART bound underflows. Exact: 2.5e-6, ~1.0, 1e-9987; expected cure days CRISPR 2.1, Combination 60, shock-and-kill 1211, ART 7679, block-and-lock 23527 | no conclusion reverses; the bounds become finite exponents |
+
+What this does **not** show:
+
+- Not a clinical claim: the parameters are literature-scale, not a patient fit,
+  so the absolute years are illustrative.
+- The exact probability is for the linearised process (T fixed) and uses the
+  ODE reservoir mean as the initial count; the SSA's lognormal placeholder is
+  not resolved.
+- It does not say which intervention will work in people.
 
 ## Earlier tracks (one line each; details in README.md)
 

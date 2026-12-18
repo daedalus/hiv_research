@@ -1,0 +1,90 @@
+"""Tests for the exact extinction solution of the reservoir model (Track 2)."""
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import pytest
+
+from src import reservoir_model as rm
+
+T = rm.Params().lam / rm.Params().dT
+
+
+def test_q_initial_slope_is_the_loss_rates():
+    P = rm.Params(art=rm.ART_BLOCK, edit=0.02)
+    slope = rm.extinction_rhs(0.0, np.zeros(3), P, T)
+    assert slope == pytest.approx([P.deltaL + P.edit, P.deltaI + P.edit, P.c])
+
+
+def test_q_pure_death_matches_closed_form():
+    # no production, no infection, no reactivation: three independent deaths
+    P = rm.Params(p=0.0, art=1.0, r=0.0, lra=0.0, lock=0.0, edit=0.03)
+    days = 10.0
+    q = rm.extinction_q(P, 1.0e6, days)
+    assert q[0] == pytest.approx(1 - math.exp(-(P.deltaL + P.edit) * days))
+    assert q[1] == pytest.approx(1 - math.exp(-(P.deltaI + P.edit) * days))
+    assert q[2] == pytest.approx(1 - math.exp(-P.c * days))
+
+
+def test_q_monotone_and_bounded():
+    P = rm.Params(art=rm.ART_BLOCK, edit=0.02)
+    previous = np.zeros(3)
+    for days in (0.1, 1.0, 10.0, 100.0, 730.0):
+        q = rm.extinction_q(P, T, days)
+        assert np.all(q >= previous - 1e-12)
+        assert np.all((q >= 0.0) & (q <= 1.0))
+        previous = q
+
+
+def test_exact_extinction_is_the_product():
+    P = rm.Params(art=rm.ART_BLOCK, edit=0.02)
+    y0 = (T, 5.0, 2.0, 3.0)
+    ex = rm.exact_extinction(P, y0, 30.0)
+    q = rm.extinction_q(P, T, 30.0)
+    expected = 5 * math.log10(q[0]) + 2 * math.log10(q[1]) + 3 * math.log10(q[2])
+    assert ex["log10_p"] == pytest.approx(expected)
+    assert ex["p"] == pytest.approx(10 ** expected)
+    assert (ex["q_L"], ex["q_I"], ex["q_V"]) == pytest.approx(tuple(q))
+
+
+def test_exact_extinction_zero_state_is_certain():
+    ex = rm.exact_extinction(rm.Params(art=rm.ART_BLOCK), (T, 0.0, 0.0, 0.0), 730.0)
+    assert ex["log10_p"] == 0.0 and ex["p"] == 1.0
+
+
+def test_exact_extinction_underflow_keeps_the_exponent():
+    ex = rm.exact_extinction(rm.Params(art=rm.ART_BLOCK),
+                             (T, 100.0, 10.0, 10.0), 730.0,
+                             volume=rm.VOLUME_ML)
+    assert ex["p"] == 0.0                      # 10**log10_p underflows
+    assert math.isfinite(ex["log10_p"]) and ex["log10_p"] < -323.0
+
+
+def test_cure_threshold_rate_inverts_half_cure():
+    N, days = 1.0e5, 730.0
+    lam = rm.cure_threshold_rate(N, days)
+    # pure L-loss extinction at that rate is 50% (Poisson inversion is exact
+    # here because exp(-lam*days) is tiny)
+    p = math.exp(N * math.log1p(-math.exp(-lam * days)))
+    assert p == pytest.approx(0.5, rel=1e-3)
+    assert rm.cure_threshold_rate(N * 10, days) > lam
+    assert rm.cure_threshold_rate(N, days * 2) < lam
+    assert rm.cure_threshold_rate(1.0, days) == 0.0
+
+
+def test_reservoir_loss_rate_combines_death_edit_reactivation():
+    P = rm.Params(deltaL=5e-4, edit=0.02, lock=0.5, r=1e-3, lra=5e-3)
+    assert rm.reservoir_loss_rate(P) == pytest.approx(
+        5e-4 + 0.02 + 0.5 * (1e-3 + 5e-3))
+
+
+def test_expected_cure_days_is_harmonic_over_rate():
+    P = rm.Params(deltaL=5e-4, edit=0.0, lock=1.0, r=0.0, lra=0.0)
+    # one latent cell: H_1 = 1, so the expectation is the exponential mean
+    assert rm.expected_cure_days(P, (T, 1.0, 0.0, 0.0)) == pytest.approx(2000.0)
+    assert rm.expected_cure_days(P, (T, 0.0, 0.0, 0.0)) == 0.0
+    # more cells and faster loss both move the expectation monotonically
+    assert rm.expected_cure_days(P, (T, 10.0, 0.0, 0.0)) > 2000.0
+    faster = rm.Params(deltaL=5e-4, edit=0.02, lock=1.0)
+    assert rm.expected_cure_days(faster, (T, 10.0, 0.0, 0.0)) < 1000.0
