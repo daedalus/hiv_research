@@ -18,8 +18,10 @@ own stratum, so every pair keeps the same strains as the raw excess).
 Statistics: the same nearest-neighbour matching on both breadths, class-label
 permutation null, and leave-one-bnAb-out jackknife as bnab_real_panel.py.
 Challenges: 5/10/20 difficulty bins, IC50 thresholds 1/10/50, near-clonal
-pairs removed (heavy-chain 3-mer Jaccard >= 0.9), and a strain split-half
-repeat of every pair.
+pairs removed (heavy-chain 3-mer Jaccard >= 0.9), a strain split-half repeat
+of every pair, strain families at 90% Env identity weighted as one unit
+(with a relatedness-balance check), and the contrast inside each subtype
+block.
 
 Usage:
     bnab_redundancy_mechanism.py [--permutations 10000] [--seed 0]
