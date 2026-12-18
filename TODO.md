@@ -45,6 +45,13 @@ Living task list for the hiv_research project. Update on every work session.
       needs branch and bound with a durability upper bound; only then can the
       saturation point of the durability curve be certified.
 ## Done
+- [x] **ATI method-gap decomposition (2026-12-18).**
+      `tools/ati_method_gap.py` + `tests/test_ati_method_gap.py` (4): the ~30x
+      is draw selection, not the stochastic machinery. Baseline draw 110.9 d
+      deterministic vs 121.7 d stochastic; ensemble 3.7 vs 7.4 (paired 2.02);
+      removing the lognormal changes nothing. The remaining mismatch to the
+      observed 16-32 d is the post-ART viremia/reservoir distribution
+      (blocker 11). Recorded as disproved, not a breakthrough.
 - [x] **Inducible immune control in the ATI phase (2026-12-18).**
       `tools/ati_immune_inducible.py` + `tests/test_ati_immune_inducible.py` (6):
       the pre-registered form s*V/(V+K), K=1e4, calibrated on A5345, fails - no
