@@ -327,6 +327,33 @@ The 14 complete genomes:
 - Track 4 tracks the HIV trial pipeline; VMV has no licensed vaccine and
   control is by test-and-cull [WP][LJ2013].
 
+### 12.4 Sequence comparison with HIV-1 (measured)
+
+`tools/compare_vmv_hiv.py` aligns every VMV CDS product (NC_001452.1,
+KV1772) against every HIV-1 HXB2 CDS product (NC_001802.1) with local
+alignment (BLOSUM62, BLAST-like gap costs), reports the best hit per VMV
+protein with a z-score against shuffled VMV sequences (10 shuffles,
+seed 0), and measures nucleotide 20-mer sharing. Outputs:
+`outputs/vmv_hiv_proteins.csv`, `outputs/vmv_hiv_kmers.csv`.
+
+| VMV protein | len | aligned | identity | z vs shuffle |
+|-------------|-----|---------|----------|--------------|
+| pol | 1101 | 917 | 38.6% | 250.3 |
+| gag | 442 | 399 | 29.8% | 47.3 |
+| env | 983 | 229 | 27.5% | 26.8 |
+| tat | 94 | 17 | 47.1% | 1.8 |
+| rev | 167 | 25 | 24.0% | -0.8 |
+| vif | 230 | 62 | 24.2% | -3.3 |
+
+- Protein-level homology is strong for *pol*, *gag* and *env*; *tat*,
+  *rev* and *vif* are not distinguishable from the null (the 47.1%
+  identity of *tat* covers 17 residues and is what shuffling produces).
+  The *tat* result is a caution for hypothesis H2, not evidence either
+  way about the protein's function.
+- Nucleotide-level sharing is zero: 0 of 9,081 VMV 20-mers occur in HXB2
+  on either strand (shuffled HXB2 control: also 0). The detectable
+  relationship is at the protein-domain level only.
+
 ## 13. Hypotheses
 
 Interpretation, not facts. H1-H8 are the rows added to `HYPOTHESES.csv`
