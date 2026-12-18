@@ -60,6 +60,8 @@ formal/
 tools/
   tla.py                # @tla.machine / @tla.entry markers
   tla_extract.py        # extracts a TLA+ model from a marked class and checks it with TLC
+  fetch_hivoligodb.py   # caches the HIVoligoDB SQLite catalogue under data/hivoligodb/
+  hivoligodb_analysis.py # cross-checks it against Track 1 Env conservation
 outputs/                # generated CSVs, figures, dashboard
 tests/
   test_units.py         # fast, network-free unit tests
@@ -105,6 +107,17 @@ subtype-neutral: equal-group weighting shifts positions by up to 0.36 and
 moves 53 positions across the 0.85 robust-conservation threshold
 (label-shuffled p 0.005, `tools/subtype_balanced_conservation.py`), though
 the group weights are noisy.
+
+**Track 1 cross-check - HIVoligoDB.** The published HIVoligoDB catalogue
+(Carneiro et al., Database 2017; 380 HIV-1 and 65 HIV-2 primers/probes with MSA
+conservation scores) is fetched by `tools/fetch_hivoligodb.py` and audited by
+`tools/hivoligodb_analysis.py`. Its documented Score = mean(PIS, 3'PIS, PPI)
+holds to 0.0067 (2-decimal truncation, n=445), primer PIS agrees with its own
+30 nt window profile (Spearman 0.909/0.910 HIV-1/HIV-2, permutation p 0.0001),
+and the 60 Env oligos that match the HXB2 env CDS agree with this track's
+per-position conservation (Spearman 0.452, p 0.0005) - an independent alignment
+on the same numbering. Caveats: the window table is in alignment coordinates,
+and the alignments themselves are not in the database (blocker 21).
 
 **Track 1b - Vulnerability map.** Extends Track 1: sequences are clustered by
 identity (a clade proxy, since NCBI headers lack subtype labels) and a position
@@ -426,7 +439,7 @@ model-checks its invariants with TLC.
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 66 experimental hypotheses (94 ledger rows; the rest are
+  exploratory: 69 experimental hypotheses (97 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they
