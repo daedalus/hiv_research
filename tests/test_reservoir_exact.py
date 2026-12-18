@@ -183,3 +183,49 @@ def test_ati_bound_holds_and_is_not_predictive():
     # inverting the bound gives a positive lower bound on the reservoir
     assert all(r["implied_min_reservoir"] > 0 for r in rows)
     assert rex.rank_power(len(rows)) > 0.05   # n=2 cannot reject
+
+
+# ------------------------------------- lognormal reservoir distribution
+def test_lognormal_extinction_matches_monte_carlo():
+    rng = np.random.default_rng(0)
+    m, sigma, q, reps = 2.0, 0.7, 0.6, 400_000
+    mu = math.log(m) - 0.5 * sigma * sigma
+    draws = rng.lognormal(mu, sigma, reps)
+    values = q ** draws
+    mc, se = values.mean(), values.std(ddof=1) / math.sqrt(reps)
+    assert rm.lognormal_extinction(m, sigma, q) == pytest.approx(mc, abs=4 * se)
+
+
+def test_lognormal_extinction_degenerate_is_q_power():
+    # sigma = 0: L is exactly its mean, so E[q^L] = q^mean
+    assert rm.lognormal_extinction(3.0, 0.0, 0.5) == pytest.approx(0.5 ** 3)
+    assert rm.lognormal_extinction(0.0, 0.7, 0.5) == 1.0
+
+
+def test_regression_normal_mgf_is_not_the_lognormal_extinction():
+    # exp(mu ln q + sigma^2 ln(q)^2/2) is the MGF of a NORMAL L, not of the
+    # lognormal the SSA draws: it is off by 5x here ...
+    m, sigma, q = 11.292, 0.7, 0.6651
+    mu = math.log(m) - 0.5 * sigma * sigma
+    normal_mgf = math.exp(mu * math.log(q) + 0.5 * sigma * sigma * math.log(q) ** 2)
+    exact = rm.lognormal_extinction(m, sigma, q)
+    assert normal_mgf > 5 * exact
+    # ... and near q = 1 it returns a probability above 1, which is impossible
+    m2, q2 = 0.293, 0.9913
+    mu2 = math.log(m2) - 0.5 * sigma * sigma
+    near_one = math.exp(mu2 * math.log(q2) + 0.5 * 0.49 * math.log(q2) ** 2)
+    assert near_one > 1
+    assert 0.0 < rm.lognormal_extinction(0.293, 0.7, 0.9913) < 1.0
+
+
+def test_exact_extinction_lognormal_sigma_shifts_only_the_reservoir():
+    P = rm.Params(art=rm.ART_BLOCK, edit=0.02)
+    y0 = (T, 5.0, 2.0, 3.0)
+    days = 730.0
+    base = rm.exact_extinction(P, y0, days)
+    wide = rm.exact_extinction(P, y0, days, reservoir_sigma=0.7)
+    q = rm.extinction_q(P, T, days)
+    expected = (math.log10(rm.lognormal_extinction(5.0, 0.7, q[0]))
+                + 2 * math.log10(q[1]) + 3 * math.log10(q[2]))
+    assert wide["log10_p"] == pytest.approx(expected)
+    assert wide["log10_p"] != base["log10_p"]
