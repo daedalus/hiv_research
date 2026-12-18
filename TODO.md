@@ -46,6 +46,14 @@ Living task list for the hiv_research project. Update on every work session.
       needs branch and bound with a durability upper bound; only then can the
       saturation point of the durability curve be certified.
 ## Done
+- [x] **Cure-probability frontier (2026-12-18).**
+      `tools/cure_frontier.py` + `tests/test_cure_frontier.py` (5): 72-point
+      intervention grid with the exact body-scale extinction. The 730-day 50%
+      threshold is lambda_L*=0.01549/day; the frontier is one-dimensional near
+      it (1e-4 dex) but not globally (0.048 dex), and infected-cell killing
+      cannot reach it. LRA alone needs 0.014/day (14x the modeled
+      shock-and-kill dose), editing 0.014/day. No external validation set of
+      ATI endpoints exists (n=2, and the exact quantity is a bound).
 - [x] **HIVdb phenotype mutation screen (2026-12-18).**
       `tools/hivdb_mutation_effects.py` + `tests/test_hivdb_mutation_effects.py`
       (10): per-drug ridge with CV, a conservative listed set (HIVdb handout

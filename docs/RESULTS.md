@@ -135,6 +135,17 @@ uninformative against the ODE mean. With n=2 the smallest two-sided rank p
 for a perfect match is 1.00, so the criterion cannot be tested here -
 recorded as a bound, not a predictor (`outputs/ati_exact_bound.csv`).
 
+Cure frontier: the 730-day 50% threshold is lambda_L* = ln(N/ln 2)/t =
+0.01549/day at the post-ART body reservoir (N=56,460), i.e. edit +
+(1-lock)(r+lra) = 0.01399 beyond the baseline death/reactivation. A 72-point
+grid (edit x lra x lock x kill_boost) confirms the frontier is one-dimensional
+near the threshold (max spread 0.003 dex within fixed lambda) but not globally
+(4.174 dex against a pre-specified 0.01 tolerance): the I/V transient leaks
+into the exponent once N amplifies it. The practical reading: LRA alone needs
+0.014/day (14x the modeled shock-and-kill dose) and editing needs 0.014/day,
+while killing infected cells cannot reach the frontier
+(`tools/cure_frontier.py`, `outputs/cure_frontier.csv`).
+
 ## HIVdb phenotype screen (2026-12-18)
 
 Question: do the HIVdb phenotype tables hide a resistance mutation with an

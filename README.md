@@ -68,6 +68,7 @@ tools/
   fetch_unaids.py       # caches the newest UNAIDS AIDSinfo downloads under data/unaids/
   bnab_identifiability.py # exact CATNAP cocktail optima and identifiability checks
   reservoir_exact.py    # exact extinction probabilities for the reservoir model
+  cure_frontier.py      # exact 50% cure frontier over intervention parameters
   hivdb_mutation_effects.py # conditional mutation effects in the HIVdb phenotype data
 outputs/                # generated CSVs, figures, dashboard
 tests/
@@ -102,6 +103,7 @@ python tools/fetch_unaids.py --list       # available UNAIDS AIDSinfo downloads
 python tools/fetch_unaids.py              # latest UNAIDS estimates (once)
 python tools/bnab_identifiability.py      # exact CATNAP cocktail search (needs data/catnap)
 python tools/reservoir_exact.py           # exact Track 2 extinction (no SSA noise)
+python tools/cure_frontier.py             # exact 50% cure frontier over interventions
 pytest -q                                 # or: make test (CI runs the same)
 formal/run_tlc.sh                         # TLA+ model check (CI runs it too; needs java)
 ```
@@ -278,7 +280,10 @@ cure days rank CRISPR 2.1 < Combination 60 < shock-and-kill 1211 < ART 7679 <
 block-and-lock 23527 (`tools/reservoir_exact.py`). Against ATI studies the exact
 value is only a bound: at the two comparable endpoints it is 10^-40,801 and
 10^-36,825 versus observed non-rebound 0.11 and 0.044, and n=2 cannot rank-test
-(smallest two-sided p 1.00).
+(smallest two-sided p 1.00). The cure frontier is exact: the 730-day 50%
+threshold is lambda_L = 0.01549/day (edit + (1-lock)(r+lra) = 0.01399 beyond
+baseline), one-dimensional to 0.003 dex near it but 4.2 dex globally,
+and unreachable by infected-cell killing (`tools/cure_frontier.py`).
 
 Robustness layers on the same model:
 
