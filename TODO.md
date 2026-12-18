@@ -45,6 +45,11 @@ Living task list for the hiv_research project. Update on every work session.
       needs branch and bound with a durability upper bound; only then can the
       saturation point of the durability curve be certified.
 ## Done
+- [x] **Track 5 CIGAR walk formalized.** `formal/CigarWalk.tla`: query/reference
+      counters as a state machine over the ops; I1 bound, I2/I3 prefix-sum
+      exactness, I4 aligned + soft clips = len(SEQ). `CigarWalkPanel` TLC
+      green; differential test vs `aligned_query_length` and the SAM
+      accounting on the real NFS SAMs. No new bug.
 - [x] **Cross-track: shortlist vs bNAb-ReP IC50 labels (2026-12-18).**
       `tools/shortlist_bnab_escape.py` + `tests/test_shortlist_bnab_escape.py`:
       variant-count-matched mean delta -0.307 for VRC01 (p < 0.0005) and

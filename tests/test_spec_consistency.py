@@ -15,7 +15,9 @@ It also re-checks the spec invariants P1-P4 in Python on the same panels.
 """
 from __future__ import annotations
 
+import glob
 import itertools
+import os
 import random
 from pathlib import Path
 
@@ -521,3 +523,67 @@ def test_env_map_invariants_on_cached_env():
         assert len({r for r, _ in pairs}) == len(pairs)                  # I5
         assert all(r1 < r2 and q1 < q2
                    for (r1, q1), (r2, q2) in zip(pairs, pairs[1:]))       # I2
+
+
+# ---------------------------------------------------------------- cigar walk
+QUERY_OPS = set("MI=X")
+
+
+def spec_ops(cigar):
+    """Transcription of CigarWalk.tla's op sequence from a CIGAR string.
+
+    A token is a digit run followed by one op letter; anything else resets the
+    digits, so malformed text is not an op.
+    """
+    ops, digits = [], ""
+    for ch in cigar:
+        if ch.isdigit():
+            digits += ch
+        elif ch in "MIDNSHP=X" and digits:
+            ops.append((int(digits), ch))
+            digits = ""
+        else:
+            digits = ""
+    return ops
+
+
+def spec_query_total(cigar):
+    """Transcription of QuerySum(Len(Ops))."""
+    return sum(n for n, op in spec_ops(cigar) if op in QUERY_OPS)
+
+
+def test_cigar_walk_matches_spec():
+    """aligned_query_length equals the spec's prefix-sum total."""
+    from src import hiv_fusion_detect as hfd
+    rng = random.Random(23)
+    for _ in range(300):
+        cigar = "".join(str(rng.randint(0, 30)) + rng.choice("MIDNSHP=X")
+                        for _ in range(rng.randint(0, 6)))
+        assert hfd.aligned_query_length(cigar) == spec_query_total(cigar)
+    # adversarial: junk between tokens, trailing digits, lowercase, empty
+    for cigar in ("", "10Z5M", "M10", "5M5", "0M", "10m5M", "5M2D3N"):
+        assert hfd.aligned_query_length(cigar) == spec_query_total(cigar)
+
+
+SAM_DIR = os.environ.get("HIV_SAM_DIR", "/media/nfs_op/backup/dclavijo/hiv_real_data")
+SAM_FILES = sorted(glob.glob(os.path.join(SAM_DIR, "*hivlocal.sam")))
+
+
+@pytest.mark.skipif(not SAM_FILES, reason="real SAM data not mounted")
+def test_cigar_sam_accounting_on_real_data():
+    """I4 on real SAMs: aligned query + soft clips == len(SEQ), and <= it."""
+    checked = 0
+    for path in SAM_FILES:
+        for line in open(path):
+            if line.startswith("@"):
+                continue
+            fields = line.rstrip("\n").split("\t")
+            if len(fields) < 11 or fields[9] == "*":
+                continue
+            ops = spec_ops(fields[5])
+            aligned = sum(n for n, op in ops if op in QUERY_OPS)
+            soft = sum(n for n, op in ops if op == "S")
+            assert aligned + soft == len(fields[9]), (path, fields[0], fields[5])
+            assert aligned <= len(fields[9])
+            checked += 1
+    assert checked > 0
