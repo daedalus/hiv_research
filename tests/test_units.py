@@ -871,6 +871,30 @@ def test_subtype_of_header():
     assert esv.subtype_of("01_AE.TH.90.CN0018") == "01_AE"
 
 
+def test_regression_contact_positions_are_zero_based():
+    # structure contacts are 0-based HxB2 indices while hxb2_pos is 1-based:
+    # a contact at index 5 is HxB2 position 6 and must not match position 5.
+    import pandas as pd
+    uni = pd.DataFrame({"hxb2_pos": [5, 6, 100, 101],
+                        "rel_sasa": [0.1, 0.2, 0.3, 0.4]})
+    on = esv.contact_enrichment(uni, {6}, {5}, n_perm=100, seed=0)
+    off = esv.contact_enrichment(uni, {5}, {5}, n_perm=100, seed=0)
+    assert on["hits"] == 1
+    assert off["hits"] == 0
+
+
+def test_contact_enrichment_shift_equivariant():
+    # shifting the universe, the positive set and the contacts by the same
+    # offset must not change the overlap: no absolute numbering is assumed.
+    import pandas as pd
+    uni = pd.DataFrame({"hxb2_pos": [10, 11, 50, 51, 52],
+                        "rel_sasa": [0.1, 0.2, 0.3, 0.4, 0.5]})
+    a = esv.contact_enrichment(uni, {11, 51}, {10}, n_perm=50, seed=0)
+    shifted = uni.assign(hxb2_pos=uni["hxb2_pos"] + 7)
+    b = esv.contact_enrichment(shifted, {18, 58}, {17}, n_perm=50, seed=0)
+    assert a["hits"] == b["hits"] == 1
+
+
 # ---------------------------------------------------------------- Track 1d permutations
 def test_regression_protective_variant_not_called_escape():
     # C marks only SENSITIVE strains (label 1): a protection signal, not escape.

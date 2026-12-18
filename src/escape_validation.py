@@ -300,7 +300,8 @@ def contact_enrichment(uni: pd.DataFrame, pos: set[int], contacts: set[int],
     from scipy.stats import hypergeom
 
     fair = set(uni["hxb2_pos"].astype(int))
-    C = contacts & fair
+    # structure contacts are 0-based indices into HxB2; hxb2_pos is 1-based
+    C = {c + 1 for c in contacts} & fair
     S = pos & fair
     k = len(S & C)
     M = len(fair)

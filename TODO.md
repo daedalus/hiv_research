@@ -39,6 +39,12 @@ Living task list for the hiv_research project. Update on every work session.
       (library primitives today; no track needs them yet).
 
 ## Done
+- [x] **Challenge pass on Track 1d: found a real bug.** `contact_enrichment`
+      compared 0-based structure contacts with 1-based HxB2 positions
+      (off-by-one, regression test `test_regression_contact_positions_are_zero_based`).
+      Corrected 3NGB numbers: columnwise 6/21 (p 0.011, matched 0.031), global
+      3/11 (p 0.081, matched 0.099) - the contact validation is no longer
+      established. HYPOTHESES rows 39-40 corrected, earlier figures withdrawn.
 - [x] **Epitope-specificity control.** The de-noised set hits 0/11 4NCO
       (PGT122/35O22) interface positions but 5/11 3NGB contacts on the same
       universe. HYPOTHESES row 44.
@@ -132,8 +138,8 @@ Living task list for the hiv_research project. Update on every work session.
       Data on NFS, symlinked from `data/jaffa/real/`.
 - [x] **Multi-structure replication of the VRC01 contact validation.**
       `tools/vrc01_structure_replication.py`: on 15 RCSB VRC01-class Env complexes
-      the de-noised set is contact-enriched in 14/15 (fold 4.8-9.2) and the pooled
-      set in 0/15. HYPOTHESES row 43.
+      the de-noised set is contact-enriched at p<0.05 in 12/15 (fold 2.3-6.7; the pooled
+      set in 0/15), corrected after an off-by-one found in the challenge pass.
 - [x] **Claims audit vs outputs and registry (2026-12-18).** Every README numeric
       claim re-checked against `outputs/` (Tracks 1c/1d/1e/1f/1g/2/5 all match);
       the mogamulizumab calibration (-59.39% HTLV-1 proviral load, 24 weeks)
