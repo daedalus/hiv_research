@@ -43,6 +43,11 @@ Living task list for the hiv_research project. Update on every work session.
       (library primitives today; no track needs them yet).
 
 ## Done
+- [x] **Cocktail line closed: no external panel (2026-12-18).** The
+      10E8+VRC07 recommendation cannot be tested outside CATNAP: bNAb-ReP has
+      33 bnAb alignments but IC50_50 labels only for VRC01/VRC34.01, and 10E8
+      is absent entirely; the CATNAP releases overlap heavily. Recorded as
+      blocker 20; the line stays closed until a labelled external panel exists.
 - [x] **Track 3 cross-release check (2026-12-18).** The documented panel
       rule and ranking rerun on the 2020 CATNAP release
       (`--matrix data/catnap/2020/panel_matrix.csv --tag 2020`): the k=2
