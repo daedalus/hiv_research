@@ -15,7 +15,9 @@ N*exp(-lambda t): the 50% threshold is lambda*t = ln(N/ln 2).
 Checks:
   - SSA validation on small states (exact vs Gillespie, Wilson CI);
   - scenario table at 1 mL and body scale;
-  - the scenario's own 50% cure threshold.
+  - the scenario's own 50% cure threshold;
+  - ATI studies: exact extinction as a lower bound on observed non-rebound
+    (the exact quantity is threshold-free), and the rank power 2/n!.
 
 Usage:
     python tools/reservoir_exact.py [--reps 2000] [--seed 0]
@@ -26,6 +28,7 @@ Outputs:
 from __future__ import annotations
 
 import argparse
+import math
 import os
 import sys
 
@@ -101,6 +104,53 @@ def scenario_rows() -> list[dict]:
     return rows
 
 
+def rank_power(n: int) -> float:
+    """Smallest two-sided permutation p for a perfect rank match: 2/n!.
+
+    A perfect Spearman match cannot reach p < 0.05 until n >= 5, so a small
+    ATI comparison is untestable however clean its ranks look.
+    """
+    return 2.0 / math.factorial(n) if n > 1 else float("nan")
+
+
+def ati_bound_rows() -> list[dict]:
+    """Exact extinction bound next to each ATI study with a usable endpoint.
+
+    The exact quantity is P(reservoir extinct), which implies "not rebounded"
+    but is not equivalent (viral control also prevents rebound), and it has no
+    threshold: a study's threshold only identifies which ATI endpoint it is.
+    ``implied_min_reservoir`` inverts the bound, so it is a lower bound on the
+    effective reservoir, not an estimate of it.
+    """
+    art = rm.run_scenario(rm.SCENARIOS[0])
+    P = rm.ati_params(rm.Params())
+    y0 = art["_y_after_cure"]
+    T = float(y0[0])
+    rows = []
+    for study in rm.load_ati_studies():
+        if (study.get("comparable") or "").strip() != "yes":
+            continue
+        if not study.get("timepoint_days") or not study.get("frac_not_rebounded"):
+            continue
+        days = float(study["timepoint_days"])
+        observed = float(study["frac_not_rebounded"])
+        q = rm.extinction_q(P, T, days)
+        ex = rm.exact_extinction(P, y0, days, volume=rm.VOLUME_ML)
+        rows.append({
+            "study": study["study"], "n": int(study["n"]),
+            "threshold_copies": int(float(study["threshold_copies"])),
+            "timepoint_days": days,
+            "observed_not_rebounded": observed,
+            "exact_log10_p_extinct": ex["log10_p"],
+            "exact_p_extinct": ex["p"],
+            "bound_holds": ex["p"] <= observed,
+            "implied_min_reservoir": (math.log(observed) / math.log(q[0])
+                                      if 0.0 < observed < 1.0 and q[0] < 1.0
+                                      else float("nan")),
+        })
+    return rows
+
+
 def _write_csv(name: str, rows: list[dict]) -> str:
     import csv
 
@@ -140,6 +190,21 @@ def main() -> None:
         print(f"  {r['scenario']:18s} {r['n_latent_body']:10.4g} {r['lambda']:8.5f} "
               f"{r['log10_p_ml']:10.3f} {r['log10_p_body']:12.1f} "
               f"{r['lambda_over_half_cure']:10.2f} {r['expected_cure_days']:10.1f}")
+
+    print("\nATI bound check (exact extinction vs observed non-rebound):")
+    ati = ati_bound_rows()
+    for r in ati:
+        print(f"  {r['study']:14s} n={r['n']:3d} thr={r['threshold_copies']:5d} "
+              f"t={r['timepoint_days']:5.0f} observed={r['observed_not_rebounded']:.3f} "
+              f"exact={r['exact_log10_p_extinct']:7.1f} dex "
+              f"bound={'holds' if r['bound_holds'] else 'FAILS'}")
+    if ati:
+        p_min = rank_power(len(ati))
+        print(f"  rank test: n={len(ati)}, smallest two-sided p for a perfect "
+              f"match {p_min:.2f} -> "
+              f"{'untestable' if p_min > 0.05 else 'testable'}")
+        ati_path = _write_csv("ati_exact_bound.csv", ati)
+        print(f"wrote {ati_path}")
 
     path = _write_csv("reservoir_exact.csv", val + scen)
     print(f"\nwrote {path}")

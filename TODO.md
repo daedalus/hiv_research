@@ -62,8 +62,11 @@ Living task list for the hiv_research project. Update on every work session.
       q_I=q_V=1 to machine precision, so only L-directed mechanisms matter and
       the 50% cure threshold is lambda_L*t = ln(N/ln 2) (0.0163/day at body
       scale); `tools/reservoir_exact.py` turns the SSA's underflowing bounds
-      into finite exponents and ranks expected cure days. Tests
-      `tests/test_reservoir_exact.py` (9).
+      into finite exponents and ranks expected cure days. Against ATI studies
+      the exact value is only a bound: 10^-40801.5 and 10^-36825.3 at the two
+      comparable endpoints vs observed non-rebound 0.11 and 0.044, with n=2
+      making the smallest two-sided rank p 1.00 (`outputs/ati_exact_bound.csv`).
+      Tests `tests/test_reservoir_exact.py` (11).
 - [x] **Track 3 identifiability of the exact cocktail search (2026-12-18).**
       `tools/bnab_identifiability.py`: exact pair/triple durability over the
       whole bnAb set with intersection counts, near-optimum counts, strain

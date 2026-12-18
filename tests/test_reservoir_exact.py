@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import itertools
 import math
+import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -10,6 +12,12 @@ from scipy.sparse import lil_matrix
 from scipy.sparse.linalg import expm_multiply
 
 from src import reservoir_model as rm
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT / "tools") not in sys.path:
+    sys.path.insert(0, str(ROOT / "tools"))
+
+import reservoir_exact as rex  # noqa: E402
 
 T = rm.Params().lam / rm.Params().dT
 
@@ -157,3 +165,21 @@ def test_regression_extinction_keeps_surviving_parents():
         q = rm.extinction_q(P, T, days)
         got = q[0] ** init[0] * q[1] ** init[1] * q[2] ** init[2]
         assert got == pytest.approx(want, abs=1e-6)
+def test_rank_power_is_two_over_factorial():
+    assert rex.rank_power(2) == pytest.approx(1.0)
+    assert rex.rank_power(3) == pytest.approx(2 / 6)
+    assert rex.rank_power(4) == pytest.approx(2 / 24)
+    assert rex.rank_power(5) == pytest.approx(2 / 120)
+    assert math.isnan(rex.rank_power(1))
+
+
+def test_ati_bound_holds_and_is_not_predictive():
+    rows = rex.ati_bound_rows()
+    assert len(rows) == 2              # only RIO and A5345 have both fields
+    assert all(r["bound_holds"] for r in rows)
+    # the exact extinction is orders of magnitude below the observed fraction
+    assert all(r["exact_log10_p_extinct"] < -3 for r in rows)
+    assert all(0 < r["observed_not_rebounded"] < 1 for r in rows)
+    # inverting the bound gives a positive lower bound on the reservoir
+    assert all(r["implied_min_reservoir"] > 0 for r in rows)
+    assert rex.rank_power(len(rows)) > 0.05   # n=2 cannot reject
