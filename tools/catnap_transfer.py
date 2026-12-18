@@ -91,6 +91,75 @@ def transfer_distribution(hit: np.ndarray, axis: int, splits: int = SPLITS,
     return np.array([transfer_auc(hit, axis, rng, shuffle) for _ in range(splits)])
 
 
+def pair_durability(hit: np.ndarray, classes: np.ndarray,
+                    strains) -> np.ndarray:
+    """Durability numerator per bnAb pair: cross-class co-hits / |strains|."""
+    sub = hit[:, list(strains)].astype(np.float32)
+    G = sub @ sub.T
+    iu = np.triu_indices(len(classes), 1)
+    return np.where((classes[:, None] != classes[None, :])[iu], G[iu], 0.0) / len(strains)
+
+
+def select_strains(hit: np.ndarray, classes: np.ndarray, bnabs, m: int) -> list[int]:
+    """Greedily pick m strains that preserve the pair-durability ranking.
+
+    The target is the full-panel durability over the pairs of ``bnabs``; each
+    step adds the strain with the highest Spearman. Nan (a constant vector) is
+    treated as the worst score, never as a win.
+    """
+    B = hit[bnabs].astype(np.float32)
+    cb = classes[bnabs]
+    iu = np.triu_indices(len(bnabs), 1)
+    diff = cb[:, None] != cb[None, :]
+    contrib = np.einsum('is,js->sij', B, B)
+    target = np.where(diff[iu], contrib.sum(axis=0)[iu], 0.0) / hit.shape[1]
+    chosen: list[int] = []
+    G = np.zeros((len(bnabs),) * 2)
+    for _ in range(min(m, hit.shape[1])):
+        best_rho, best_strain = -np.inf, None
+        for strain in range(hit.shape[1]):
+            if strain in chosen:
+                continue
+            values = np.where(diff[iu], (G + contrib[strain])[iu], 0.0) / (len(chosen) + 1)
+            rho = stats.spearman(values, target)
+            rho = -np.inf if np.isnan(rho) else rho
+            if best_strain is None or rho > best_rho:
+                best_rho, best_strain = rho, strain
+        chosen.append(best_strain)
+        G += contrib[best_strain]
+    return chosen
+
+
+def cocktail_compression(hit: np.ndarray, classes: np.ndarray, m: int = 10,
+                         splits: int = 20, seed: int = SEED) -> dict:
+    """Does an m-strain panel preserve the durability ranking and the winner?
+
+    H1: held-out-bnAb Spearman between the m-strain and full-panel durability
+    rankings. H2: the m-strain best pair equals the full-panel best pair.
+    """
+    rng = np.random.default_rng(seed)
+    full = pair_durability(hit, classes, np.arange(hit.shape[1]))
+    rhos, matches = [], []
+    for _ in range(splits):
+        perm = rng.permutation(len(classes))
+        train, test = perm[: len(perm) // 2], perm[len(perm) // 2:]
+        strains = select_strains(hit, classes, train, m)
+        rho = stats.spearman(pair_durability(hit[test], classes[test], strains),
+                             pair_durability(hit[test], classes[test],
+                                             np.arange(hit.shape[1])))
+        rhos.append(rho)
+        matches.append(int(np.argmax(pair_durability(hit, classes, strains))
+                           == int(np.argmax(full))))
+    rhos = np.array(rhos, dtype=float)
+    valid = rhos[~np.isnan(rhos)]
+    return {"h1_rho_mean": float(valid.mean()) if valid.size else float("nan"),
+            "h1_rho_lo": float(np.percentile(valid, 2.5)) if valid.size else float("nan"),
+            "h1_rho_hi": float(np.percentile(valid, 97.5)) if valid.size else float("nan"),
+            "h1_rho_min": float(valid.min()) if valid.size else float("nan"),
+            "h1_n_valid": int(valid.size),
+            "h2_winner_match": float(np.mean(matches))}
+
+
 def compression_rho(hit: np.ndarray, size: int, rng) -> float:
     """Spearman of breadth on ``size`` random strains with full breadth."""
     subset = rng.choice(hit.shape[1], size, replace=False)
@@ -116,6 +185,7 @@ def run(splits: int = SPLITS, compression_reps: int = COMPRESSION_REPS,
     for release, path in RELEASES.items():
         panel = common_panel(load_matrix(path))
         hit = panel.ic50 < THRESHOLD
+        classes = np.array(panel.classes)
         rows += [{"release": release, "metric": "n_bnabs", "value": hit.shape[0]},
                  {"release": release, "metric": "n_strains", "value": hit.shape[1]}]
         for axis, name in ((1, "heldout_strains"), (0, "heldout_bnabs")):
@@ -131,6 +201,9 @@ def run(splits: int = SPLITS, compression_reps: int = COMPRESSION_REPS,
         for size, rho in compression_curve(hit, reps=compression_reps, seed=seed).items():
             rows.append({"release": release, "metric": f"breadth_rho_{size}_strains",
                          "value": rho})
+        for key, value in cocktail_compression(hit, classes).items():
+            rows.append({"release": release, "metric": f"cocktail10_{key}",
+                         "value": value})
     return rows
 
 

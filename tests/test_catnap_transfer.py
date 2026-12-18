@@ -77,3 +77,40 @@ def test_distributions_are_seeded():
     first = ct.transfer_distribution(NESTED, 1, 20, seed=7)
     assert np.array_equal(first, ct.transfer_distribution(NESTED, 1, 20, seed=7))
     assert not np.array_equal(first, ct.transfer_distribution(NESTED, 1, 20, seed=8))
+
+
+def test_pair_durability_hand_computed():
+    hit = np.array([[1, 1, 0], [0, 1, 0]], bool)
+    classes = np.array(["A", "B"])
+    # the pair co-hits only strain 1: 1/3 over all strains, 1.0 over {1}
+    assert ct.pair_durability(hit, classes, [0, 1, 2])[0] == pytest.approx(1 / 3)
+    assert ct.pair_durability(hit, classes, [1])[0] == pytest.approx(1.0)
+
+
+def test_select_strains_prefers_the_discriminating_strain():
+    hit = np.array([[1, 0, 0], [1, 0, 0], [0, 0, 0]], bool)
+    classes = np.array(["A", "B", "A"])
+    # only strain 0 makes the A-B pair look better than same-class pairs
+    assert ct.select_strains(hit, classes, [0, 1, 2], 1) == [0]
+    chosen = ct.select_strains(hit, classes, [0, 1, 2], 2)
+    assert chosen[0] == 0 and len(set(chosen)) == 2
+
+
+def test_cocktail_compression_keys_and_ranges():
+    hit = np.random.default_rng(0).random((6, 8)) < 0.5
+    classes = np.array(["A", "B", "C", "A", "B", "C"])
+    result = ct.cocktail_compression(hit, classes, splits=5)
+    assert set(result) == {"h1_rho_mean", "h1_rho_lo", "h1_rho_hi",
+                           "h1_rho_min", "h1_n_valid", "h2_winner_match"}
+    assert result["h1_n_valid"] >= 1
+    assert -1.0 <= result["h1_rho_mean"] <= 1.0
+    assert 0.0 <= result["h2_winner_match"] <= 1.0
+
+
+def test_regression_select_strains_all_tied_candidates():
+    # two same-class bnAbs make every durability value (and every Spearman)
+    # zero or nan; the selector must still return m distinct strains
+    hit = np.array([[1, 1, 0], [1, 0, 1]], bool)
+    classes = np.array(["A", "A"])
+    chosen = ct.select_strains(hit, classes, [0, 1], 5)
+    assert len(chosen) == hit.shape[1] and len(set(chosen)) == hit.shape[1]

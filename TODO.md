@@ -45,15 +45,25 @@ Living task list for the hiv_research project. Update on every work session.
       needs branch and bound with a durability upper bound; only then can the
       saturation point of the durability curve be certified.
 ## Done
+- [x] **Track 1d discriminator attempt (2026-12-18).**
+      `tools/track1d_discriminator.py` + `tests/test_track1d_discriminator.py` (5):
+      the interaction of escape-hot labels with conservation on DMS mutation
+      tolerance is +0.0462 vs a joint-shuffle null +0.0051 +/- 0.0377 (p 0.125
+      one-sided). The independent-shuffle p 0.018 is anti-conservative. 80%
+      power needs 0.094, so 7 antibodies cannot separate the two readings -
+      recorded as need more info, not a breakthrough.
 - [x] **CATNAP transfer structure (2026-12-18).**
-      `tools/catnap_transfer.py` + `tests/test_catnap_transfer.py` (7): on the
+      `tools/catnap_transfer.py` + `tests/test_catnap_transfer.py` (11): on the
       common panel, bnAb breadth measured on half the strains predicts the
       other half at AUC 0.899 (2025) / 0.906 (2020), while strain difficulty
       predicts held-out bnAbs at only 0.590 / 0.586 (null 0.500). Ten strains
       reproduce the full-panel bnAb ranking at Spearman 0.946 / 0.950. The
       asymmetry replicates: breadth is portable across strains, strain
-      resistance is bnAb-specific. Individual-level ATI validation is blocked
-      (ROAD_BLOCKERS 22: ACTG agreement, reCAPTCHA, Dryad 403).
+      resistance is bnAb-specific. A 10-strain panel also preserves the pair
+      durability ranking on held-out bnAbs (0.948 / 0.938) but not the exact
+      optimal pair (0/20 in 2025, 18/20 in 2020). Individual-level ATI
+      validation is blocked (ROAD_BLOCKERS 22: ACTG agreement, reCAPTCHA,
+      Dryad 403).
 - [x] **Visna-maedi H9: Tat vs Vpr by genome position (2026-12-18).**
       `tools/vmv_orf_colinearity.py`: the single 95-aa accessory ORF
       between vif and env sits at normalised -0.003 of that window, where
