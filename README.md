@@ -381,6 +381,18 @@ analysis, or as JAFFA candidates. The negative is consistent with these
 junctions being rare enough to require the study's full 71-sample depth; it is
 not evidence of absence.
 
+On productively infected GFP+ cells (SRP470556, run SRR26701241; FASTQs
+md5-verified against ENA), HIV reads are abundant - 3.7M read IDs carry an HIV
+local alignment - but there is still no junction evidence. Naive gene-pair
+counting reports 16,251 HIV1-containing reads, which a strict segment filter
+(>=40 bp aligned, MAPQ>=20) reduces to 9 reads at four unrelated loci
+(TNFRSF25 4, ZMYND19 2, WASH5P 2, RRM2 1): every one is a mate pair with one
+HIV mate and one host mate, with no split read spanning a junction. That is the
+template-switching signature of HIV-abundant libraries, not HIV-host fusion
+transcripts. The raw 16k count comes from 27 bp MAPQ-0 host segments inside a
+KLF15 repeat, so pair counting without segment filters overstates HIV-host
+chimeras by ~1800x.
+
 ## Formal verification (TLA+)
 
 The discrete logic of `src/bnab_coverage.py` is specified in `formal/Coverage.tla`
