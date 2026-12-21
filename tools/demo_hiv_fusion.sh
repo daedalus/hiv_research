@@ -3,7 +3,7 @@
 #   ./demo_hiv_fusion.sh [output_dir]
 # Requires the HIV-aware reference (JAFFA-version-2.5/ref_hiv).
 set -euo pipefail
-J=/home/dclavijo/my_code/hiv_caccine/JAFFA-version-2.5
+J=/home/dclavijo/my_code/hiv_research/JAFFA-version-2.5
 CHIMERAS=/media/nfs_op/backup/dclavijo/jaffa_ref_build/hiv/chimeras.fasta
 OUT=${1:-/tmp/opencode/jaffa_hiv_demo}
 

@@ -3,7 +3,7 @@
 #   ref/     : human hg38 + GENCODE49 reference
 #   ref_hiv/ : same, with HIV-1 (HXB2) transcripts added to the transcriptome
 set -euo pipefail
-J=/home/dclavijo/my_code/hiv_caccine/JAFFA-version-2.5
+J=/home/dclavijo/my_code/hiv_research/JAFFA-version-2.5
 B=/media/nfs_op/backup/dclavijo/jaffa_ref_build
 
 # ---------- ref/ : human reference ----------
