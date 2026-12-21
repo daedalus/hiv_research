@@ -492,6 +492,12 @@ locus in independent libraries. Three deeply sequenced reactivated samples
 JAFFA_direct_hiv on the SRR26701241 subset also
 yields 0 candidates (4,311 reads filtered, 102,257 deduped reads) once its
 filter stage is patched for a transcriptome/annotation version mismatch.
+Long-read Nanopore direct-RNA data from HIV-infected T cells (GSE316546, 7
+PromethION runs) does produce HIV-host chimeras (181 distinct pairs, segments
+hundreds of bp), but they are not reproducible: HIV breakpoints concentrate at
+8400-8800 of the viral genome, runs share the same molecules, and every exact
+junction is a single molecule after deduplication - the RT template-switching
+signature, not fusion transcripts.
 
 ## Formal verification (TLA+)
 
