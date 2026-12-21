@@ -380,35 +380,52 @@ def master_extinction(P, T, days: float, cap=ORACLE_CAP,
 
 
 def mixture_weights(mean_l: float, sigma: float, v_mean: float,
-                    cap_l: int, cap_v: int) -> tuple[np.ndarray, np.ndarray, float, float]:
-    """(P(round(L)=l), P(Poisson(v_mean)=v), L tail, V tail)."""
+                    cap_l: int, cap_v: int, kind: str = "lognormal",
+                    gamma_shape: float = 2.0) -> tuple[np.ndarray, np.ndarray,
+                                                       float, float]:
+    """(P(round(L)=l), P(Poisson(v_mean)=v), L tail, V tail).
+
+    ``kind`` selects the reservoir distribution: the mean-preserving
+    lognormal of the SSA, or a Gamma with the same mean (shape gamma_shape).
+    """
+    from scipy.stats import gamma as gamma_dist
     from scipy.stats import lognorm as lognorm_dist, poisson
 
-    mu = math.log(mean_l) - 0.5 * sigma * sigma
-    scale = math.exp(mu)
-    if sigma <= 0:   # degenerate: all mass on the rounded mean
-        w_l = np.zeros(cap_l + 1)
-        w_l[min(int(round(mean_l)), cap_l)] = 1.0
-        cdf = np.concatenate([[0.0], np.cumsum(w_l)])
-    else:
-        edges = np.arange(cap_l + 1) - 0.5
-        cdf = lognorm_dist.cdf(np.maximum(edges, 0.0), s=sigma, scale=scale)
+    edges = np.maximum(np.arange(cap_l + 1) - 0.5, 0.0)
+    if kind == "gamma":
+        scale = mean_l / gamma_shape
+        cdf = gamma_dist.cdf(edges, a=gamma_shape, scale=scale)
         cdf = np.concatenate([[0.0], cdf[1:],
-                              [lognorm_dist.cdf(cap_l + 0.5, s=sigma, scale=scale)]])
-        w_l = np.diff(cdf)
+                              [gamma_dist.cdf(cap_l + 0.5, a=gamma_shape, scale=scale)]])
+    else:
+        mu = math.log(mean_l) - 0.5 * sigma * sigma
+        scale = math.exp(mu)
+        if sigma <= 0:   # degenerate: all mass on the rounded mean
+            w_l = np.zeros(cap_l + 1)
+            w_l[min(int(round(mean_l)), cap_l)] = 1.0
+            cdf = np.concatenate([[0.0], np.cumsum(w_l)])
+        else:
+            cdf = lognorm_dist.cdf(edges, s=sigma, scale=scale)
+            cdf = np.concatenate([[0.0], cdf[1:],
+                                  [lognorm_dist.cdf(cap_l + 0.5, s=sigma,
+                                                    scale=scale)]])
+    w_l = np.diff(cdf)
     w_v = poisson.pmf(np.arange(cap_v + 1), v_mean)
     return w_l, w_v, float(1.0 - cdf[-1]), float(1.0 - w_v.sum())
 
 
 ORACLE_BASE = dict(label="default", params=ORACLE_PARAMS, days=ORACLE_DAYS,
                    cap=ORACLE_CAP, mean_l=ORACLE_MEAN_L, sigma=ORACLE_SIGMA,
-                   v_mean=ORACLE_V_MEAN, i0=ORACLE_I0)
+                   v_mean=ORACLE_V_MEAN, i0=ORACLE_I0, kind="lognormal",
+                   gamma_shape=2.0)
 # Second pre-registered configuration: more infection, a longer horizon and a
 # wider reservoir, where the product form has more room to fail. Same
 # criterion, fixed before the run.
 ORACLE_RUNS = (ORACLE_BASE,
                {**ORACLE_BASE, "label": "hard", "params": dict(p=5.0, c=10.0, art=0.5),
-                "days": 60.0, "cap": (10, 6, 16), "mean_l": 3.0, "sigma": 1.0})
+                "days": 60.0, "cap": (10, 6, 16), "mean_l": 3.0, "sigma": 1.0},
+               {**ORACLE_BASE, "label": "gamma", "kind": "gamma",
+                "gamma_shape": 2.0})
 
 
 def oracle_check(reps: int = ORACLE_REPS, seed: int = SEED, **overrides) -> dict:
@@ -418,12 +435,14 @@ def oracle_check(reps: int = ORACLE_REPS, seed: int = SEED, **overrides) -> dict
     T = P.lam / P.dT
     M = master_extinction(P, T, cfg["days"], cap=cfg["cap"], i0=cfg["i0"])
     w_l, w_v, tail_l, tail_v = mixture_weights(
-        cfg["mean_l"], cfg["sigma"], cfg["v_mean"], cfg["cap"][0], cfg["cap"][2])
+        cfg["mean_l"], cfg["sigma"], cfg["v_mean"], cfg["cap"][0], cfg["cap"][2],
+        kind=cfg["kind"], gamma_shape=cfg["gamma_shape"])
     oracle = float(w_l @ M @ w_v)
     tail = float(tail_l * float(M[-1] @ w_v) + tail_v)
     ssa = rm.stochastic_extinction(
         P, (T, cfg["mean_l"], float(cfg["i0"]), cfg["v_mean"]), cfg["days"],
-        n_rep=reps, seed=seed, reservoir_sigma=cfg["sigma"])
+        n_rep=reps, seed=seed, reservoir_sigma=cfg["sigma"],
+        reservoir_dist=cfg["kind"], gamma_shape=cfg["gamma_shape"])
     w_lo, w_hi = stats.wilson_ci(ssa["p_extinct"] * reps, reps)
     return {"label": cfg["label"], "oracle": oracle, "tail_bound": tail,
             "ssa_p": ssa["p_extinct"],

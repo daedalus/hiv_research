@@ -319,3 +319,25 @@ def test_predicted_extinction_quantiles_are_ordered():
     assert 0 < horizon < 1
     assert 0 <= quantiles[0] <= quantiles[1] <= quantiles[2] <= rm.CURE_DAYS
     assert rate > 0
+
+
+# ------------------------------------- other reservoir distributions
+def test_poisson_extinction_is_the_pgf():
+    assert rm.poisson_extinction(0.0, 0.5) == 1.0
+    assert rm.poisson_extinction(1.0, 0.5) == pytest.approx(math.exp(-0.5))
+    assert rm.poisson_extinction(2.0, 0.3) == pytest.approx(math.exp(-2.0 * 0.7))
+
+
+def test_gamma_extinction_is_the_laplace_transform():
+    # shape 1 (exponential, scale 2): E[q^L] = 1/(1 - 2 ln q)
+    q = 0.5
+    assert rm.gamma_extinction(1.0, 2.0, q) == pytest.approx(1 / (1 - 2 * math.log(q)))
+    # concentrated limit: Gamma(k, m/k) -> m, so E[q^L] -> q^m
+    assert rm.gamma_extinction(1e7, 2.0 / 1e7, 0.5) == pytest.approx(0.5 ** 2, rel=1e-6)
+
+
+def test_gamma_weights_are_a_distribution():
+    w_l, w_v, tail_l, tail_v = rex.mixture_weights(2.0, 0.7, 1.0, 6, 12, kind="gamma")
+    assert w_l.sum() + tail_l == pytest.approx(1.0)
+    assert w_v.sum() + tail_v == pytest.approx(1.0)
+    assert (w_l >= 0).all()

@@ -614,6 +614,20 @@ def lognormal_extinction(mean: float, sigma: float, q: float) -> float:
     return float(np.sum(weights * np.exp(math.log(q) * np.exp(mu + sigma * nodes))))
 
 
+def poisson_extinction(mean: float, q: float) -> float:
+    """E[q**L] for L ~ Poisson(mean): exp(-mean(1-q)) exactly."""
+    if not 0.0 < q <= 1.0:
+        raise ValueError("q must be in (0, 1]")
+    return math.exp(-mean * (1.0 - q))
+
+
+def gamma_extinction(shape: float, scale: float, q: float) -> float:
+    """E[q**L] for L ~ Gamma(shape, scale): (1 - scale*ln q)**-shape exactly."""
+    if not 0.0 < q <= 1.0:
+        raise ValueError("q must be in (0, 1]")
+    return float((1.0 - scale * math.log(q)) ** (-shape))
+
+
 def exact_extinction(P: Params, y0, days: float, volume: float = 1.0,
                      reservoir_sigma: float = 0.0) -> dict:
     """Exact P(extinct by ``days``) for the linearised process, no sampling.
@@ -748,6 +762,8 @@ def _simulate_one(rng, P: Params, T: float, latent: int, infected: int,
 def stochastic_extinction(P: Params, y0, days: float, n_rep: int = EXTINCTION_REPS,
                           seed: int = EXTINCTION_SEED,
                           reservoir_sigma: float = 0.0,
+                          reservoir_dist: str = "lognormal",
+                          gamma_shape: float = 2.0,
                           bound_skip: float | None = None) -> dict:
     """Probability that the latent reservoir goes extinct within ``days``.
 
@@ -758,6 +774,8 @@ def stochastic_extinction(P: Params, y0, days: float, n_rep: int = EXTINCTION_RE
     reach 0: with virions still present, an empty cell compartment is not a
     sterilising cure.
 
+    ``reservoir_dist`` selects the reservoir draw: the mean-preserving
+    lognormal (default) or a Gamma of the same mean with shape ``gamma_shape``.
     With ``bound_skip``, runs whose rigorous upper bound is below it are not
     simulated: the row reports p_extinct 0, ci_hi = the bound and method
     "bound". That is an upper bound, never a measured zero.
@@ -767,7 +785,11 @@ def stochastic_extinction(P: Params, y0, days: float, n_rep: int = EXTINCTION_RE
     rng = np.random.default_rng(seed)
     l_mean = max(float(y0[1]), 0.0)
     i0 = int(round(max(float(y0[2]), 0.0)))
-    if reservoir_sigma > 0 and l_mean > 0:
+    if l_mean > 0 and reservoir_dist == "gamma":
+        # same mean, different shape: the extinction is E[q^L], not q^E[L]
+        l0_draws = np.maximum(np.round(
+            rng.gamma(gamma_shape, l_mean / gamma_shape, n_rep)), 0)
+    elif reservoir_sigma > 0 and l_mean > 0:
         # mean-preserving: E[draw] = l_mean, so the ODE value is recovered
         # on average while individual replicates span several-fold.
         mu = math.log(l_mean) - 0.5 * reservoir_sigma ** 2
