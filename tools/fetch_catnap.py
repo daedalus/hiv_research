@@ -179,17 +179,17 @@ def binding_type(meta: dict) -> str:
 
 
 def long_rows(assay: list[dict], abs_meta: dict[str, dict],
-              virus_meta: dict[str, dict]) -> list[dict]:
-    """One row per IC50 measurement, with the relevant metadata joined in."""
+              virus_meta: dict[str, dict], field: str = "IC50") -> list[dict]:
+    """One row per assay measurement, with the relevant metadata joined in."""
     out = []
     for r in assay:
-        ic50, censoring = parse_ic50(r.get("IC50", ""))
+        ic50, censoring = parse_ic50(r.get(field, ""))
         if not censoring:
             continue
         ab, virus = r["Antibody"], r["Virus"]
         out.append({
             "antibody": ab, "virus": virus,
-            "ic50": ic50, "censoring": censoring,
+            field.lower(): ic50, "censoring": censoring,
             "binding_class": binding_type(abs_meta.get(ab, {})),
             "virus_subtype": virus_meta.get(virus, {}).get("Subtype", ""),
             "virus_tier": virus_meta.get(virus, {}).get("Tier", ""),
@@ -203,8 +203,8 @@ def virus_name(row: dict) -> str:
     return row.get("---Virus name") or row.get("Virus name") or ""
 
 
-def write_long(rows: list[dict], path: str) -> None:
-    fields = ["antibody", "virus", "ic50", "censoring", "binding_class",
+def write_long(rows: list[dict], path: str, field: str = "ic50") -> None:
+    fields = ["antibody", "virus", field, "censoring", "binding_class",
               "virus_subtype", "virus_tier", "reference", "pubmed_id"]
     with open(path, "w", newline="") as fh:
         writer = csv.DictWriter(fh, fieldnames=fields, lineterminator="\n")
@@ -212,11 +212,11 @@ def write_long(rows: list[dict], path: str) -> None:
         writer.writerows(rows)
 
 
-def write_matrix(rows: list[dict], path: str) -> Panel:
+def write_matrix(rows: list[dict], path: str, field: str = "ic50") -> Panel:
     """Wide bnAb x strain matrix, replicate pairs collapsed to a geomean."""
     pairs: dict[tuple[str, str], list[float]] = {}
     for r in rows:
-        pairs.setdefault((r["antibody"], r["virus"]), []).append(r["ic50"])
+        pairs.setdefault((r["antibody"], r["virus"]), []).append(r[field])
     bnabs = sorted({ab for ab, _ in pairs})
     strains = sorted({strain for _, strain in pairs})
     classes = {r["antibody"]: r["binding_class"] for r in rows}
@@ -248,6 +248,8 @@ def main() -> None:
     ap.add_argument("--snapshot", choices=tuple(ARCHIVE), default=DEFAULT_SNAPSHOT,
                     help="Wayback release to use when the live site is down")
     ap.add_argument("--outdir", default=OUTDIR)
+    ap.add_argument("--assay-field", choices=("IC50", "IC80", "ID50"),
+                    default="IC50", help="assay column to turn into the matrix")
     ap.add_argument("--force", action="store_true", help="re-download cached files")
     args = ap.parse_args()
     os.makedirs(os.path.join(args.outdir, "raw"), exist_ok=True)
@@ -264,11 +266,12 @@ def main() -> None:
     assay = read_tsv(paths["assay"])
     abs_meta = {r["Name"]: r for r in read_tsv(paths["abs"])}
     virus_meta = {virus_name(r): r for r in read_tsv(paths["viruses"])}
-    rows = long_rows(assay, abs_meta, virus_meta)
-    long_path = os.path.join(args.outdir, "ic50_long.csv")
-    matrix_path = os.path.join(args.outdir, "panel_matrix.csv")
-    write_long(rows, long_path)
-    panel = write_matrix(rows, matrix_path)
+    rows = long_rows(assay, abs_meta, virus_meta, field=args.assay_field)
+    suffix = "" if args.assay_field == "IC50" else f"_{args.assay_field.lower()}"
+    long_path = os.path.join(args.outdir, f"ic50{suffix}_long.csv")
+    matrix_path = os.path.join(args.outdir, f"panel_matrix{suffix}.csv")
+    write_long(rows, long_path, field=args.assay_field.lower())
+    panel = write_matrix(rows, matrix_path, field=args.assay_field.lower())
 
     measured = np.isfinite(panel.ic50)
     print(f"{len(panel.bnabs)} bnAbs x {len(panel.strains)} strains, "

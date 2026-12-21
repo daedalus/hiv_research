@@ -413,7 +413,10 @@ assumption; the class matrix does not predict their deviation from
 independence (rho +0.11, p 0.47; power 0.42) - `tools/bnab_regimen_validation.py`.
 Replicate IC50s straddle the 10 ug/mL cutoff in 6.3% of the 21,896 multiply
 measured pairs (within-pair log SD 90th pct 0.94), so a single-assay hit call
-carries a ~6% flip rate (`tools/catnap_replicate_noise.py`). The exact minimum cover is also known: no
+carries a ~6% flip rate (`tools/catnap_replicate_noise.py`). The result also
+holds at the stricter IC80 endpoint: contrast -0.0230 (95% CI
+[-0.0298, -0.0162], p = 1e-4), held-out-bnAb triples 0.0190 -> 0.0154 vs
+shuffled 0.0175 - endpoint robustness, not new measurements. The exact minimum cover is also known: no
 2-bnAb cocktail covers all 253 well-measured strains and exactly 940 3-bnAb
 cocktails do (e.g. 10-1074+10E8+PG16; 1,076 on the 2020 release, 376 shared by
 name) - `tools/bnab_exact_covers.py` - so the durability winners are not
@@ -555,7 +558,7 @@ model-checks its invariants with TLC.
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 136 experimental hypotheses (164 ledger rows; the rest are
+  exploratory: 137 experimental hypotheses (165 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they

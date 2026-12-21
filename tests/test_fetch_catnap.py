@@ -30,6 +30,12 @@ def test_geomean_is_exp_of_mean_log():
     assert fc.geomean([0.0, 1.0]) == pytest.approx(math.sqrt(fc.MIN_POSITIVE))
 
 
+def test_long_rows_reads_the_requested_field():
+    assay = [{"Antibody": "A", "Virus": "v", "IC50": "0.1", "IC80": "2.5"}]
+    rows = fc.long_rows(assay, {}, {}, field="IC80")
+    assert rows[0]["ic80"] == 2.5 and "ic50" not in rows[0]
+
+
 def test_binding_type_accepts_both_column_names():
     # the 2024 file says "Binding Type", the 2020 file says "Type"
     assert fc.binding_type({"Binding Type": "CD4bs"}) == "CD4bs"
