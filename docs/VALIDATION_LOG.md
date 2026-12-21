@@ -164,3 +164,34 @@ coverage = 1 - prod f ("optimistic").
   first enumeration rule (dedupe by sorted picks) was incomplete and
   undercounted (230); the complete binary-branching rule is what ships, and
   both are cross-checked against brute force in the unit tests.
+
+## 2026-12-21 - Sharp mean bound for resistance-aware coverage
+
+### Change
+`tools/bnab_resistance_lp.py` (new) and tests in `tests/test_bnab_resistance.py`;
+the `resistance_bounds` docstring now marks its upper endpoint as per-strain.
+
+### Formula under test
+E[coverage] = sum_s w_s (1 - P(all hitters of s fail)) with global marginals
+sum_s w_s q(i,s) = f_i. For fixed conditional marginals q the per-strain
+Frechet bound on P(all fail) is attained, so the sharp upper bound is
+1 - min of sum_s w_s z_s subject to z_s >= sum_{i in H(s)} q(i,s) - (|H(s)|-1),
+z_s >= 0, and the marginal equalities.
+
+### Before
+`resistance_bounds` plugged q = f at every strain: it let each bnAb fail with
+probability f at every strain it neutralises, ignoring that a bnAb hitting only
+part of the strains must carry all its failures there.
+
+### After
+- Counterexample (2 bnAbs, 2 strains, f = (0.5, 0.5)): exhaustive integer
+  joints give max mean coverage 0.5; the old value was 0.75. Regression test
+  `test_regression_per_strain_upper_is_not_jointly_sharp`.
+- The LP detects infeasible inputs (f_i above the neutralised strain
+  fraction), which the old code accepted silently:
+  `test_lp_infeasible_when_resistance_exceeds_neutralised_fraction`.
+- Real panel (`tools/bnab_resistance_lp.py`): 10E8+VRC07 per-strain 0.976251
+  vs LP sharp 1.000000; 10E8+VRC01+PGDM1400 0.995603 vs 1.000000 (both
+  feasible). The per-strain value is not a bound on the mean in either
+  direction; the LP is exact (each strain's joint is built independently).
+  The pessimistic end 1 - min f stays sharp (nested coupling).

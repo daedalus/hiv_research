@@ -316,3 +316,66 @@ def test_minimum_cocktails_reports_every_smallest_cover():
     assert size == 2
     assert {frozenset(c) for c in covers} == {
         frozenset(c) for c in bc.minimal_covers(panel)}
+
+
+# ------------------------------------------ sharp mean bound (LP, not per strain)
+def _brute_mean_upper(hit_rows, f, D):
+    """Max strain-weighted mean coverage over every integer joint, by hand.
+
+    Two strains, per-strain mass D/2, cells (strain, failure subset of that
+    strain's hitters). Only small D is feasible; the point is an oracle.
+    """
+    cells = []
+    for s, hitters in enumerate(hit_rows):
+        cells.extend((s, frozenset(c)) for r in range(len(hitters) + 1)
+                     for c in itertools.combinations(hitters, r))
+    mass = D // len(hit_rows)
+    best = 0.0
+    for counts in itertools.product(range(D + 1), repeat=len(cells)):
+        if sum(counts) != D:
+            continue
+        if any(sum(c for (s, _), c in zip(cells, counts) if s == t) != mass
+               for t in range(len(hit_rows))):
+            continue
+        if any(sum(c for (_, sub), c in zip(cells, counts) if i in sub)
+               != round(f[i] * D) for i in range(len(f))):
+            continue
+        covered = sum(0.5 * (mass - c) / mass
+                      for (s, sub), c in zip(cells, counts)
+                      if sub == frozenset(hit_rows[s]))
+        best = max(best, covered)
+    return best
+
+
+def test_regression_per_strain_upper_is_not_jointly_sharp():
+    # 2 bnAbs, 2 strains; bnAb B neutralises only s0, so with f=(0.5, 0.5) it
+    # must fail always on s0 (q=1). Exhaustive joints give max coverage 0.5,
+    # while resistance_bounds plugs q=f everywhere and reports 0.75.
+    ic50 = np.array([[0.1, 0.1], [0.1, 50.0]])
+    panel = bc.Panel(["A", "B"], ["X", "Y"], ["s0", "s1"], ic50,
+                     np.zeros((2, 2), bool))
+    f = [0.5, 0.5]
+    assert bc.resistance_bounds(panel, (0, 1), f)["coverage_optimistic"] == \
+        pytest.approx(0.75)
+    assert _brute_mean_upper([[0, 1], [0]], f, D=2) == pytest.approx(0.5)
+
+    if "tools" not in sys.path:
+        sys.path.insert(0, "tools")
+    from bnab_resistance_lp import sharp_upper
+
+    sharp, naive, feasible = sharp_upper(panel, (0, 1), f)
+    assert feasible and naive == pytest.approx(0.75)
+    assert sharp == pytest.approx(0.5)
+    assert sharp < naive - 1e-12
+
+
+def test_lp_infeasible_when_resistance_exceeds_neutralised_fraction():
+    # one bnAb neutralising s0 only: it cannot be resistant in 90% of strains
+    ic50 = np.array([[0.1, 50.0]])
+    panel = bc.Panel(["A"], ["X"], ["s0", "s1"], ic50, np.zeros((2, 1), bool))
+    if "tools" not in sys.path:
+        sys.path.insert(0, "tools")
+    from bnab_resistance_lp import sharp_upper
+
+    sharp, _, feasible = sharp_upper(panel, (0,), [0.9])
+    assert not feasible and np.isnan(sharp)

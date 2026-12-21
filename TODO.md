@@ -6,6 +6,9 @@ Living task list for the hiv_research project. Update on every work session.
 - (none)
 
 ## Queued
+- [ ] Fold the resistance-mean LP into `resistance_bounds` (needs scipy in the
+      module and a Coverage.tla restatement of P5) once the shared tree is
+      quiet.
 - [ ] Curated subtype annotation for Track 1: the NCBI protein notes cover
       49/104 cached sequences with messy labels, and equal-group weighting
       gives a 3-sequence group the same weight as subtype B's 23. A LANL-style
@@ -45,6 +48,15 @@ Living task list for the hiv_research project. Update on every work session.
       needs branch and bound with a durability upper bound; only then can the
       saturation point of the durability curve be certified.
 ## Done
+- [x] **Sharp mean bound for resistance coverage (2026-12-21).**
+      `tools/bnab_resistance_lp.py` solves the exact LP over conditional
+      failure marginals: the per-strain upper bound (q = f everywhere) is not
+      jointly attainable. Counterexample 2 bnAbs x 2 strains, f=(0.5,0.5):
+      exhaustive joints 0.5 vs old 0.75 (regression test); the LP also flags
+      infeasible f_i (above the neutralised fraction). Real panel: per-strain
+      0.976/0.996 vs LP sharp 1.0 for the documented k=2/k=3 winners. The
+      pessimistic end stays sharp (nested coupling). Docstring corrected;
+      folding the LP into `resistance_bounds` stays queued.
 - [x] **Screening design formalized.** `formal/DesignOrth.tla`: balance,
       pairwise orthogonality, exact main-effect recovery, folded triple-product
       cancellation; `DesignOrthPanel` TLC green; differential test vs

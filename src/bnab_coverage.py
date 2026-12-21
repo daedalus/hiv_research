@@ -203,6 +203,9 @@ def resistance_bounds(panel: Panel, combo, resistance, weights=None,
         joint (fail i iff U < f_i), simultaneously for every strain.
       - coverage_optimistic (best case): 1 - max(0, sum f - |H| + 1),
         attained per strain by arranging failures as disjointly as possible.
+        Per strain only: when f is one global marginal per bnAb, the sharp
+        bound on the strain-weighted mean is an LP
+        (`tools/bnab_resistance_lp.py`), which this per-strain value can exceed.
     coverage_independent (1 - prod f, independent failures) is the old
     "optimistic" value: a model estimate strictly inside the bracket, not an
     endpoint (f=(0.9, 0.3): independence 0.73, but 0.8 is attainable).
