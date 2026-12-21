@@ -288,6 +288,17 @@ def recurrent_pairs(runs: list[dict[tuple[str, str], int]],
             if sum(1 for n in counts if n) >= min_runs}
 
 
+def upper_bound_zero_events(n: int, confidence: float = 0.95) -> float:
+    """One-sided upper bound on a rate given 0 events in n trials.
+
+    The Clopper-Pearson upper limit for 0 successes is 1 - alpha^(1/n)
+    with alpha = 1 - confidence. It bounds what the negative result rules out.
+    """
+    if n <= 0:
+        raise ValueError("n must be positive")
+    return 1 - (1 - confidence) ** (1 / n)
+
+
 def run(summary: str, truth: str, tab: str, out: str = OUTPUT_PATH) -> None:
     """Validate JAFFA calls against simulated truth and write the report."""
     for path in (summary, truth, tab):

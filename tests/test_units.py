@@ -1262,6 +1262,18 @@ def test_reference_genes_maps_hiv_and_host_names():
     assert genes == {"HIV1", "CCR5"}
 
 
+def test_upper_bound_zero_events():
+    # for large n the bound approaches 3/n (the rule of three)
+    assert abs(hfd.upper_bound_zero_events(1_000_000) * 1_000_000 - 2.996) < 0.01
+    assert hfd.upper_bound_zero_events(1000) > hfd.upper_bound_zero_events(1_000_000)
+    assert hfd.upper_bound_zero_events(100, confidence=0.99) > hfd.upper_bound_zero_events(100)
+    try:
+        hfd.upper_bound_zero_events(0)
+        assert False
+    except ValueError:
+        pass
+
+
 def test_load_pair_counts_reads_csv(tmp_path):
     p = tmp_path / "pairs.csv"
     p.write_text("gene1,gene2,reads\nHIV1,KLF15,7\nCCR5,HIV1,2\n")

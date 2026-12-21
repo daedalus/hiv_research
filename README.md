@@ -497,7 +497,11 @@ PromethION runs) does produce HIV-host chimeras (181 distinct pairs, segments
 hundreds of bp), but they are not reproducible: HIV breakpoints concentrate at
 8400-8800 of the viral genome, runs share the same molecules, and every exact
 junction is a single molecule after deduplication - the RT template-switching
-signature, not fusion transcripts.
+signature, not fusion transcripts. With zero junction reads across all
+libraries, the exact one-sided 95% upper bound on the per-read junction rate
+is about 1 in 670,000 for the patient run, 1 in 2.4-3.2 million for the
+productive runs, and 1 in 234,000 for the nanopore runs
+(`upper_bound_zero_events`).
 
 ## Formal verification (TLA+)
 
@@ -564,7 +568,7 @@ model-checks its invariants with TLC.
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 140 experimental hypotheses (168 ledger rows; the rest are
+  exploratory: 141 experimental hypotheses (169 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they
