@@ -8,6 +8,7 @@ import itertools
 import math
 
 import numpy as np
+import pandas as pd
 import pytest
 from scipy.stats import chi2, fisher_exact, hypergeom
 
@@ -1405,3 +1406,24 @@ def test_numbering_path_prefers_results_then_data(tmp_path):
     (tmp_path / "results" / "site_numbering" / "site_numbering_map.csv").write_text("x\n")
     assert dms.numbering_path(str(tmp_path)).endswith(
         "results/site_numbering/site_numbering_map.csv")
+
+
+def test_rank_feature_matrix_is_uniform_per_column():
+    U = pd.DataFrame({"rel_sasa": [0.5, 0.1, 0.9, 0.3],
+                      "median_effect": [-2.0, 0.0, 1.0, -1.0]},
+                     index=[10, 20, 30, 40])
+    R = vm.rank_feature_matrix(U)
+    assert np.allclose(np.sort(R[:, 0]), [0.25, 0.5, 0.75, 1.0])
+    assert np.allclose(np.sort(R[:, 1]), [0.25, 0.5, 0.75, 1.0])
+
+
+def test_feature_directions_recovers_opposite_signs():
+    pos = np.arange(20)
+    U = pd.DataFrame({"rel_sasa": -pos.astype(float),
+                      "median_effect": pos.astype(float)}, index=pos)
+    esc = pd.DataFrame({"ab": pos.astype(float)}, index=pos)
+    out = vm.feature_directions(U, esc)
+    # escape-hot = high tolerance = low exposure, exactly
+    assert out["tolerance"]["mean_auc"] == pytest.approx(1.0)
+    assert out["exposure"]["mean_auc"] == pytest.approx(0.0)
+    assert out["tolerance"]["n_antibodies"] == 1

@@ -12,8 +12,8 @@ readings), **illustrative** (model-dependent, not a measurement).
 Multiplicity caveat: the hypotheses were tested sequentially, each conditioned
 on the previous outcome, with no family-wise or FDR control across the ledger.
 "Proved" means a controlled test held, not a corrected discovery; the chance
-that some claim reached p < 0.05 across the 135 experimental hypotheses
-(163 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
+that some claim reached p < 0.05 across the 136 experimental hypotheses
+(164 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
 (`kind=literature`) are lookups, not tests run here.
 
 Evidence stage (`stage` column): **exploratory** = the test was chosen after
@@ -246,6 +246,7 @@ What this does **not** show:
 | 1e | Conditional discriminator between the two readings of the 1d anti-correlation: escape-hot x conservation interaction on DMS tolerance +0.0462 vs joint-shuffle null +0.0051 +/- 0.0377 (one-sided p 0.125); 80% power needs 0.094 | inconclusive (need more info); the independent-shuffle p 0.018 is anti-conservative; TRO.11 replicates the sign only (+0.017, p 0.34, 4/5 positive, min detectable 0.102) |
 | 1f | Best combination is exposure alone (0.527); no formulation rescues the heuristic | negative |
 | 1g | exposure+tolerance score: BF520 0.606 [0.562, 0.655] 7/7; TRO.11 within-strain 0.814 [0.682, 0.936] 5/5; frozen BF520->TRO.11 0.190 [0.069, 0.324] 0/5; contacts 0.531 | strain-specific: does not transfer |
+| 1g | Rank-normalised frozen transfer: within-strain percentile ranks leave the BF520 -> TRO.11 AUC at 0.190 [0.068, 0.325] (raw 0.190), so the failure is not a scale mismatch. Tolerance predicts escape-hot in opposite directions across strains (mean rank AUC 0.619 BF520 vs 0.188 TRO.11) while exposure is near chance (0.527/0.473) - no frozen weighting can transfer. | negative |
 | 2 | Reservoir ODE: strategy ranking stable to reservoir parameters (min Spearman 0.94, a tie swap) but less so to intervention strength (0.83); cell-level SSA extinction is near-binary per mL but collapses at body scale (shock-and-kill 0.995 -> 0.00); ADCC killing does not reduce the latent reservoir under ART | illustrative model (literature-scale parameters) |
 | 2 | ATI immune-control calibration (`tools/ati_immune_control.py`): constant cytolysis leaves the rebound median at 3.7 d (98% rebounded by 140 d) for e <= 0.1; neutralisation f=0.5 matches the rebound fraction (88% vs RIO 89%) but not the median (7.3 vs 32.2 d), f=0.9 reaches median 14.6 d with only 18% rebounded | remains structural; no single constant knob fits both endpoints |
 | 2 | Pre-registered inducible response (`tools/ati_immune_inducible.py`, extra I death s*V/(V+K), K=1e4): no s <= 32/day reaches the A5345 median; RIO stays at 3.7 d / 100% rebounded; the fully suppressed stratum (V<50) already rebounds in 3.7 d at s=0, and s=16 turns 53% into non-rebounds without delaying the rest | remains structural; the model's growth rate near the invasion boundary is too fast, not missing immune control |
