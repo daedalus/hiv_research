@@ -53,11 +53,35 @@ Living task list for the hiv_research project. Update on every work session.
       toolchain, and a check that `Coverage.tla` fits the emitted fragment.
 - [ ] Consumers for the Beta-Binomial BLUP and Dirichlet-Multinomial alpha
       (library primitives today; no track needs them yet).
-- [ ] Exact certificate for the sharp pessimistic LP value: PSLQ recovers
-      5317/5727 from the float, but rationalizing the HiGHS primal/dual
-      solution did not verify as a KKT certificate. Needs an exact basis or
-      a rational dual reconstruction.
+- [ ] Certify m-fold class-redundancy saturation (m >= 3): the m=3 k=4 MILP
+      hit the 900 s limit with incumbent 229/253 and no certificate (status
+      1), so nothing is reported. Needs a tighter formulation (e.g. binary
+      class-selection variables or valid inequalities) before m=3/m=4
+      saturation can be certified.
 ## Done
+- [x] **Timescale spectrum and slow-manifold check for Track 2 (2026-12-22).**
+      `tools/timescale_spectrum.py` + `tests/test_reservoir_timescales.py`
+      (13): closed-form Jacobian of `reservoir_model.rhs` (checked against
+      central differences, the oracle itself checked for step convergence),
+      I/V block eigenvalues against numpy, and the slow-manifold prediction
+      `lambda_L * days / ln10` against the ODE's measured reduction in every
+      scenario (max 0.03 dex; eps = min|Re|/max|Re| = 2e-5..4e-4). At ATI the
+      I-chain is near-critical (R = 1.042, g = 0.041/day), so `dt/d ln g =
+      t/g`: rebound time is ill-conditioned by construction, which is the
+      missing explanation for the ATI calibration failure and the [1.2, 35] d
+      ensemble spread. HYPOTHESES row appended (146 experimental / 174
+      ledger).
+- [x] **Exact dual certificate for the sharp pessimistic coverage (2026-12-22).**
+      `exact_worst_case` in `tools/bnab_resistance_lp.py`: the worst-case LP's
+      dual has only k variables, g(lam) = sum f lam + sum_s w_s max(0, 1 -
+      sum_{hitters} lam), so a complete vertex enumeration over the breakpoint
+      hyperplanes yields the exact minimum as a Fraction. On the documented
+      cocktails it certifies 5317/5727 for both, matching the LP float to 15
+      digits; the PSLQ audit row is now verified instead of a candidate.
+      Validated against exhaustive integer joints (30/30 tiny random cases)
+      and pinned by two regression tests: a zero-f coordinate must keep
+      lam_i <= 1 (never drop it), and the minimiser may lie outside
+      d.lam <= 1.
 - [x] **PSLQ run on the project's LP values (2026-12-22).**
       `tools/pslq_project_audit.py` + `tests/test_pslq_audit.py` (5): the
       sharp resistance values recover as small rationals (248/253, 252/253

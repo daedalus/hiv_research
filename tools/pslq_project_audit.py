@@ -17,9 +17,9 @@ Classify each outcome:
 The exact per-strain value is a Fraction with denominator ~1e7, so its
 float64 image (16 digits) cannot support coefficient recovery: a0 * 1e-16
 already exceeds the tolerance at a0 ~ 1e7. The sharp LP values are small
-rationals (248/253, 252/253, 5317/5727) and are recovered as candidates -
-no independent exact value exists for them yet, so they are never labelled
-verified.
+rationals and are recovered: 248/253 and 252/253 stay candidates (no
+independent exact value), while the sharp pessimistic 5317/5727 is
+verified against the exact dual certificate in bnab_resistance_lp.
 
 Usage:
     python tools/pslq_project_audit.py [--matrix FILE]
@@ -66,12 +66,15 @@ class Recovery(Enum):
 
 def exact_pointwise(panel: Panel, combo,
                     thresh: float = THRESHOLD) -> dict[str, Fraction]:
-    """Exact per-strain Frechet means, independent of bnab_coverage.
+    """Exact resistance values, independent of bnab_coverage's float path.
 
     resistance f_i = (measured and not hit) / measured, a missing IC50
     never counting as resistance; each strain's all-fail bracket is the
-    Frechet one over its hitters, averaged uniformly.
+    Frechet one over its hitters, averaged uniformly. The sharp pessimistic
+    coverage is certified by the exact dual in bnab_resistance_lp.
     """
+    from bnab_resistance_lp import exact_worst_case
+
     hit = panel.ic50 < thresh
     measured = np.isfinite(panel.ic50)
     n = len(panel.strains)
@@ -88,7 +91,10 @@ def exact_pointwise(panel: Panel, combo,
         pess += 1 - min(f[i] for i in hitters)
         opt += 1 - max(Fraction(0),
                        sum(f[i] for i in hitters) - (len(hitters) - 1))
-    return {"coverage_pessimistic": pess / n, "coverage_optimistic": opt / n}
+    return {"coverage_pessimistic": pess / n,
+            "coverage_optimistic": opt / n,
+            "coverage_sharp_pessimistic": exact_worst_case(
+                panel, combo, f, thresh=thresh)}
 
 
 def recover(value: float, budgets=BUDGETS, tol: Decimal = TOL,

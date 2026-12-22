@@ -436,3 +436,47 @@ def test_lp_infeasible_when_resistance_exceeds_neutralised_fraction():
     assert np.isnan(best) and np.isnan(worst)
     out = bc.resistance_bounds(panel, (0,), [0.9])
     assert not out["sharp_feasible"]
+
+
+def test_exact_worst_case_matches_joint_oracle_and_lp():
+    from fractions import Fraction
+    if "tools" not in sys.path:
+        sys.path.insert(0, "tools")
+    from bnab_resistance_lp import exact_worst_case
+
+    ic50 = np.array([[0.1, 0.1], [0.1, 50.0]])
+    panel = bc.Panel(["A", "B"], ["X", "Y"], ["s0", "s1"], ic50,
+                     np.zeros((2, 2), bool))
+    f = [0.5, 0.5]
+    lo, _ = _brute_mean_range([[0, 1], [0]], f, D=2)
+    exact = exact_worst_case(panel, (0, 1), f)
+    out = bc.resistance_bounds(panel, (0, 1), f)
+    assert exact == lo == Fraction(1, 2)
+    assert exact == pytest.approx(out["coverage_sharp_pessimistic"])
+
+
+def test_regression_exact_worst_case_zero_resistance_coordinate():
+    # f = (0, 0): the dual minimiser is lam = (1, 1), where d.lam can exceed 1.
+    # Restricting the search to d.lam <= 1 or dropping zero-f coordinates
+    # returned 2/3 instead of the exact 1.
+    from fractions import Fraction
+    if "tools" not in sys.path:
+        sys.path.insert(0, "tools")
+    from bnab_resistance_lp import exact_worst_case
+
+    ic50 = np.array([[0.1, 50.0, 0.1], [0.1, 0.1, 50.0]])
+    panel = bc.Panel(["A", "B"], ["X", "Y"], ["s0", "s1", "s2"], ic50,
+                     np.zeros((3, 2), bool))
+    assert exact_worst_case(panel, (0, 1), [0.0, 0.0]) == Fraction(1)
+
+
+def test_exact_worst_case_infeasible_and_empty():
+    from fractions import Fraction
+    if "tools" not in sys.path:
+        sys.path.insert(0, "tools")
+    from bnab_resistance_lp import exact_worst_case
+
+    ic50 = np.array([[0.1, 50.0]])
+    panel = bc.Panel(["A"], ["X"], ["s0", "s1"], ic50, np.zeros((2, 1), bool))
+    assert exact_worst_case(panel, (0,), [0.9]) is None
+    assert exact_worst_case(panel, (), [0.9]) == Fraction(0)
