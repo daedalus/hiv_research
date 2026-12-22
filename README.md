@@ -77,6 +77,7 @@ tools/
   dms_escape_conservation.py # tolerance-matched, BH-corrected escape overlap
   hivdb_mutation_effects.py # conditional mutation effects in the HIVdb phenotype data
   data_integrity_check.py # affine-duplicate scan + sha256 provenance manifest for fetched data
+  pslq_project_audit.py # what PSLQ can identify among the LP values, verified against exact fractions
 outputs/                # generated CSVs, figures, dashboard
 tests/
   test_units.py         # fast, network-free unit tests

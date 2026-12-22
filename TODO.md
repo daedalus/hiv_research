@@ -41,12 +41,20 @@ Living task list for the hiv_research project. Update on every work session.
       toolchain, and a check that `Coverage.tla` fits the emitted fragment.
 - [ ] Consumers for the Beta-Binomial BLUP and Dirichlet-Multinomial alpha
       (library primitives today; no track needs them yet).
-- [ ] First consumer for `src/lib/pslq.py`: recover the sharp LP optima
-      (`sharp_mean_coverage`) as exact rationals from their float values and
-      verify the rational point against the constraints exactly; then test
-      closed-form candidates in Track 2 against `ln 2`, `ln N` and digamma
-      values.
+- [ ] Exact certificate for the sharp pessimistic LP value: PSLQ recovers
+      5317/5727 from the float, but rationalizing the HiGHS primal/dual
+      solution did not verify as a KKT certificate. Needs an exact basis or
+      a rational dual reconstruction.
 ## Done
+- [x] **PSLQ run on the project's LP values (2026-12-22).**
+      `tools/pslq_project_audit.py` + `tests/test_pslq_audit.py` (5): the
+      sharp resistance values recover as small rationals (248/253, 252/253
+      optimistic; 5317/5727 pessimistic for both cocktails, candidates), while
+      the per-strain Frechet values have exact denominators ~1e7 (computed
+      independently in Fractions, matching the code to 1e-15) and are NOT
+      identifiable from float64 - one hit is a different rational within
+      tolerance (230263045693/231279991861 vs 62720/62997), so no hit at that
+      scale is ever trusted. The exact certificate for 5317/5727 stays queued.
 - [x] **Exact durability curve and its saturation point (2026-12-22).**
       `tools/bnab_exact_durability.py` + `tests/test_bnab_exact_durability.py`
       (16): a certified MILP over all bnAbs (class-hit rows as inequalities
