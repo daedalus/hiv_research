@@ -489,6 +489,8 @@ from template switching - a real HIV-host junction would recur at the same host
 locus in independent libraries. Three deeply sequenced reactivated samples
 (SRR8545454/60/61, md5-verified) give 0 strict HIV1-containing reads (naive 7,
 22, 0), and the recurrence check across all six real-data libraries is empty.
+The complete JAFFA pipeline on all 34.1M read pairs of SRR8545454 also yields
+33 host-host calls and 0 HIV1 calls.
 JAFFA_direct_hiv on the SRR26701241 subset also
 yields 0 candidates (4,311 reads filtered, 102,257 deduped reads) once its
 filter stage is patched for a transcriptome/annotation version mismatch.
