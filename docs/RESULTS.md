@@ -12,8 +12,8 @@ readings), **illustrative** (model-dependent, not a measurement).
 Multiplicity caveat: the hypotheses were tested sequentially, each conditioned
 on the previous outcome, with no family-wise or FDR control across the ledger.
 "Proved" means a controlled test held, not a corrected discovery; the chance
-that some claim reached p < 0.05 across the 145 experimental hypotheses
-(173 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
+that some claim reached p < 0.05 across the 146 experimental hypotheses
+(174 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
 (`kind=literature`) are lookups, not tests run here.
 
 Evidence stage (`stage` column): **exploratory** = the test was chosen after
@@ -148,6 +148,33 @@ into the exponent once N amplifies it. The practical reading: LRA alone needs
 0.014/day (14x the modeled shock-and-kill dose) and editing needs 0.014/day,
 while killing infected cells cannot reach the frontier
 (`tools/cure_frontier.py`, `outputs/cure_frontier.csv`).
+
+## Track 2 - timescale spectrum and slow manifold (2026-12-22)
+
+Question: is the four-compartment reservoir model singularly perturbed in
+every phase, and does the reduced latent equation predict the cure-phase
+reduction?
+
+Method: closed-form Jacobian of `reservoir_model.rhs` and of the (I, V)
+block, evaluated at the start of the cure phase and after it (ATI) for every
+scenario (`tools/timescale_spectrum.py`, `outputs/reservoir_timescales.csv`).
+The slow-manifold outer solution for L is lambda_L = deltaL + edit +
+(1-lock)(r + lra), so the predicted log10 reduction is lambda_L t / ln 10; the
+I-chain reproduction is R = (1-alpha)(1-art) k T p / (c killI) with slow
+growth g = Re lambda_max(I/V block).
+
+| # | Claim | Evidence | Status |
+|---|-------|----------|--------|
+| 1 | The cure-phase reservoir reduction is the slow-manifold outer solution | Predicted vs measured log10 reduction within 0.03 dex in all 6 scenarios (ART 0.48/0.48, shock-and-kill 2.06/2.06, block-and-lock 0.16/0.16, CRISPR 6.82/6.78, ADCC 0.48/0.48, combination 5.23/5.23); eps = min/max |Re lambda| = 2e-5..4e-4 | proved (asymptotic; the residual is the O(R) de novo infection, R = 5e-3 under ART) |
+| 2 | ATI rebound is a critical-layer problem, not an identified time | At T = lam/dT = 1e6 the I-chain has R = 1.042 and g = 0.041/day; t ~ (1/g) ln(V_thr/V0), so dt/d ln g = t/g (465 d at t = 20 d). | proved for the linearised I/V block; explains the [1.2, 35] d ensemble spread |
+
+What this does **not** show:
+
+- Rebound times: R is a difference of O(1) terms and g is 4% of deltaI, so a
+  few-percent parameter change moves rebound by weeks. The ATI comparison's
+  disagreement is expected at this order, not evidence about any intervention.
+- The reduction is leading order only: the O(R) correction is negligible under
+  ART but diverges as R -> 1, which is exactly the ATI phase.
 
 ## HIVdb phenotype screen (2026-12-18)
 

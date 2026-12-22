@@ -71,6 +71,18 @@ Living task list for the hiv_research project. Update on every work session.
       missing explanation for the ATI calibration failure and the [1.2, 35] d
       ensemble spread. HYPOTHESES row appended (146 experimental / 174
       ledger).
+- [x] **Timescale spectrum and slow-manifold check for Track 2 (2026-12-22).**
+      `tools/timescale_spectrum.py` + `tests/test_reservoir_timescales.py`
+      (13): closed-form Jacobian of `reservoir_model.rhs` (checked against
+      central differences, the oracle itself checked for step convergence),
+      I/V block eigenvalues against numpy, and the slow-manifold prediction
+      `lambda_L * days / ln10` against the ODE's measured reduction in every
+      scenario (max 0.03 dex; eps = min|Re|/max|Re| = 2e-5..4e-4). At ATI the
+      I-chain is near-critical (R = 1.042, g = 0.041/day), so `dt/d ln g =
+      t/g`: rebound time is ill-conditioned by construction, which is the
+      missing explanation for the ATI calibration failure and the [1.2, 35] d
+      ensemble spread. HYPOTHESES row appended (146 experimental / 174
+      ledger).
 - [x] **Exact dual certificate for the sharp pessimistic coverage (2026-12-22).**
       `exact_worst_case` in `tools/bnab_resistance_lp.py`: the worst-case LP's
       dual has only k variables, g(lam) = sum f lam + sum_s w_s max(0, 1 -

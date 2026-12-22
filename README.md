@@ -72,6 +72,7 @@ tools/
   bnab_exact_durability.py # certified MILP optima of the durability curve (k = 2..6)
   reservoir_exact.py    # exact extinction probabilities for the reservoir model
   cure_frontier.py      # exact 50% cure frontier over intervention parameters
+  timescale_spectrum.py # Jacobian spectrum and slow-manifold check of Track 2
   catnap_transfer.py    # held-out transfer structure of the CATNAP panel
   fetch_dms_3bnc117_101074.py # caches the 3BNC117/10-1074 DMS tables under data/dms/
   dms_escape_conservation.py # tolerance-matched, BH-corrected escape overlap
@@ -113,6 +114,7 @@ python tools/bnab_identifiability.py      # exact CATNAP cocktail search (needs 
 python tools/bnab_exact_durability.py     # exact durability curve and its saturation point
 python tools/reservoir_exact.py           # exact Track 2 extinction (no SSA noise)
 python tools/cure_frontier.py             # exact 50% cure frontier over interventions
+python tools/timescale_spectrum.py        # Track 2 Jacobian spectrum and slow-manifold check
 python tools/catnap_transfer.py           # held-out strain/bnAb transfer on CATNAP
 python tools/fetch_dms_3bnc117_101074.py  # independent DMS panel (once)
 python tools/dms_escape_conservation.py   # cross-strain/class escape overlap
@@ -375,6 +377,14 @@ Robustness layers on the same model:
   seeds: CRISPR stays 0/100 and combination <=0.02, although combination's
   P(extinct) spans 0.58-0.83. The deterministic ATI ranking is valid only
   while the reservoir is macroscopic.
+- A **timescale spectrum** (`tools/timescale_spectrum.py`): the closed-form
+  Jacobian per phase gives eps = min|Re| / max|Re| = 2e-5..4e-4, and the
+  cure-phase reduction is the slow-manifold outer solution
+  lambda_L * 730 / ln10 (predicted vs measured within 0.03 dex on every
+  scenario: CRISPR 6.82 vs 6.78, ART 0.48 vs 0.48). At ATI the I-chain has
+  R = (1-alpha) k T p / (c deltaI) = 1.042 and g = 0.041/day, so rebound time
+  t ~ (1/g) ln(V_thr/V0) has dt/d ln g = t/g: the wide rebound interval is a
+  critical-layer property of the model, not a parameter-identification gap.
 
 **Track 3 - bnAb coverage.** Models a strain panel where strains carry epitope
 classes and antibodies neutralise only if their target is present. Ranks bnAb
@@ -605,7 +615,7 @@ model-checks its invariants with TLC.
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 145 experimental hypotheses (173 ledger rows; the rest are
+  exploratory: 146 experimental hypotheses (174 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they
