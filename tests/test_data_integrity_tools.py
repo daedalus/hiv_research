@@ -192,6 +192,123 @@ def test_load_table_ragged_rows_pad_with_missing(tmp_path):
     assert dic.load_table(str(path))["y"] == [2.0, None]
 
 
+# --- affine_shift_relation --------------------------------------------------
+
+def test_shift_finds_offset_copy():
+    base = [0, 1, 2, 3, 4]
+    y = [None, None, 10, 12, 14, 16, 18]   # y[i + 2] = 2 * base[i] + 10
+    match = dic.affine_shift_relation(base, y)
+    assert match.shift == 2
+    assert match.start == 0
+    assert match.length == 5
+    assert (match.slope, match.intercept) == pytest.approx((2.0, 10.0))
+
+
+def test_shift_negative_offset():
+    x = [None, None, 1, 2, 3]
+    y = [2, 4, 6]                          # y[i - 2] = 2 * x[i]
+    match = dic.affine_shift_relation(x, y)
+    assert match.shift == -2
+    assert match.length == 3
+    assert match.slope == pytest.approx(2.0)
+
+
+def test_shift_longest_run_wins():
+    x = [0, 1, 2, 3, 4]
+    y = [0, 1, 2, 3, 4]
+    # every shift fits an arithmetic sequence, but shift 0 has the longest run
+    match = dic.affine_shift_relation(x, y)
+    assert (match.shift, match.length) == (0, 5)
+
+
+def test_shift_none_for_unrelated():
+    assert dic.affine_shift_relation([0, 1, 2, 5], [9, 3, 7, 1]) is None
+
+
+def test_shift_min_run():
+    assert dic.affine_shift_relation([0, 1], [5, 7, 9], min_run=4) is None
+
+
+def test_shift_run_breaks_at_gaps():
+    x = [0, 1, 2, None, 4, 5, 6]
+    y = [0, 1, 2, 3, 4, 5, 6]
+    assert dic.affine_shift_relation(x, y, min_run=4) is None
+
+
+# --- piecewise_affine -------------------------------------------------------
+
+def test_piecewise_two_segments():
+    x = [0, 1, 2, 3, 4, 5]
+    y = [0, 2, 4, 10, 12, 14]               # 2x, then 2x + 4
+    segments = dic.piecewise_affine(x, y)
+    assert len(segments) == 2
+    first, second = segments
+    assert first[:2] == (0, 2)
+    assert (first[2], first[3]) == pytest.approx((2.0, 0.0))
+    assert second[:2] == (3, 5)
+    assert (second[2], second[3]) == pytest.approx((2.0, 4.0))
+
+
+def test_piecewise_dp_finds_segment_after_a_failed_one():
+    # greedy would consume point 1 in the failed first segment and lose 1..3
+    segments = dic.piecewise_affine([10, 12, 14, 16], [4, 10, 12, 14])
+    assert [(s[0], s[1]) for s in segments] == [(1, 3)]
+
+
+def test_piecewise_min_segment_drops_short_tail():
+    segments = dic.piecewise_affine([0, 1, 2, 3], [0, 2, 4, 9])
+    assert [s[:2] for s in segments] == [(0, 2)]
+
+
+def test_piecewise_skips_gaps():
+    segments = dic.piecewise_affine([0, None, 1, 2, 3], [0, 99, 2, 4, 6])
+    assert len(segments) == 1
+    assert segments[0][4] == 4            # four common points
+
+
+# --- null calibration -------------------------------------------------------
+
+def test_pair_count_counts_duplicated_pairs():
+    cols = {"a": [1, 2, 3], "b": [3, 5, 7], "c": [0, 1, 0]}
+    assert dic.affine_pair_count(cols) == 1
+    cols["d"] = [5, 7, 9]                  # a, b, d are pairwise affine
+    assert dic.affine_pair_count(cols) == 3
+
+
+def test_pair_count_ignores_constants():
+    assert dic.affine_pair_count({"a": [1, 1, 1], "b": [7, 7, 7]}) == 0
+
+
+def test_null_shuffle_is_seeded():
+    cols = {"a": [1, 2, 3], "b": [3, 5, 7]}
+    first = dic.null_affine_matches(cols, n_perm=5, seed=0)
+    assert first == dic.null_affine_matches(cols, n_perm=5, seed=0)
+    assert len(first) == 5
+
+
+def test_null_constants_never_count():
+    cols = {"a": [1, 1, 1], "b": [7, 7, 7]}
+    assert dic.null_affine_matches(cols, n_perm=5, seed=1) == [0] * 5
+
+
+def test_empirical_p():
+    assert dic.empirical_p(5, [0, 1, 2, 3]) == pytest.approx(1 / 5)
+    assert dic.empirical_p(0, [0, 0, 0, 0]) == pytest.approx(1.0)
+    assert dic.empirical_p(9, [0, 1, 2, 3]) == pytest.approx(1 / 5)
+
+
+# --- CLI helpers ------------------------------------------------------------
+
+def test_parse_spec_splits_at_last_colon():
+    assert dic.parse_spec("data/x.csv:col") == ("data/x.csv", "col")
+    assert dic.parse_spec("a:b.csv:col") == ("a:b.csv", "col")
+
+
+def test_parse_spec_requires_column():
+    with pytest.raises(SystemExit):
+        dic.parse_spec("data/x.csv")
+
+
 # --- manifest ---------------------------------------------------------------
 
 def test_file_digest_is_sha256(tmp_path):

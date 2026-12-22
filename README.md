@@ -113,6 +113,7 @@ python tools/catnap_transfer.py           # held-out strain/bnAb transfer on CAT
 python tools/fetch_dms_3bnc117_101074.py  # independent DMS panel (once)
 python tools/dms_escape_conservation.py   # cross-strain/class escape overlap
 python tools/data_integrity_check.py verify  # fetched data vs data/MANIFEST.json
+python tools/data_integrity_check.py check FILE --null 100  # affine-duplicate scan + null
 pytest -q                                 # or: make test (CI runs the same)
 formal/run_tlc.sh                         # TLA+ model check (CI runs it too; needs java)
 ```

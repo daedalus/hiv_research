@@ -15,8 +15,10 @@ between files. The manifest records sha256, size, source URL and note per file,
 so a result can be tied to one upstream release.
 
 Usage:
-    python tools/data_integrity_check.py check FILE [FILE ...] [--tol T]
+    python tools/data_integrity_check.py check FILE [FILE ...] [--tol T] [--null N]
     python tools/data_integrity_check.py product FILE A B [--tol T]
+    python tools/data_integrity_check.py shift PATH:COLUMN PATH:COLUMN [--min-run K]
+    python tools/data_integrity_check.py segments PATH:COLUMN PATH:COLUMN
     python tools/data_integrity_check.py record PATH [--url U] [--note N]
     python tools/data_integrity_check.py verify
 Outputs:
@@ -32,6 +34,9 @@ import itertools
 import json
 import math
 import os
+import random
+import statistics
+from typing import NamedTuple
 
 DEFAULT_TOL = 1e-8       # 8-decimal agreement: the precision of deposited tables
 DEFAULT_DECIMALS = 8
@@ -216,6 +221,145 @@ def multiset_intersection(a, b, decimals=DEFAULT_DECIMALS):
             if value in second}
 
 
+# --- shifted and piecewise matches ------------------------------------------
+
+class ShiftMatch(NamedTuple):
+    shift: int          # y[i + shift] corresponds to x[i]
+    start: int          # x index of the first matched point
+    length: int
+    slope: float
+    intercept: float
+
+
+def _runs(x, y, shift):
+    """Maximal runs of consecutive indices where both series have a value."""
+    lo, hi = max(0, -shift), min(len(x), len(y) - shift)
+    run = []
+    for i in range(lo, hi):
+        if x[i] is not None and y[i + shift] is not None:
+            run.append((i, x[i], y[i + shift]))
+        elif run:
+            yield run
+            run = []
+    if run:
+        yield run
+
+
+def affine_shift_relation(x, y, tol=DEFAULT_TOL, min_run=MIN_COMMON):
+    """Best shifted affine match: y[i + shift] = slope*x[i] + intercept.
+
+    Exhaustive over shifts, O(len(x) * len(y)), and over the maximal runs of
+    consecutive positions where both series have a value. Returns the
+    verified run with the most points (then the smallest |shift|) as a
+    ShiftMatch, or None. Gaps break runs: a match must be consecutive.
+    """
+    x, y = _clean(x), _clean(y)
+    best = None
+    for shift in range(-(len(y) - 1), len(x)):
+        for run in _runs(x, y, shift):
+            if len(run) < min_run:
+                continue
+            if best is not None and len(run) <= best.length:
+                continue
+            fitted = affine_relation([p[1] for p in run], [p[2] for p in run], tol)
+            if fitted is None:
+                continue
+            match = ShiftMatch(shift, run[0][0], len(run), fitted[0], fitted[1])
+            if best is None or match.length > best.length or (
+                    match.length == best.length and abs(match.shift) < abs(best.shift)):
+                best = match
+    return best
+
+
+def _extend_affine(points, start, tol):
+    """Last index (inclusive) of the maximal affine segment from start."""
+    end = start
+    while end + 1 < len(points):
+        candidate = points[start:end + 2]
+        if affine_relation([p[1] for p in candidate],
+                           [p[2] for p in candidate], tol) is None:
+            break
+        end += 1
+    return end
+
+
+def piecewise_affine(x, y, tol=DEFAULT_TOL, min_segment=MIN_COMMON):
+    """Maximum-coverage piecewise affine fit of y against x.
+
+    Returns [(first_index, last_index, slope, intercept, n_points)] for a
+    segmentation of the common positions that maximizes the points covered by
+    segments of at least min_segment points (dynamic programming over the
+    maximal segment starting at each point). Segments do not overlap.
+    """
+    points = [(i, xi, yi) for i, (xi, yi) in enumerate(zip(_clean(x), _clean(y)))
+              if xi is not None and yi is not None]
+    n = len(points)
+    reach = [_extend_affine(points, i, tol) for i in range(n)]
+    best = [0] * (n + 1)         # max covered points from i onward
+    take = [False] * n
+    for i in range(n - 1, -1, -1):
+        length = reach[i] - i + 1
+        segment = length + best[reach[i] + 1] if length >= min_segment else -1
+        if segment > best[i + 1]:
+            best[i], take[i] = segment, True
+        else:
+            best[i] = best[i + 1]
+    segments = []
+    i = 0
+    while i < n:
+        if not take[i]:
+            i += 1
+            continue
+        end = reach[i]
+        slope, intercept = affine_relation(
+            [p[1] for p in points[i:end + 1]],
+            [p[2] for p in points[i:end + 1]], tol)
+        segments.append((points[i][0], points[end][0], slope, intercept, end - i + 1))
+        i = end + 1
+    return segments
+
+
+# --- null calibration -------------------------------------------------------
+
+def affine_pair_count(columns, tol=DEFAULT_TOL, min_common=MIN_COMMON):
+    """Number of column pairs linked by a nonzero-slope affine map."""
+    total = 0
+    for group in affine_groups(columns, tol, min_common):
+        if len(group) < 2 or constant_series(columns[group[0]], tol) is not None:
+            continue        # constants: slope 0, no evidence
+        total += len(group) * (len(group) - 1) // 2
+    return total
+
+
+def null_affine_matches(columns, n_perm=100, seed=0, tol=DEFAULT_TOL,
+                        min_common=MIN_COMMON):
+    """Permutation null for affine_pair_count: shuffle each column's values.
+
+    Each column keeps its gaps and its multiset of values; only the
+    cross-column correspondence is destroyed. Seeded, hence reproducible.
+    """
+    rng = random.Random(seed)
+    counts = []
+    for _ in range(n_perm):
+        shuffled = {}
+        for name, values in columns.items():
+            clean = _clean(values)
+            present = [i for i, v in enumerate(clean) if v is not None]
+            pool = [clean[i] for i in present]
+            rng.shuffle(pool)
+            row = [None] * len(clean)
+            for i, v in zip(present, pool):
+                row[i] = v
+            shuffled[name] = row
+        counts.append(affine_pair_count(shuffled, tol, min_common))
+    return counts
+
+
+def empirical_p(observed, null):
+    """One-sided empirical p with the +1 correction (never 0)."""
+    return (1 + sum(c >= observed for c in null)) / (len(null) + 1)
+
+
 # --- provenance manifest ----------------------------------------------------
 
 def file_digest(path, chunk=1 << 20):
@@ -328,8 +472,8 @@ def _report_cross_file(tables, decimals):
             print(f"    {value:.8g} x{shared[value]}")
 
 
-def check(files, tol=DEFAULT_TOL, decimals=DEFAULT_DECIMALS):
-    """Scan tabular files and report duplicated series, values and files."""
+def check(files, tol=DEFAULT_TOL, decimals=DEFAULT_DECIMALS, null=0, seed=0):
+    """Scan tabular files; optionally calibrate the pair count against a null."""
     tables = {}
     for path in files:
         table = load_table(path)
@@ -338,6 +482,14 @@ def check(files, tol=DEFAULT_TOL, decimals=DEFAULT_DECIMALS):
         _report_constants(table, tol)
         _report_affine(table, tol)
         _report_repeats(table, decimals)
+        if null:
+            observed = affine_pair_count(table, tol)
+            counts = null_affine_matches(table, null, seed, tol)
+            mean = statistics.fmean(counts)
+            spread = statistics.pstdev(counts)
+            print(f"  null: observed {observed} affine pairs vs "
+                  f"{mean:.2f} +/- {spread:.2f} "
+                  f"(p {empirical_p(observed, counts):.3f}, {null} permutations)")
     if len(tables) > 1:
         print("== cross-file")
         _report_cross_file(tables, decimals)
@@ -356,6 +508,23 @@ def product(path, name_a, name_b, tol=DEFAULT_TOL):
         print(f"{name_a} x {name_b}: constant {common:.12g} over {len(values)} products")
 
 
+def parse_spec(text):
+    """'PATH:COLUMN' -> (PATH, COLUMN); the column is required."""
+    path, sep, column = text.rpartition(":")
+    if not sep or not column:
+        raise SystemExit(f"expected PATH:COLUMN, got {text!r}")
+    return path, column
+
+
+def _column(spec):
+    """The named column of a table, as a list with gaps."""
+    path, name = parse_spec(spec)
+    table = load_table(path)
+    if name not in table:
+        raise SystemExit(f"column {name!r} not in {path}")
+    return table[name]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Data integrity checks and provenance manifest.")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -364,12 +533,27 @@ def main(argv=None):
     scan.add_argument("files", nargs="+")
     scan.add_argument("--tol", type=float, default=DEFAULT_TOL)
     scan.add_argument("--decimals", type=int, default=DEFAULT_DECIMALS)
+    scan.add_argument("--null", type=int, default=0,
+                      help="permutations for the affine-pair null (0 = off)")
+    scan.add_argument("--seed", type=int, default=0)
 
     prod = sub.add_parser("product", help="check whether two columns multiply to a constant")
     prod.add_argument("path")
     prod.add_argument("a")
     prod.add_argument("b")
     prod.add_argument("--tol", type=float, default=DEFAULT_TOL)
+
+    shift = sub.add_parser("shift", help="best shifted affine match between two columns")
+    shift.add_argument("a", help="PATH:COLUMN")
+    shift.add_argument("b", help="PATH:COLUMN")
+    shift.add_argument("--tol", type=float, default=DEFAULT_TOL)
+    shift.add_argument("--min-run", type=int, default=MIN_COMMON)
+
+    seg = sub.add_parser("segments", help="piecewise affine fit between two columns")
+    seg.add_argument("a", help="PATH:COLUMN")
+    seg.add_argument("b", help="PATH:COLUMN")
+    seg.add_argument("--tol", type=float, default=DEFAULT_TOL)
+    seg.add_argument("--min-segment", type=int, default=MIN_COMMON)
 
     rec = sub.add_parser("record", help="add a dataset to the provenance manifest")
     rec.add_argument("path")
@@ -382,9 +566,25 @@ def main(argv=None):
 
     args = parser.parse_args(argv)
     if args.command == "check":
-        check(args.files, args.tol, args.decimals)
+        check(args.files, args.tol, args.decimals, args.null, args.seed)
     elif args.command == "product":
         product(args.path, args.a, args.b, args.tol)
+    elif args.command == "shift":
+        match = affine_shift_relation(_column(args.a), _column(args.b),
+                                      args.tol, args.min_run)
+        if match is None:
+            print("no shifted affine match")
+        else:
+            print(f"shift {match.shift:+d}: y[i{match.shift:+d}] = "
+                  f"{match.slope:.9g} * x[i] + {match.intercept:.9g} "
+                  f"over {match.length} points from x[{match.start}]")
+    elif args.command == "segments":
+        segments = piecewise_affine(_column(args.a), _column(args.b),
+                                    args.tol, args.min_segment)
+        if not segments:
+            print("no affine segment")
+        for first, last, slope, intercept, n in segments:
+            print(f"[{first}..{last}] n={n}: y = {slope:.9g} * x + {intercept:.9g}")
     elif args.command == "record":
         manifest = load_manifest(args.manifest)
         entry = record(manifest, args.path, args.url, args.note)

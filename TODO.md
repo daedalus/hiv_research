@@ -59,6 +59,12 @@ Living task list for the hiv_research project. Update on every work session.
       the bNAb-ReP feature-importance or DMS effect files; the CATNAP panel has
       54 constant strain columns and tie-driven weak 3-point matches, so a
       sparse IC50 matrix gives no actionable duplication signal.
+      Extended (47 tests) with the detectors the Pachter-style audit still
+      lacked: shifted/overlapping subsequence matching (exhaustive over shifts,
+      runs break at gaps), maximum-coverage piecewise affine segmentation
+      (DP, not greedy - the greedy version loses a segment after a failed one),
+      and a seeded permutation null for the affine pair count with an
+      empirical p. New CLI: `shift`, `segments`, `check --null N`.
 - [x] **Sharp mean bound for resistance coverage (2026-12-21).**
       `tools/bnab_resistance_lp.py` solves the exact LP over conditional
       failure marginals: the per-strain upper bound (q = f everywhere) is not
