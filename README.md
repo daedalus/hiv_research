@@ -68,6 +68,7 @@ tools/
   fetch_hivdb.py        # caches Stanford HIVdb genotype-phenotype tables under data/hivdb/
   fetch_unaids.py       # caches the newest UNAIDS AIDSinfo downloads under data/unaids/
   bnab_identifiability.py # exact CATNAP cocktail optima and identifiability checks
+  bnab_exact_durability.py # certified MILP optima of the durability curve (k = 2..6)
   reservoir_exact.py    # exact extinction probabilities for the reservoir model
   cure_frontier.py      # exact 50% cure frontier over intervention parameters
   catnap_transfer.py    # held-out transfer structure of the CATNAP panel
@@ -107,6 +108,7 @@ python tools/fetch_hivdb.py               # Stanford HIVdb phenotype tables (onc
 python tools/fetch_unaids.py --list       # available UNAIDS AIDSinfo downloads
 python tools/fetch_unaids.py              # latest UNAIDS estimates (once)
 python tools/bnab_identifiability.py      # exact CATNAP cocktail search (needs data/catnap)
+python tools/bnab_exact_durability.py     # exact durability curve and its saturation point
 python tools/reservoir_exact.py           # exact Track 2 extinction (no SSA noise)
 python tools/cure_frontier.py             # exact 50% cure frontier over interventions
 python tools/catnap_transfer.py           # held-out strain/bnAb transfer on CATNAP
@@ -436,6 +438,15 @@ members hit different strain subsets: on the real panel the sharp bracket is
 [0.928, 0.980] for the k=2 winner and [0.928, 0.996] for k=3, versus
 [0.952, 0.976] and [0.965, 0.996] pointwise. Exhaustive coupling checks, TLA+
 P5-P8 and the joint panel `CoveragePanel4` verify the arithmetic and the gap.
+The durability curve is exact end to end (`tools/bnab_exact_durability.py`):
+a MILP over all bnAbs, with the class-hit rows as inequalities, certifies
+the maximum for k = 2..6 and reproduces the independent closed-form optima
+at k = 2 (221/253) and k = 3 (248/253). It reads 252/253 at k = 4 and 253/253
+at k = 5, so single-epitope-loss durability saturates at 5 bnAbs on this
+panel - k = 4 misses exactly one strain (`89_F1_2_25`, hit only by 10E8).
+The 2020 release has the same shape (216, 241, 245, 246, 246 over 246
+strains), random strain halves already saturate at k = 4, and merging or
+dropping the 31 unclassified bnAbs leaves 252 and 253 unchanged.
 Exact search over the full bnAb set (`tools/bnab_identifiability.py`)
 certifies those durability winners, but the cover number is not identifiable:
 a 300-rep strain bootstrap gives k*=2 in 64% (2025) and 77% (2020) of
@@ -578,7 +589,7 @@ model-checks its invariants with TLC.
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 143 experimental hypotheses (171 ledger rows; the rest are
+  exploratory: 144 experimental hypotheses (172 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they

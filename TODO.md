@@ -41,10 +41,19 @@ Living task list for the hiv_research project. Update on every work session.
       toolchain, and a check that `Coverage.tla` fits the emitted fragment.
 - [ ] Consumers for the Beta-Binomial BLUP and Dirichlet-Multinomial alpha
       (library primitives today; no track needs them yet).
-- [ ] Track 3: exact k=4 durability. C(350,4) is ~6e8, so full enumeration
-      needs branch and bound with a durability upper bound; only then can the
-      saturation point of the durability curve be certified.
 ## Done
+- [x] **Exact durability curve and its saturation point (2026-12-22).**
+      `tools/bnab_exact_durability.py` + `tests/test_bnab_exact_durability.py`
+      (16): a certified MILP over all bnAbs (class-hit rows as inequalities
+      plus a base row per strain; the first formulation had neither and
+      overcounted strains nobody hits). 2025 panel: k=2..6 = 221, 248, 252,
+      253, 253 of 253; 2020 release: 216, 241, 245, 246, 246 of 246. k=4 is
+      exactly one strain short on both releases and k=5 reaches n, which
+      cannot be exceeded, so the durability curve saturates at k=5. Random
+      strain halves saturate at k=4; merging or dropping the 31 unclassified
+      bnAbs leaves 252/253 unchanged; k=2/k=3 reproduce the independent
+      closed-form optima. HYPOTHESES row appended (144 experimental /
+      172 ledger).
 - [x] **Sharp mean resistance bracket folded into the library (2026-12-22).**
       `bnab_coverage.sharp_mean_coverage` solves both LP ends over conditional
       failure marginals; `resistance_bounds` adds `coverage_sharp_optimistic`,
