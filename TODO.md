@@ -41,6 +41,11 @@ Living task list for the hiv_research project. Update on every work session.
       toolchain, and a check that `Coverage.tla` fits the emitted fragment.
 - [ ] Consumers for the Beta-Binomial BLUP and Dirichlet-Multinomial alpha
       (library primitives today; no track needs them yet).
+- [ ] First consumer for `src/lib/pslq.py`: recover the sharp LP optima
+      (`sharp_mean_coverage`) as exact rationals from their float values and
+      verify the rational point against the constraints exactly; then test
+      closed-form candidates in Track 2 against `ln 2`, `ln N` and digamma
+      values.
 ## Done
 - [x] **Exact durability curve and its saturation point (2026-12-22).**
       `tools/bnab_exact_durability.py` + `tests/test_bnab_exact_durability.py`

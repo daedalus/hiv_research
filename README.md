@@ -30,6 +30,7 @@ src/
     combinatorics.py    # exact hitting sets, orbit counts, weighted automaton counts, NTT
     modeling.py         # standardisation, logistic regression, BLUP, label helpers
     dms.py              # deep-mutational-scanning dataset helpers
+    pslq.py             # integer-relation detection (PSLQ) over high-precision decimals
     plotting.py         # headless matplotlib setup
   env_conservation.py   # Track 1: conserved-site analysis of HIV-1 Env
   env_vulnerability.py  # Track 1b: cross-cluster robustness + surface exposure
