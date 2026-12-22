@@ -48,6 +48,17 @@ Living task list for the hiv_research project. Update on every work session.
       needs branch and bound with a durability upper bound; only then can the
       saturation point of the durability curve be certified.
 ## Done
+- [x] **Data integrity checker + provenance manifest (2026-12-22).**
+      `tools/data_integrity_check.py` + `tests/test_data_integrity_tools.py`
+      (30, network-free): affine-duplicate series (widest-pair fit, at least
+      3 common points, constants reported separately), values repeated across
+      columns, constant products (mean x SE), cross-file reuse, and a sha256
+      manifest (`data/MANIFEST.json`) with `record`/`verify`. Starter entries:
+      the three CATNAP releases, Env/HxB2 references, trials and ATI
+      literature. On real tables: no affine duplicates or constant columns in
+      the bNAb-ReP feature-importance or DMS effect files; the CATNAP panel has
+      54 constant strain columns and tie-driven weak 3-point matches, so a
+      sparse IC50 matrix gives no actionable duplication signal.
 - [x] **Sharp mean bound for resistance coverage (2026-12-21).**
       `tools/bnab_resistance_lp.py` solves the exact LP over conditional
       failure marginals: the per-strain upper bound (q = f everywhere) is not

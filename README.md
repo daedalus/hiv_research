@@ -46,6 +46,7 @@ data/
   env_sequences.fasta   # cached NCBI Env sequences (fetched on first run)
   hxb2_env.fasta        # HxB2 gp160 reference
   trials_2026.csv       # curated 2026 HVTN/IAVI/ACTG pipeline trials
+  MANIFEST.json         # sha256 provenance of fetched datasets (kept in git)
 docs/
   glossary.md           # shared vocabulary: HIV, statistics, TLA+, project labels
   research_brief.md     # literature synthesis: state of the field + open problems
@@ -73,6 +74,7 @@ tools/
   fetch_dms_3bnc117_101074.py # caches the 3BNC117/10-1074 DMS tables under data/dms/
   dms_escape_conservation.py # tolerance-matched, BH-corrected escape overlap
   hivdb_mutation_effects.py # conditional mutation effects in the HIVdb phenotype data
+  data_integrity_check.py # affine-duplicate scan + sha256 provenance manifest for fetched data
 outputs/                # generated CSVs, figures, dashboard
 tests/
   test_units.py         # fast, network-free unit tests
@@ -110,6 +112,7 @@ python tools/cure_frontier.py             # exact 50% cure frontier over interve
 python tools/catnap_transfer.py           # held-out strain/bnAb transfer on CATNAP
 python tools/fetch_dms_3bnc117_101074.py  # independent DMS panel (once)
 python tools/dms_escape_conservation.py   # cross-strain/class escape overlap
+python tools/data_integrity_check.py verify  # fetched data vs data/MANIFEST.json
 pytest -q                                 # or: make test (CI runs the same)
 formal/run_tlc.sh                         # TLA+ model check (CI runs it too; needs java)
 ```

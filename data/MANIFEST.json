@@ -1,0 +1,64 @@
+{
+  "data/ati_literature.csv": {
+    "bytes": 558,
+    "note": "ATI literature compilation (no single source)",
+    "recorded_at": "2026-12-22T14:04:26Z",
+    "sha256": "6fec00eb7868637e16b2908a2f809e7bde342c98845d153b6d1a02b42a6f2dc2"
+  },
+  "data/catnap/2020/panel_matrix.csv": {
+    "bytes": 1821351,
+    "note": "CATNAP 2020 release; see data/catnap/2020/PROVENANCE.txt",
+    "recorded_at": "2026-12-22T14:04:22Z",
+    "sha256": "76a69b139f32e64b58ebdcbb09b6eb87d2c34d697526621a3fd291e0fcd9fe42",
+    "url": "https://hiv.lanl.gov/components/sequence/HIV/neutralization/"
+  },
+  "data/catnap/2025/ic50_long.csv": {
+    "bytes": 18098284,
+    "note": "CATNAP 2025-04 snapshot; see data/catnap/2025/PROVENANCE.txt",
+    "recorded_at": "2026-12-22T14:04:26Z",
+    "sha256": "ab9baede51d2143505576ed978cc76e0ffd06e4beb4a2b6d1ab4cb183fdd7cdf",
+    "url": "https://hiv.lanl.gov/components/sequence/HIV/neutralization/"
+  },
+  "data/catnap/2025/panel_matrix.csv": {
+    "bytes": 8360649,
+    "note": "CATNAP 2025-04 snapshot; see data/catnap/2025/PROVENANCE.txt",
+    "recorded_at": "2026-12-22T14:04:26Z",
+    "sha256": "6d51f0870c949a6312536098432fd8d434ee9cc6e754f7931ae735362307e762",
+    "url": "https://hiv.lanl.gov/components/sequence/HIV/neutralization/"
+  },
+  "data/catnap/ic50_long.csv": {
+    "bytes": 18933903,
+    "note": "CATNAP 2024 release via Wayback snapshots; see data/catnap/PROVENANCE.txt",
+    "recorded_at": "2026-12-22T14:04:22Z",
+    "sha256": "9e80e84d1923d5f02dead79b70471edb60bf665ebc3302455b9fb26c75e1b06c",
+    "url": "https://hiv.lanl.gov/components/sequence/HIV/neutralization/"
+  },
+  "data/catnap/panel_matrix.csv": {
+    "bytes": 6818344,
+    "note": "CATNAP 2024 release via Wayback snapshots; see data/catnap/PROVENANCE.txt",
+    "recorded_at": "2026-12-22T14:04:22Z",
+    "sha256": "be806f2e3832e0778165a3135e214eddb667330499b5bb69669cde684294d19e",
+    "url": "https://hiv.lanl.gov/components/sequence/HIV/neutralization/"
+  },
+  "data/env_sequences.fasta": {
+    "bytes": 92147,
+    "note": "HIV-1 Env proteins fetched from NCBI (src/lib/env.py query)",
+    "recorded_at": "2026-12-22T14:04:26Z",
+    "sha256": "7628203847ca983acbddadd65310b46d9ebd9f27156959dea30fbadf3e6000ec",
+    "url": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/"
+  },
+  "data/hxb2_env.fasta": {
+    "bytes": 884,
+    "note": "HXB2 Env reference, NCBI accession NP_057856.1",
+    "recorded_at": "2026-12-22T14:04:26Z",
+    "sha256": "9f02c4961834919c7a50d68de2127db893ef04a8e91c88e6c6aea3b2eb20dae9",
+    "url": "https://www.ncbi.nlm.nih.gov/protein/NP_057856.1"
+  },
+  "data/trials_2026.csv": {
+    "bytes": 3460,
+    "note": "curated 2026 pipeline; registry rows verified 2026-12-18",
+    "recorded_at": "2026-12-22T14:04:26Z",
+    "sha256": "94e5c7c3cdda2b53739e49cf0a2fbcd0efee78c3075ed51b2c44866b15214021",
+    "url": "https://clinicaltrials.gov"
+  }
+}
