@@ -446,7 +446,9 @@ at k = 5, so single-epitope-loss durability saturates at 5 bnAbs on this
 panel - k = 4 misses exactly one strain (`89_F1_2_25`, hit only by 10E8).
 The 2020 release has the same shape (216, 241, 245, 246, 246 over 246
 strains), random strain halves already saturate at k = 4, and merging or
-dropping the 31 unclassified bnAbs leaves 252 and 253 unchanged.
+dropping the 31 unclassified bnAbs leaves 252 and 253 unchanged. The
+saturation point is cutoff-specific: at IC50 1 a 5-set reaches only
+251/253, at IC50 100 a 4-set already reaches 253.
 Exact search over the full bnAb set (`tools/bnab_identifiability.py`)
 certifies those durability winners, but the cover number is not identifiable:
 a 300-rep strain bootstrap gives k*=2 in 64% (2025) and 77% (2020) of

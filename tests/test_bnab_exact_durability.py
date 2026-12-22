@@ -70,6 +70,19 @@ def test_regression_unhit_strain_is_not_resilient():
     assert r["durability"] == pytest.approx(0.5)
 
 
+def test_regression_direct_score_uses_the_given_threshold():
+    # IC50 = 5 between the cutoffs: resilient at 10, not even hit at 1. The
+    # first version re-scored the incumbent at the default threshold, so a
+    # --threshold run reported a count that contradicted its own bound.
+    ic50 = np.array([[5.0], [5.0]])
+    panel = bc.Panel(["A", "B"], ["X", "Y"], ["s0"], ic50,
+                     np.zeros((1, 2), bool))
+    at10 = durability_milp(panel, 2, time_limit=60, thresh=10.0)
+    at1 = durability_milp(panel, 2, time_limit=60, thresh=1.0)
+    assert at10["resilient"] == 1 and at10["bound"] == pytest.approx(1.0)
+    assert at1["resilient"] == 0 and at1["bound"] == pytest.approx(0.0)
+
+
 def test_k_out_of_range_raises():
     panel = bc.synth_panel(seed=5, n_strains=6)
     for k in (0, len(panel.bnabs) + 1):

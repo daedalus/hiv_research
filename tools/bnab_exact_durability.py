@@ -119,7 +119,7 @@ def durability_milp(panel: Panel, k: int, time_limit: float = TIME_LIMIT,
     if res.x is None:
         return out
     picks = tuple(int(i) for i in np.flatnonzero(res.x[:nb] > 0.5))
-    ev = evaluate_combo(panel, picks)
+    ev = evaluate_combo(panel, picks, thresh=thresh)
     out.update(resilient=int(round(ev["durability_score"] * n)),
                durability=ev["durability_score"], picks=picks,
                bound=-float(res.fun))
