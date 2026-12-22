@@ -1,17 +1,18 @@
 # hiv_research — computational research on HIV vaccines and cure
 
-There is no cure for HIV and no protective vaccine yet, and neither will be
+## Caveats ##
+
+- Without clinical real data and verification nothing here changes what is known about HIV.
+- There is no cure for HIV and no protective vaccine yet, and neither will be
 solved by a chat. This repository is a small, honest computational toolkit that
 contributes to the parts of the problem that *can* be studied in code:
 identifying conserved vulnerable sites on Env, comparing cure strategies in a
 reservoir model, prioritising bnAb combinations, and mapping the 2026 trial
 landscape.
-
-Everything here runs on real public data where data can be fetched (NCBI HIV-1
+- Everything here runs on real public data where data can be fetched (NCBI HIV-1
 Env sequences) or on explicitly-labelled illustrative models where it cannot.
 No result here is a clinical claim.
-
-Caveat: This is a software perspective led research co-authored with AI to exercise engineering and research skills; it may contain errors or inaccurate claims or data.
+- This is a software perspective led research co-authored with AI to exercise engineering and research skills; it may contain errors or inaccurate claims or data.
 
 ## Structure
 
