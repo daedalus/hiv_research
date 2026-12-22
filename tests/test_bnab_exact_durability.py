@@ -16,7 +16,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from bnab_exact_durability import durability_milp  # noqa: E402
+from bnab_exact_durability import (durability_milp, restrict_consistent,  # noqa: E402
+                                   with_coarse_classes)
 from src import bnab_coverage as bc  # noqa: E402
 
 
@@ -97,3 +98,48 @@ def test_milp_is_monotone_in_k():
     values = [durability_milp(panel, k, time_limit=120)["resilient"]
               for k in (1, 2, 3)]
     assert values == sorted(values)
+
+
+def test_with_coarse_classes_merges_and_keeps_the_matrix():
+    panel = bc.synth_panel(seed=3, n_strains=5)
+    out = with_coarse_classes(panel)
+    assert out.bnabs == panel.bnabs and out.strains == panel.strains
+    assert np.array_equal(out.ic50, panel.ic50)
+    assert len(set(out.classes)) <= len(set(panel.classes))
+    # a label the coarse map cannot resolve becomes one shared bucket
+    ic50 = np.array([[0.1], [0.1]])
+    toy = bc.Panel(["A", "B"], [";", "non-HIV"], ["s0"], ic50,
+                   np.zeros((1, 2), bool))
+    assert with_coarse_classes(toy).classes == ["unknown", "unknown"]
+
+
+def test_restrict_consistent_drops_infeasible_resistance():
+    # narrow hits 1 of 3 strains but is resistant in 2/3: no joint can carry
+    # that resistance on its one hit strain; broad hits all 3 and is kept
+    ic50 = np.array([[0.1, 0.1, 0.1], [0.1, 50.0, 50.0]])
+    panel = bc.Panel(["broad", "narrow"], ["X", "Y"], ["s0", "s1", "s2"],
+                     ic50, np.zeros((3, 2), bool))
+    out = restrict_consistent(panel)
+    assert out.bnabs == ["broad"]
+    assert np.array_equal(out.ic50, panel.ic50[[0]])
+
+
+def test_restrict_consistent_keeps_exactly_the_feasible():
+    from fractions import Fraction
+
+    panel = bc.synth_panel(seed=11, n_strains=6)
+    out = restrict_consistent(panel)
+    hit = panel.ic50 < bc.THRESHOLD
+    measured = np.isfinite(panel.ic50)
+
+    def f_of(i):
+        return Fraction(int((measured[i] & ~hit[i]).sum()), int(measured[i].sum()))
+
+    kept, dropped = set(out.bnabs), set(panel.bnabs) - set(out.bnabs)
+    assert kept and dropped          # the panel has both kinds
+    for name in kept:
+        i = panel.bnabs.index(name)
+        assert f_of(i) <= Fraction(int(hit[i].sum()), len(panel.strains))
+    for name in dropped:
+        i = panel.bnabs.index(name)
+        assert f_of(i) > Fraction(int(hit[i].sum()), len(panel.strains))

@@ -10,6 +10,18 @@ Living task list for the hiv_research project. Update on every work session.
       49/104 cached sequences with messy labels, and equal-group weighting
       gives a 3-sequence group the same weight as subtype B's 23. A LANL-style
       curated set would make the balanced estimate trustworthy (blocker 13).
+      Partially addressed 2026-12-22: the LANL-HIV-DB Nextstrain tree gives a
+      curated reference distribution (4686 Env strains) and
+      `tools/lanl_reference_weights.py` reweights to it - our mix is not
+      representative (TV 0.429) and 71 threshold positions move, but only
+      33/104 cached sequences resolve to a family, so per-sequence labels are
+      still missing.
+- [ ] Sort sequence ids in `tools/subtype_balanced_conservation.py`'s
+      permutation test: labels come from set iteration, so the seeded p-value
+      is not reproducible across processes (found 2026-12-22 while adding the
+      LANL reference tool: the same seeded p read 0.035/0.065/0.090 at 200
+      permutations under different hash orders). Fix and update the quoted
+      p 0.005 and its ledger row together.
 - [ ] Group annotation for the HIV-2 Env set cached in `data/hiv_env_nt/`
       (690 records): the dN/dS analysis pools all groups, and HIV-2 groups
       A-H differ in pathogenesis. Fetch group labels (LANL or GenBank
@@ -64,9 +76,11 @@ Living task list for the hiv_research project. Update on every work session.
       exactly one strain short on both releases and k=5 reaches n, which
       cannot be exceeded, so the durability curve saturates at k=5. Random
       strain halves saturate at k=4; merging or dropping the 31 unclassified
-      bnAbs leaves 252/253 unchanged; k=2/k=3 reproduce the independent
-      closed-form optima. HYPOTHESES row appended (144 experimental /
-      172 ledger).
+      bnAbs leaves 252/253 unchanged; coarse epitope regions give the same
+      248/252/253; and the resistance-consistent bnAb subset (177/350, the
+      resistance marginals otherwise infeasible) keeps 252/253. k=2/k=3
+      reproduce the independent closed-form optima. HYPOTHESES row appended
+      (144 experimental / 172 ledger).
 - [x] **Sharp mean resistance bracket folded into the library (2026-12-22).**
       `bnab_coverage.sharp_mean_coverage` solves both LP ends over conditional
       failure marginals; `resistance_bounds` adds `coverage_sharp_optimistic`,
@@ -692,6 +706,14 @@ Living task list for the hiv_research project. Update on every work session.
       AUC 0.50, escape-hot AUC 0.50. Decomposition: conservation->intolerance
       (0.54), exposure->tolerance (0.42), product cancels.
 - [x] Track 1: Env conservation on real NCBI sequences.
+- [x] **LANL reference panel for Track 1 (2026-12-22).**
+      `tools/fetch_nextstrain_lanl.py` fetches the LANL-HIV-DB Nextstrain
+      trees (env/gag/pol/genome) and streams the tip metadata into
+      `data/nextstrain_lanl/env_panel.tsv` (4686 Env strains: subtype,
+      country, region, year); `tools/lanl_reference_weights.py` compares our
+      subtype mix with it (TV 0.429, Monte Carlo p < 0.001) and reweights
+      conservation (Spearman 0.937, 71 threshold crossings, label-shuffled
+      p 0.068). See HYPOTHESES.csv (need more info).
 - [x] Track 1b: cross-cluster robustness + 4NCO surface exposure.
 - [x] Track 1c: contact validation - **negative** (AUC 0.615 combined, exposure 0.681; precision 0.107 vs base rate 0.087), antibody-only partners after the chain-classification fix.
 - [x] Track 1d: functional escape validation - **negative/anti-correlated**

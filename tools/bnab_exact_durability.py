@@ -29,7 +29,8 @@ re-solves on two disjoint strain halves for a stability reading.
 
 Usage:
     python tools/bnab_exact_durability.py [--matrix FILE] [--tag SUFFIX]
-        [--ks 2,3,4,5,6] [--time-limit 900] [--halves]
+        [--ks 2,3,4,5,6] [--time-limit 900] [--halves] [--threshold 10]
+        [--coarse-classes] [--consistent-only]
 
 Outputs:
     outputs/bnab_exact_durability[_tag].csv   k, resilient, durability,
@@ -136,14 +137,54 @@ def _row(tag: str, r: dict, names, detail: str = "") -> dict:
             "detail": detail}
 
 
+def with_coarse_classes(panel: Panel) -> Panel:
+    """Merge CATNAP's fine binding labels into coarse epitope regions.
+
+    The classes are the metric's ground truth, so the durability optimum is
+    re-checked with them merged (an unlabelled bnAb becomes 'unknown').
+    """
+    from bnab_real_panel import coarse_class
+
+    return Panel(panel.bnabs, [coarse_class(c) or "unknown"
+                               for c in panel.classes],
+                 panel.strains, panel.ic50, panel.strain_epitopes)
+
+
+def restrict_consistent(panel: Panel,
+                        thresh: float = THRESHOLD) -> Panel:
+    """Keep bnAbs whose resistance fraction is compatible with their hits.
+
+    breadth averages over measured strains while the sharp resistance model
+    counts hits over all strains, so 1 - breadth can exceed the strain mass a
+    bnAb hits and make the resistance marginals infeasible; this keeps the
+    bnAbs for which they are.
+    """
+    hit = panel.ic50 < thresh
+    measured = np.isfinite(panel.ic50)
+    keep = []
+    for i in range(len(panel.bnabs)):
+        m = int(measured[i].sum())
+        f = (int((measured[i] & ~hit[i]).sum()) / m) if m else 0.0
+        keep.append(f <= hit[i].mean() + 1e-12)
+    keep = np.flatnonzero(keep)
+    return Panel([panel.bnabs[i] for i in keep],
+                 [panel.classes[i] for i in keep], panel.strains,
+                 panel.ic50[keep], panel.strain_epitopes)
+
+
 def run(matrix: str = MATRIX, tag: str = "", ks=KS,
         time_limit: float = TIME_LIMIT, halves: bool = False,
-        seed: int = SEED, thresh: float = THRESHOLD) -> list[dict]:
+        seed: int = SEED, thresh: float = THRESHOLD,
+        coarse: bool = False, consistent: bool = False) -> list[dict]:
     import csv
 
     from bnab_real_cocktails import working_panel
 
     panel = working_panel(load_matrix(matrix))
+    if coarse:
+        panel = with_coarse_classes(panel)
+    if consistent:
+        panel = restrict_consistent(panel, thresh)
     names = panel.bnabs
     n = len(panel.strains)
     rows = []
@@ -187,13 +228,18 @@ def main() -> None:
     ap.add_argument("--ks", default=",".join(map(str, KS)))
     ap.add_argument("--time-limit", type=float, default=TIME_LIMIT)
     ap.add_argument("--halves", action="store_true")
+    ap.add_argument("--coarse-classes", action="store_true",
+                    help="merge the fine CATNAP labels into coarse regions")
+    ap.add_argument("--consistent-only", action="store_true",
+                    help="keep only bnAbs whose resistance fraction is "
+                         "compatible with the strains they hit")
     ap.add_argument("--threshold", type=float, default=THRESHOLD,
                     help="neutralisation IC50 cutoff (default 10)")
     ap.add_argument("--seed", type=int, default=SEED)
     args = ap.parse_args()
     ks = tuple(int(k) for k in args.ks.split(",") if k)
     run(args.matrix, args.tag, ks, args.time_limit, args.halves, args.seed,
-        args.threshold)
+        args.threshold, args.coarse_classes, args.consistent_only)
 
 
 if __name__ == "__main__":

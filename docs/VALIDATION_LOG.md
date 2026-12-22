@@ -224,3 +224,28 @@ enumerate the physical joints.
 - `Coverage.tla`'s set-valued `Sum` collapsed equal resistance values; it is
   now `SumF` over a function, pinned by P8 (`SumF(T, [a |-> 1]) = |T|`). The
   committed `formal/run_tlc.sh` also still had merge-conflict markers; removed.
+
+## 2026-12-22 - Challenge pass on the certified durability curve
+
+### Claim under test
+The exact durability optima (221, 248, 252, 253, 253 of 253 for k=2..6) and
+saturation at k=5 are not artifacts of the class labels, the panel subset or
+the cutoff.
+
+### Reads (each a full MILP re-solve, `tools/bnab_exact_durability.py`)
+- Fine CATNAP labels: 248/252/253 (k=3/4/5). Merging unknown+empty into one
+  class: 252/253. Dropping the 31 unclassified bnAbs: 252/253. Coarse epitope
+  regions (9 groups): 248/252/253.
+- Resistance-consistent subset (177/350 bnAbs whose resistance fraction does
+  not exceed the strain mass they hit; the rest make the sharp resistance
+  marginals infeasible): 252/253 - unchanged.
+- Cutoffs: IC50 1 gives 243/251 at k=4/5 (not saturated by 5); IC50 100 gives
+  253 already at k=4. The saturation point is cutoff-specific; the documented
+  cutoff is 10.
+- Disjoint strain halves: k=4 reaches the half-panel maximum (126/126,
+  127/127), consistent with one hard strain driving the full-panel n-1.
+
+### Verdict
+No read moves the optima at the documented cutoff; the saturation claim holds
+for k=5 at IC50 10 and is explicitly cutoff-dependent. The 5-set reaching 253
+can be chosen from resistance-consistent bnAbs only.
