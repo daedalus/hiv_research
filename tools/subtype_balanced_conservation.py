@@ -185,11 +185,12 @@ def match_bnab_rep(seqs: dict[str, str], ref: str, aln_dir: str = BNAB_REP,
             for i in range(len(cached)) if best[i] >= min_identity}
 
 
-def shortlist_crossings(rows, csv_path: str = EXPOSURE_CSV):
+def shortlist_crossings(rows, csv_path: str = EXPOSURE_CSV,
+                        column: str = "identity_balanced"):
     """0.85-threshold crossings among exposed positions, or None without the CSV.
 
     Exposure is independent of the labels, so these crossings are exactly the
-    Track 1b vulnerable-shortlist positions that change under balancing.
+    Track 1b vulnerable-shortlist positions that change under ``column``.
     """
     if not os.path.exists(csv_path):
         return None
@@ -202,7 +203,7 @@ def shortlist_crossings(rows, csv_path: str = EXPOSURE_CSV):
         if exposure.get(r["hxb2_pos"], float("nan")) < env.EXPOSED_THRESH:
             continue
         if (r["identity_uniform"] >= env.ROBUST_THRESH) != \
-                (r["identity_balanced"] >= env.ROBUST_THRESH):
+                (r[column] >= env.ROBUST_THRESH):
             crossings += 1
     return crossings
 

@@ -25,7 +25,7 @@ before redistribution or clinical use. No entry here is a clinical claim.
 | [LANL CRF database](https://hiv.lanl.gov/components/sequence/HIV/crfdb/crfs.comp) | Circulating recombinant forms, breakpoints, reference strains, sequence counts | Open |
 | [HIV Sequence Compendium 2026](https://hiv.lanl.gov/content/sequence/HIV/COMPENDIUM/2026compendium.html) | Annual curated alignments: HIV-1/SIVcpz, HIV-2/SIVsmm, primate lentiviruses, proteins | Open PDF |
 | [Special-interest alignments](https://www.hiv.lanl.gov/content/sequence/HIV/SI_alignments/datasets.html) | Published longitudinal, SIV and immunology datasets with metadata | Open |
-| [LANL genomic epidemiology (Auspice/Nextstrain)](https://www.hiv.lanl.gov/content/sequence/auspice/auspice.html) | Interactive trees for genome, Env, Gag and Pol | Open |
+| [LANL genomic epidemiology (Auspice/Nextstrain)](https://nextstrain.org/groups/LANL-HIV-DB) | Interactive trees for genome, Env, Gag and Pol (the Env tree has 4686 strains with subtype, country and date); `tools/fetch_nextstrain_lanl.py` caches the JSON and extracts the panel | Open |
 | [GenBank](https://www.ncbi.nlm.nih.gov/genbank/) | Primary nucleotide archive; HXB2 is K03455, HIV-2 ROD is M15390 | Open |
 | [ENA](https://www.ebi.ac.uk/ena) | European nucleotide archive and mirror | Open |
 | [SRA](https://www.ncbi.nlm.nih.gov/sra) | Raw sequencing reads, including reservoir and deep-sequencing studies | Open |

@@ -54,6 +54,13 @@
     "sha256": "9f02c4961834919c7a50d68de2127db893ef04a8e91c88e6c6aea3b2eb20dae9",
     "url": "https://www.ncbi.nlm.nih.gov/protein/NP_057856.1"
   },
+  "data/nextstrain_lanl/env.json": {
+    "bytes": 181200174,
+    "note": "LANL-HIV-DB Nextstrain env tree snapshot (Auspice JSON, 2023-12-14 build)",
+    "recorded_at": "2026-12-22T18:27:28Z",
+    "sha256": "87e8b4c7281e13e32c1838ac4b637fc905765edbf0503b8aae32b18965cc39a5",
+    "url": "https://nextstrain.org/charon/getDataset?prefix=/groups/LANL-HIV-DB/HIV/env"
+  },
   "data/trials_2026.csv": {
     "bytes": 3460,
     "note": "curated 2026 pipeline; registry rows verified 2026-12-18",

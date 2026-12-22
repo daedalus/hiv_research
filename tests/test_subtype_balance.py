@@ -87,3 +87,15 @@ def test_shortlist_crossings_counts_only_exposed(tmp_path):
     # position 10 is exposed (0.5 >= 0.20) and crosses both ways; 20 is buried
     assert sbc.shortlist_crossings(rows, str(csv_path)) == 2
     assert sbc.shortlist_crossings(rows, str(tmp_path / "missing.csv")) is None
+
+
+def test_shortlist_crossings_can_read_another_estimate(tmp_path):
+    csv_path = tmp_path / "exposure.csv"
+    csv_path.write_text("hxb2_pos,hxb2_aa,region,frac_identical,"
+                        "cluster_robustness,rel_sasa,score\n"
+                        "10,A,env,0,0,0.5,0\n")
+    rows = [{"hxb2_pos": 10, "identity_uniform": 0.90,
+             "identity_balanced": 0.90, "identity_lanl": 0.80}]
+    # only the LANL-weighted estimate crosses the robust threshold here
+    assert sbc.shortlist_crossings(rows, str(csv_path),
+                                   column="identity_lanl") == 1

@@ -141,7 +141,18 @@ vulnerability shortlist is not subtype-neutral either. Balancing does not
 make the shortlist a better predictor of the BF520 DMS labels (AUC 0.454 vs
 0.454 for intolerance, 0.481 vs 0.490 for escape; permutation p 1.00/0.51,
 `tools/shortlist_dms_balance.py`). The group weights stay noisy: only 56 of
-104 sequences carry a subtype and B dominates.
+104 sequences carry a subtype and B dominates. Reweighted to the LANL HIV-DB
+reference tree (4686 Env strains with curated subtype;
+`tools/fetch_nextstrain_lanl.py`, `tools/lanl_reference_weights.py`), the
+cached mix is far from the reference (total variation 0.429, Monte Carlo
+p < 0.001) and the map moves descriptively: 71 positions cross the 0.85
+threshold and 55 exposed shortlist positions change, though mean |shift|
+0.045 is only marginal against a label-shuffled null (p 0.068, 1000
+permutations). The LANL and equal-group weights are not interchangeable:
+they move the same positions (|shift| Spearman 0.81) but their signed shifts
+barely agree (0.07), since LANL is B-heavy while equal-group weighting removes
+B's dominance. Only 33 of 104 sequences resolve to a subtype family, so every
+weighting rests on a third of the data.
 
 **Track 1 cross-check - HIVoligoDB.** The published HIVoligoDB catalogue
 (Carneiro et al., Database 2017; 380 HIV-1 and 65 HIV-2 primers/probes with MSA
@@ -586,14 +597,15 @@ model-checks its invariants with TLC.
   survive in the fair universe (11 exposed); 660-661 and 679-683 have no SASA,
   so MPER conclusions are partial, not absent.
 - Sampling: identical- and 99%-identity dedup leave conservation unchanged
-  (Spearman 1.000), but the NCBI headers carry no subtype, subject or
-  transmission-cluster metadata, so subtype balance and repeated sampling
-  cannot be controlled here; LANL-style curated data would be needed.
+  (Spearman 1.000); subtype balance can now be compared against the LANL
+  reference tree (`tools/lanl_reference_weights.py`), but the NCBI headers
+  carry no subject or transmission-cluster metadata, so repeated sampling
+  cannot be controlled here.
 - `HYPOTHESES.csv` mixes experimental rows with literature lookups (the `kind`
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 144 experimental hypotheses (172 ledger rows; the rest are
+  exploratory: 145 experimental hypotheses (173 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they
