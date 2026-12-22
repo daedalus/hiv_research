@@ -319,8 +319,8 @@ def test_minimum_cocktails_reports_every_smallest_cover():
 
 
 # ------------------------------------------ sharp mean bound (LP, not per strain)
-def _brute_mean_upper(hit_rows, f, D):
-    """Max strain-weighted mean coverage over every integer joint, by hand.
+def _brute_mean_range(hit_rows, f, D):
+    """Min/max strain-weighted mean coverage over every integer joint, by hand.
 
     Two strains, per-strain mass D/2, cells (strain, failure subset of that
     strain's hitters). Only small D is feasible; the point is an oracle.
@@ -330,7 +330,7 @@ def _brute_mean_upper(hit_rows, f, D):
         cells.extend((s, frozenset(c)) for r in range(len(hitters) + 1)
                      for c in itertools.combinations(hitters, r))
     mass = D // len(hit_rows)
-    best = 0.0
+    best = [1.0, 0.0]
     for counts in itertools.product(range(D + 1), repeat=len(cells)):
         if sum(counts) != D:
             continue
@@ -343,7 +343,8 @@ def _brute_mean_upper(hit_rows, f, D):
         covered = sum(0.5 * (mass - c) / mass
                       for (s, sub), c in zip(cells, counts)
                       if sub == frozenset(hit_rows[s]))
-        best = max(best, covered)
+        best[0] = min(best[0], covered)
+        best[1] = max(best[1], covered)
     return best
 
 
@@ -355,27 +356,83 @@ def test_regression_per_strain_upper_is_not_jointly_sharp():
     panel = bc.Panel(["A", "B"], ["X", "Y"], ["s0", "s1"], ic50,
                      np.zeros((2, 2), bool))
     f = [0.5, 0.5]
-    assert bc.resistance_bounds(panel, (0, 1), f)["coverage_optimistic"] == \
-        pytest.approx(0.75)
-    assert _brute_mean_upper([[0, 1], [0]], f, D=2) == pytest.approx(0.5)
+    out = bc.resistance_bounds(panel, (0, 1), f)
+    assert out["coverage_optimistic"] == pytest.approx(0.75)
 
-    if "tools" not in sys.path:
-        sys.path.insert(0, "tools")
-    from bnab_resistance_lp import sharp_upper
+    lo, hi = _brute_mean_range([[0, 1], [0]], f, D=2)
+    assert (lo, hi) == (pytest.approx(0.5), pytest.approx(0.5))
+    assert out["coverage_sharp_optimistic"] == pytest.approx(hi)
+    assert out["coverage_sharp_pessimistic"] == pytest.approx(lo)
+    assert out["coverage_sharp_optimistic"] < out["coverage_optimistic"] - 1e-12
 
-    sharp, naive, feasible = sharp_upper(panel, (0, 1), f)
-    assert feasible and naive == pytest.approx(0.75)
-    assert sharp == pytest.approx(0.5)
-    assert sharp < naive - 1e-12
+
+def test_regression_per_strain_pessimistic_is_not_a_floor():
+    # A hits both strains, B only s0, f=(0.9, 0.3): B must fail on all of s0
+    # (q=0.6) and A's conditional marginals must average 0.9. The nested joint
+    # behind coverage_pessimistic (0.4) is not physical, and the true worst
+    # case (0.2) is below even the per-strain optimistic value (0.45).
+    ic50 = np.array([[0.1, 0.1], [0.1, 50.0]])
+    panel = bc.Panel(["A", "B"], ["X", "Y"], ["s0", "s1"], ic50,
+                     np.zeros((2, 2), bool))
+    out = bc.resistance_bounds(panel, (0, 1), [0.9, 0.3])
+    assert out["coverage_pessimistic"] == pytest.approx(0.4)
+    assert out["coverage_optimistic"] == pytest.approx(0.45)
+    assert out["coverage_sharp_pessimistic"] == pytest.approx(0.2)
+    assert out["coverage_sharp_optimistic"] == pytest.approx(0.3)
+    assert out["coverage_sharp_optimistic"] < out["coverage_pessimistic"] - 1e-12
+
+
+def test_regression_no_hitter_strain_is_never_covered():
+    # s1 is hit by no combo member: its all-fail probability is 1 (empty
+    # hitter set), so the best mean coverage is 0.5 even at zero resistance.
+    # The first LP version left z_s free and reported 1.0.
+    ic50 = np.array([[0.1, 50.0]])
+    panel = bc.Panel(["A"], ["X"], ["s0", "s1"], ic50, np.zeros((2, 1), bool))
+    out = bc.resistance_bounds(panel, (0,), [0.0])
+    assert out["coverage_sensitive"] == pytest.approx(0.5)
+    assert out["coverage_sharp_optimistic"] == pytest.approx(0.5)
+    assert out["coverage_sharp_pessimistic"] == pytest.approx(0.5)
+
+
+def test_sharp_single_strain_equals_per_strain():
+    # With one strain the marginals pin q = f, so the LP bracket is the
+    # pointwise Frechet bracket exactly.
+    ic50 = np.array([[0.1], [0.1]])
+    panel = bc.Panel(["A", "B"], ["X", "Y"], ["s0"], ic50,
+                     np.zeros((1, 2), bool))
+    out = bc.resistance_bounds(panel, (0, 1), [0.9, 0.3])
+    assert out["coverage_sharp_optimistic"] == pytest.approx(0.8)
+    assert out["coverage_sharp_pessimistic"] == pytest.approx(0.7)
+
+
+def test_sharp_mean_matches_exhaustive_joints():
+    # The LP is a relaxation of the integer joint space: it always brackets it
+    # (max >=, min <=), and both ends are exact when the optimum is integral.
+    rng = np.random.default_rng(4)
+    for D in (4, 8):
+        for _ in range(6):
+            ic50 = rng.choice([0.1, 50.0], size=(2, 2))
+            panel = bc.Panel(["A", "B"], ["X", "Y"], ["s0", "s1"], ic50,
+                             np.zeros((2, 2), bool))
+            f = rng.integers(0, D + 1, size=2) / D
+            out = bc.resistance_bounds(panel, (0, 1), f)
+            if not out["sharp_feasible"]:
+                continue
+            hit_rows = [[i for i in range(2) if panel.ic50[i, s] < bc.THRESHOLD]
+                        for s in range(2)]
+            lo, hi = _brute_mean_range(hit_rows, f, D)
+            assert out["coverage_sharp_optimistic"] >= hi - 1e-9
+            assert out["coverage_sharp_pessimistic"] <= lo + 1e-9
+            assert out["coverage_sharp_pessimistic"] <= \
+                out["coverage_sharp_optimistic"] + 1e-12
 
 
 def test_lp_infeasible_when_resistance_exceeds_neutralised_fraction():
     # one bnAb neutralising s0 only: it cannot be resistant in 90% of strains
     ic50 = np.array([[0.1, 50.0]])
     panel = bc.Panel(["A"], ["X"], ["s0", "s1"], ic50, np.zeros((2, 1), bool))
-    if "tools" not in sys.path:
-        sys.path.insert(0, "tools")
-    from bnab_resistance_lp import sharp_upper
-
-    sharp, _, feasible = sharp_upper(panel, (0,), [0.9])
-    assert not feasible and np.isnan(sharp)
+    best, worst, feasible = bc.sharp_mean_coverage(panel, (0,), [0.9])
+    assert not feasible
+    assert np.isnan(best) and np.isnan(worst)
+    out = bc.resistance_bounds(panel, (0,), [0.9])
+    assert not out["sharp_feasible"]

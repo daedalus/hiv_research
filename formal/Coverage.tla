@@ -10,6 +10,12 @@
 \*   P4 A strain is resilient  <=>  it is hit by >= 2 distinct classes.
 \*      (This is the identity that justifies the durability metric:
 \*       durability = |Resilient| / |S|.)
+\*   P5-P7 The resistance bounds bracket the resistance-free coverage, are
+\*      exact without resistance, and shrink as resistance grows.
+\*   P8 The function sum counts multiplicity (a set-valued Sum would collapse
+\*      equal terms - it did, until the joint enumeration needed the exact sum).
+\* CoverageJoint.tla adds the exhaustive joint distribution behind the
+\* per-strain resistance values, which are pointwise, not jointly attainable.
 \*
 \* TLA+ verifies this logic, not the floating-point IC50 values or the ODE
 \* numerics in Track 2 - those are outside what TLC can check.
@@ -47,16 +53,18 @@ P4_ResilientIsMultiClass ==
 \* ---- resistance bounds (src/bnab_coverage.py: resistance_bounds) ----
 \* f[a] = r[a]/D is the fraction of circulating strains resistant to
 \* antibody a. Only antibodies that neutralise a strain can fail on it, so
-\* per strain with H = Hitters(c, s), coverage = 1 - P(all fail) and the
-\* Frechet bounds over every joint distribution of failures bracket it:
-\*   max(0, sum r[a] - (|H|-1) D) / D^|H|  <=  P(all fail)  <=  min r[a] / D
-\* The upper end of P(all fail) is attained by nested resistance
-\* (fail a iff U < f[a]), simultaneously for every strain; the lower end per
-\* strain by arranging failures disjointly. PessCovered is the worst-case
-\* coverage, OptCovered the best case, and coverage_independent
-\* (1 - prod f[a], the old "optimistic") is a model value strictly inside,
-\* not an endpoint. The operators use D^|H| and return covered-strain
-\* numerators, exactly the bracket's integer arithmetic.
+\* per strain with H = Hitters(c, s), coverage = 1 - P(all fail) and, for
+\* conditional failure probabilities q(a, s), the Frechet bounds over every
+\* joint distribution of failures bracket P(all fail):
+\*   max(0, sum q - (|H|-1))  <=  P(all fail)  <=  min q
+\* PessCovered and OptCovered plug q = f in at *every* strain. That is
+\* pointwise only: the nested joint (fail a iff U < f[a]) also fails
+\* antibodies on strains they do not neutralise, so when hit sets differ the
+\* endpoints need not be jointly attainable - CoverageJoint.tla enumerates
+\* the physical joints. PessCovered is the worst-case value at q = f,
+\* OptCovered the best case, and coverage_independent (1 - prod f[a]) is a
+\* model value strictly inside, not an endpoint. The operators use D^|H| and
+\* return covered-strain numerators, exactly the bracket's integer arithmetic.
 CONSTANTS r, r2, D
 
 ASSUME ResistanceInRange == \A a \in A : /\ r[a] \in 0..D
@@ -65,9 +73,11 @@ ASSUME ResistanceInRange == \A a \in A : /\ r[a] \in 0..D
 
 Hitters(c, s) == { a \in c : <<a, s>> \in N }
 
-RECURSIVE Sum(_)
-Sum(T) == IF T = {} THEN 0
-          ELSE LET x == CHOOSE y \in T : TRUE IN x + Sum(T \ {x})
+\* sum a function over a set: summing a set of values would collapse equal
+\* terms, so { rr[a] : a \in Hitters } loses duplicates
+RECURSIVE SumF(_, _)
+SumF(T, g) == IF T = {} THEN 0
+              ELSE LET x == CHOOSE y \in T : TRUE IN g[x] + SumF(T \ {x}, g)
 
 Max(T) == CHOOSE m \in T : \A x \in T : x <= m
 
@@ -86,7 +96,7 @@ PessCovered(rr, c, s) ==
 OptCovered(rr, c, s) ==
     IF Hitters(c, s) = {} THEN 0
     ELSE Denom(c, s) - Max({ 0,
-              Sum({ rr[a] : a \in Hitters(c, s) })
+              SumF(Hitters(c, s), [a \in Hitters(c, s) |-> rr[a]])
               - (Cardinality(Hitters(c, s)) - 1) * D })
               * D^(Cardinality(Hitters(c, s)) - 1)
 
@@ -108,6 +118,11 @@ P7_ResistanceMonotone ==
     \A c \in SUBSET A, s \in S : /\ OptCovered(r2, c, s) <= OptCovered(r, c, s)
                                 /\ PessCovered(r2, c, s) <= PessCovered(r, c, s)
 
+\* P8 the function sum counts multiplicity: |T| copies of 1 sum to |T|,
+\* which a set-valued Sum fails (Sum({1}) = 1 for every non-empty T)
+P8_SumCountsMultiplicity ==
+    \A T \in SUBSET A : SumF(T, [a \in T |-> 1]) = Cardinality(T)
+
 InvRes ==
     /\ P5_BoundsBracket
     /\ P6_ZeroResistance
@@ -118,5 +133,6 @@ Inv ==
     /\ P2_ResilienceMonotone
     /\ P3_ResilientSubsetCovered
     /\ P4_ResilientIsMultiClass
+    /\ P8_SumCountsMultiplicity
 
 =======================================================================

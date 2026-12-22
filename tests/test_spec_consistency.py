@@ -184,6 +184,45 @@ def test_resistance_invariants_hold_in_python():
         assert np.isclose(zero["coverage_pessimistic"], exact["coverage"])
 
 
+def test_resistance_joint_panel_matches_spec():
+    """CoveragePanel4: per-strain resistance endpoints are pointwise only.
+
+    Transcribes CoverageJoint.tla's exhaustive joint enumeration on the
+    concrete panel (2 strains, D = 4, mass 2, r = (3, 1), a1 hits both
+    strains, a2 only s1): the enumerated joint range must equal the library
+    LP bracket exactly, and both per-strain means lie outside it.
+    """
+    D, mass = 4, 2
+    strains, antibodies = ["s1", "s2"], ["a1", "a2"]
+    N = {("a1", "s1"), ("a1", "s2"), ("a2", "s1")}
+    r = {"a1": 3, "a2": 1}
+    panel = make_panel(strains, antibodies, N, {"a1": "X", "a2": "Y"})
+    hitters = {s: [a for a in antibodies if (a, s) in N] for s in strains}
+    cells = [(s, frozenset(F)) for s in strains
+             for k in range(len(hitters[s]) + 1)
+             for F in itertools.combinations(hitters[s], k)]
+    joints = []
+    for counts in itertools.product(range(mass + 1), repeat=len(cells)):
+        m = dict(zip(cells, counts))
+        if any(sum(c for (s, _), c in m.items() if s == t) != mass
+               for t in strains):
+            continue
+        if any(sum(c for (_, F), c in m.items() if a in F) != r[a]
+               for a in antibodies):
+            continue
+        joints.append(D - sum(m[(s, frozenset(hitters[s]))] for s in strains))
+    assert set(joints) == {1, 2}          # the panel's JointRange pin
+
+    f = np.array([r[a] / D for a in antibodies])
+    out = bc.resistance_bounds(panel, (0, 1), f)
+    assert out["coverage_pessimistic"] == pytest.approx(0.5)
+    assert out["coverage_optimistic"] == pytest.approx(0.625)
+    assert out["coverage_sharp_pessimistic"] == pytest.approx(min(joints) / D)
+    assert out["coverage_sharp_optimistic"] == pytest.approx(max(joints) / D)
+    assert min(joints) / D < out["coverage_pessimistic"] - 1e-12
+    assert max(joints) / D < out["coverage_optimistic"] - 1e-12
+
+
 # ---------------------------------------------------------------- escape selection
 def spec_bh_called(p, alpha_num, alpha_den, PDEN):
     """Transcription of EscapeSelection.tla: step-up threshold over distinct p."""

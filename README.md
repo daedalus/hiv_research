@@ -426,12 +426,16 @@ cocktails do (e.g. 10-1074+10E8+PG16; 1,076 on the 2020 release, 376 shared by
 name) - `tools/bnab_exact_covers.py` - so the durability winners are not
 coverage-optimal.
 `resistance_bounds()` adds resistance-aware coverage: given the fraction of
-circulating strains resistant to each bnAb (e.g. CAPRISA 012C), it brackets
-expected coverage by the sharp Frechet bounds over every joint resistance
-distribution - worst case `1 - min f` (nested resistance attains it for all
-strains at once), best case `1 - max(0, sum f - |H| + 1)` - and reports the
-independence value `1 - prod f` separately as a model estimate, not an
-endpoint. An exhaustive coupling check and TLA+ P5-P7 verify the bounds.
+circulating strains resistant to each bnAb (e.g. CAPRISA 012C), it reports
+the per-strain Frechet values at `q = f` - worst case `1 - min f`, best case
+`1 - max(0, sum f - |H| + 1)` - the independence value `1 - prod f` as a
+model estimate, and the sharp strain-weighted mean bracket over physical
+joint resistance distributions as a linear program (`sharp_mean_coverage`).
+The per-strain values are pointwise, not jointly attainable when combo
+members hit different strain subsets: on the real panel the sharp bracket is
+[0.928, 0.980] for the k=2 winner and [0.928, 0.996] for k=3, versus
+[0.952, 0.976] and [0.965, 0.996] pointwise. Exhaustive coupling checks, TLA+
+P5-P8 and the joint panel `CoveragePanel4` verify the arithmetic and the gap.
 Exact search over the full bnAb set (`tools/bnab_identifiability.py`)
 certifies those durability winners, but the cover number is not identifiable:
 a 300-rep strain bootstrap gives k*=2 in 64% (2025) and 77% (2020) of
@@ -574,7 +578,7 @@ model-checks its invariants with TLC.
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 142 experimental hypotheses (170 ledger rows; the rest are
+  exploratory: 143 experimental hypotheses (171 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they

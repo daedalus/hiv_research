@@ -190,8 +190,37 @@ part of the strains must carry all its failures there.
 - The LP detects infeasible inputs (f_i above the neutralised strain
   fraction), which the old code accepted silently:
   `test_lp_infeasible_when_resistance_exceeds_neutralised_fraction`.
-- Real panel (`tools/bnab_resistance_lp.py`): 10E8+VRC07 per-strain 0.976251
-  vs LP sharp 1.000000; 10E8+VRC01+PGDM1400 0.995603 vs 1.000000 (both
-  feasible). The per-strain value is not a bound on the mean in either
-  direction; the LP is exact (each strain's joint is built independently).
-  The pessimistic end 1 - min f stays sharp (nested coupling).
+- Real panel (`tools/bnab_resistance_lp.py`, corrected 2026-12-22): the first
+  LP version left strains that no combo member hits free (`z_s >= 0` only), so
+  it counted them as covered and printed sharp 1.000000 for both cocktails.
+  With `z_s = 1` fixed on those strains: 10E8+VRC07 per-strain [0.951695,
+  0.976251] vs LP sharp [0.928409, 0.980237]; 10E8+VRC01+PGDM1400
+  [0.965252, 0.995603] vs [0.928409, 0.996047] (both feasible). The per-strain
+  value is not a bound on the mean in either direction; the LP is exact (each
+  strain's joint is built independently once q is fixed).
+  The pessimistic end 1 - min f is not sharp either (see 2026-12-22 below).
+
+## 2026-12-22 - Sharp mean bracket folded into `resistance_bounds`
+
+### Change
+`bnab_coverage.sharp_mean_coverage` (public, scipy `linprog`) now computes both
+LP ends; `resistance_bounds` reports them as `coverage_sharp_optimistic`,
+`coverage_sharp_pessimistic` and `sharp_feasible`. `tools/bnab_resistance_lp.py`
+delegates to the library. `formal/Coverage.tla` P5's commentary now scopes the
+per-strain values as pointwise; `formal/CoverageJoint.tla` + `CoveragePanel4`
+enumerate the physical joints.
+
+### Findings
+- The pessimistic per-strain value is not a joint floor: 2 bnAbs, 2 strains,
+  f = (0.9, 0.3), A hits both strains and B only s0. Per-strain values are
+  [0.4, 0.45] but exhaustive joints give [0.2, 0.3] - the "worst case" 0.4 is
+  above the sharp best case 0.3. Regression test
+  `test_regression_per_strain_pessimistic_is_not_a_floor`.
+- A strain no combo member neutralises is never covered; the first LP left its
+  all-fail variable free. Regression test
+  `test_regression_no_hitter_strain_is_never_covered`.
+- Real CATNAP panel (2025 release): k=2 [0.928409, 0.980237], k=3 [0.928409,
+  0.996047]; 2020 release k=2 [0.938908, 0.991870], k=3 [0.938908, 0.995935].
+- `Coverage.tla`'s set-valued `Sum` collapsed equal resistance values; it is
+  now `SumF` over a function, pinned by P8 (`SumF(T, [a |-> 1]) = |T|`). The
+  committed `formal/run_tlc.sh` also still had merge-conflict markers; removed.

@@ -6,9 +6,6 @@ Living task list for the hiv_research project. Update on every work session.
 - (none)
 
 ## Queued
-- [ ] Fold the resistance-mean LP into `resistance_bounds` (needs scipy in the
-      module and a Coverage.tla restatement of P5) once the shared tree is
-      quiet.
 - [ ] Curated subtype annotation for Track 1: the NCBI protein notes cover
       49/104 cached sequences with messy labels, and equal-group weighting
       gives a 3-sequence group the same weight as subtype B's 23. A LANL-style
@@ -48,6 +45,21 @@ Living task list for the hiv_research project. Update on every work session.
       needs branch and bound with a durability upper bound; only then can the
       saturation point of the durability curve be certified.
 ## Done
+- [x] **Sharp mean resistance bracket folded into the library (2026-12-22).**
+      `bnab_coverage.sharp_mean_coverage` solves both LP ends over conditional
+      failure marginals; `resistance_bounds` adds `coverage_sharp_optimistic`,
+      `coverage_sharp_pessimistic` and `sharp_feasible`;
+      `tools/bnab_resistance_lp.py` delegates to it. Found and fixed: the first
+      LP left strains no combo member hits free and counted them as covered
+      (sharp 1.0 -> 0.980/0.996); the pessimistic per-strain value is not a
+      joint floor (2 bnAbs x 2 strains, f=(0.9, 0.3): per-strain [0.4, 0.45]
+      vs sharp [0.2, 0.3], the "worst case" above the sharp best case).
+      Real panel 2025: k=2 [0.9284, 0.9802], k=3 [0.9284, 0.9960]; 2020:
+      [0.9389, 0.9919] / [0.9389, 0.9959]. `Coverage.tla` Sum -> SumF
+      (multiplicity; P8), new `CoverageJoint.tla` + `CoveragePanel4` enumerate
+      the physical joints, and the committed `run_tlc.sh` merge-conflict
+      markers are removed. HYPOTHESES row appended (143 experimental /
+      171 ledger).
 - [x] **Data integrity checker + provenance manifest (2026-12-22).**
       `tools/data_integrity_check.py` + `tests/test_data_integrity_tools.py`
       (30, network-free): affine-duplicate series (widest-pair fit, at least
@@ -71,9 +83,11 @@ Living task list for the hiv_research project. Update on every work session.
       jointly attainable. Counterexample 2 bnAbs x 2 strains, f=(0.5,0.5):
       exhaustive joints 0.5 vs old 0.75 (regression test); the LP also flags
       infeasible f_i (above the neutralised fraction). Real panel: per-strain
-      0.976/0.996 vs LP sharp 1.0 for the documented k=2/k=3 winners. The
-      pessimistic end stays sharp (nested coupling). Docstring corrected;
-      folding the LP into `resistance_bounds` stays queued.
+      0.976/0.996 vs LP sharp 1.0 for the documented k=2/k=3 winners (that 1.0
+      was a no-hitter bug, corrected 2026-12-22: 0.9802/0.9960). The
+      pessimistic end stayed documented as sharp until the 2026-12-22 joint
+      counterexample. Docstring corrected; folding the LP into
+      `resistance_bounds` done 2026-12-22.
 - [x] **Screening design formalized.** `formal/DesignOrth.tla`: balance,
       pairwise orthogonality, exact main-effect recovery, folded triple-product
       cancellation; `DesignOrthPanel` TLC green; differential test vs

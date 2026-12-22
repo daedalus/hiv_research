@@ -19,10 +19,12 @@ For combinations of size k we report:
   - durability_score = coverage * escape_resilience
 
 resistance_bounds() adds resistance-aware coverage: given the fraction of
-circulating strains resistant to each bnAb, it brackets expected coverage by
-the sharp Frechet bounds over all joint resistance distributions (worst case
-1 - min f, best case 1 - max(0, sum f - |H| + 1)) and reports the independence
-value separately as a model estimate.
+circulating strains resistant to each bnAb, it reports the per-strain Frechet
+values at q = f (worst case 1 - min f, best case 1 - max(0, sum f - |H| + 1)),
+the independence value as a model estimate, and the sharp strain-weighted
+mean bracket over physical joint resistance distributions, a linear program
+(sharp_mean_coverage). The per-strain values are pointwise, not jointly
+attainable when combo members hit different strain subsets.
 
 Exact combinatorial helpers complete the picture: profile_classes() groups
 bnAbs that neutralise exactly the same strains (interchangeable for every
@@ -188,6 +190,93 @@ def evaluate_combo(panel: Panel, combo, thresh=THRESHOLD) -> dict:
     }
 
 
+def _allfail_rows(hit: np.ndarray, k: int, n: int) -> tuple[np.ndarray, np.ndarray]:
+    """Frechet rows on each strain's all-fail variable z_s.
+
+    z_s >= sum_{i in H(s)} q(i, s) - (|H(s)| - 1)  (lower bound) and
+    z_s <= q(i, s) for every hitter i (upper bound). A strain with no hitter
+    gets no row: its z_s is pinned to 1 by the variable bounds instead.
+    """
+    rows, rhs = [], []
+    for s in range(n):
+        hitters = np.flatnonzero(hit[:, s])
+        if len(hitters) == 0:
+            continue
+        row = np.zeros(k * n + n)
+        row[k * n + s] = -1.0
+        for i in hitters:
+            row[i * n + s] = 1.0
+        rows.append(row)
+        rhs.append(len(hitters) - 1.0)
+        for i in hitters:
+            row = np.zeros(k * n + n)
+            row[k * n + s] = 1.0
+            row[i * n + s] = -1.0
+            rows.append(row)
+            rhs.append(0.0)
+    if not rows:
+        return np.zeros((0, k * n + n)), np.zeros(0)
+    return np.array(rows), np.array(rhs)
+
+
+def sharp_mean_coverage(panel: Panel, combo, resistance, weights=None,
+                        thresh=THRESHOLD) -> tuple[float, float, bool]:
+    """Sharp strain-weighted mean coverage bracket over physical joints (LP).
+
+    ``resistance[i]`` is the global fraction of circulating strains resistant
+    to bnAb i, so the conditional failure probabilities q(i, s) must average
+    back to it: sum_s w_s q(i, s) = f_i, with q(i, s) = 0 where bnAb i does not
+    neutralise strain s (only a hitter can fail there). On one strain the
+    all-fail probability P(all hitters fail) is bracketed by the Frechet
+    bounds [max(0, sum q - (|H| - 1)), min q]; minimising (maximising) the
+    strain-weighted mean over every feasible q is a linear program, and for
+    fixed q each end is attained by some joint on that strain. So the two LP
+    optima are the exact bracket on mean coverage over every joint consistent
+    with the marginals.
+
+    Returns (best, worst, feasible): the maximum and minimum mean coverage.
+    ``feasible`` is False (best/worst NaN) when no such joint exists: some f_i
+    exceeds the strain weight bnAb i actually neutralises. This is the sharp
+    version of ``resistance_bounds``' per-strain values, which plug q = f at
+    every strain and are not jointly attainable in general.
+    """
+    from scipy.optimize import linprog
+
+    combo = list(combo)
+    if not combo:
+        return 0.0, 0.0, True
+    f = np.asarray(resistance, dtype=float)
+    n = len(panel.strains)
+    k = len(combo)
+    w = (np.ones(n) if weights is None else np.asarray(weights, dtype=float))
+    w = w / w.sum()
+    hit = panel.ic50[combo] < thresh           # (k, n)
+
+    # variables: q (k*n conditional marginals) then z (n all-fail probabilities)
+    bounds = [(0.0, 1.0 if hit[i, s] else 0.0)
+              for i in range(k) for s in range(n)]
+    # a strain no combo member neutralises is never covered: all-fail is 1
+    bounds += [(1.0, 1.0) if not hit[:, s].any() else (0.0, 1.0) for s in range(n)]
+
+    a_eq = np.zeros((k, k * n + n))
+    for i in range(k):
+        a_eq[i, i * n:(i + 1) * n] = w         # marginal: weighted mean of q = f_i
+    b_eq = f[combo]
+
+    a_ub, b_ub = _allfail_rows(hit, k, n)
+
+    optima = []
+    for sign in (1.0, -1.0):                   # minimise, then maximise all-fail
+        c = np.concatenate([np.zeros(k * n), sign * w])
+        res = linprog(c, A_ub=a_ub, b_ub=b_ub, A_eq=a_eq, b_eq=b_eq,
+                      bounds=bounds, method="highs")
+        if res.status != 0:
+            return float("nan"), float("nan"), False
+        optima.append(sign * float(res.fun))
+    allfail_min, allfail_max = optima
+    return 1.0 - allfail_min, 1.0 - allfail_max, True
+
+
 def resistance_bounds(panel: Panel, combo, resistance, weights=None,
                       thresh=THRESHOLD) -> dict:
     """Coverage when circulating strains may resist each bnAb in the combo.
@@ -195,22 +284,26 @@ def resistance_bounds(panel: Panel, combo, resistance, weights=None,
     ``resistance[i]`` is the fraction of circulating strains resistant to
     bnAb i (e.g. CAPRISA 012C: 0.71 for CAP256V2LS, 0.59 for VRC07-523LS,
     0.41 observed for both). Only bnAbs that neutralise a strain can fail on
-    it, so per strain the failing set is the neutralisers H(s). With failure
-    marginals f_i and an arbitrary joint dependence, coverage
-    1 - P(all hitters fail) is bracketed sharply by the Frechet bounds on
-    P(all fail), which lies in [max(0, sum f - (|H| - 1)), min f]:
-      - coverage_pessimistic (worst case): 1 - min f. Attained by the nested
-        joint (fail i iff U < f_i), simultaneously for every strain.
-      - coverage_optimistic (best case): 1 - max(0, sum f - |H| + 1),
-        attained per strain by arranging failures as disjointly as possible.
-        Per strain only: when f is one global marginal per bnAb, the sharp
-        bound on the strain-weighted mean is an LP
-        (`tools/bnab_resistance_lp.py`), which this per-strain value can exceed.
+    it, so per strain the failing set is the neutralisers H(s). Plugging the
+    global marginals f in as the conditional failure probabilities at every
+    strain gives the pointwise Frechet values on P(all hitters fail):
+      - coverage_pessimistic: 1 - mean_s min_{i in H(s)} f_i (the nested joint
+        fail i iff U < f_i). Pointwise only: when combo members hit different
+        strain subsets the nested joint fails bnAbs on strains they do not
+        neutralise, so this is not a joint floor and the true worst case can
+        be lower (see sharp_mean_coverage).
+      - coverage_optimistic: 1 - mean_s max(0, sum_{H(s)} f - |H(s)| + 1),
+        arranging failures disjointly per strain. Likewise not jointly
+        attainable: the sharp mean can be lower.
     coverage_independent (1 - prod f, independent failures) is the old
-    "optimistic" value: a model estimate strictly inside the bracket, not an
-    endpoint (f=(0.9, 0.3): independence 0.73, but 0.8 is attainable).
-    Coverage is the strain-weighted mean; ``weights=None`` is uniform, so
-    zero resistance reproduces ``evaluate_combo(...)["coverage"]``.
+    "optimistic" value: a model estimate, not an endpoint (f=(0.9, 0.3):
+    independence 0.73, but 0.8 is attainable per strain).
+    coverage_sharp_optimistic / coverage_sharp_pessimistic are the exact
+    strain-weighted mean bracket over physical joints consistent with the
+    marginals (linear program, sharp_mean_coverage); sharp_feasible is False
+    when the marginals themselves are impossible. Coverage is the
+    strain-weighted mean; ``weights=None`` is uniform, so zero resistance
+    reproduces ``evaluate_combo(...)["coverage"]``.
     """
     combo = list(combo)
     f = np.asarray(resistance, dtype=float)
@@ -227,7 +320,9 @@ def resistance_bounds(panel: Panel, combo, resistance, weights=None,
 
     out = {"combo": "+".join(panel.bnabs[i] for i in combo), "k": len(combo),
            "coverage_sensitive": 0.0, "coverage_pessimistic": 0.0,
-           "coverage_optimistic": 0.0, "coverage_independent": 0.0}
+           "coverage_optimistic": 0.0, "coverage_independent": 0.0,
+           "coverage_sharp_optimistic": 0.0, "coverage_sharp_pessimistic": 0.0,
+           "sharp_feasible": True}
     if not combo:
         return out
 
@@ -250,6 +345,11 @@ def resistance_bounds(panel: Panel, combo, resistance, weights=None,
     # independence model: a scenario value, not a bound
     independent = 1.0 - np.where(hit, f[combo, None], 1.0).prod(axis=0)
     out["coverage_independent"] = float((w * independent).sum() / wsum)
+
+    # exact mean bracket over physical joints with the global marginals
+    sharp = sharp_mean_coverage(panel, combo, f, weights=w, thresh=thresh)
+    (out["coverage_sharp_optimistic"], out["coverage_sharp_pessimistic"],
+     out["sharp_feasible"]) = sharp
     return out
 
 

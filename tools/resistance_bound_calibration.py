@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Where measured CATNAP pairs sit between the resistance bounds.
 
-Question: resistance_bounds() brackets coverage between independent resistance
-(optimistic) and fully shared resistance (pessimistic). Which assumption does
-the measured data support, and does it depend on epitope class?
+Question: for a bnAb pair, the measured strain union lies between full sharing
+of resistance (the lower end, max of the breadths) and independence (the upper
+end, 1 - (1-b_a)(1-b_b)). Which assumption does the measured data support, and
+does it depend on epitope class? Note this interval is not resistance_bounds()'
+Frechet bracket: it compares the two classical coupling assumptions directly.
 
 Method: for a bnAb pair with breadths b_a, b_b and measured union u, the
 interval [max(b_a,b_b), 1-(1-b_a)(1-b_b)] runs from full sharing to
-independence. Position = (u - max) / (independence - max), in [0, 1]: 0 is the
-pessimistic bound, 1 the optimistic one. Reported as the median position of
+independence. Position = (u - max) / (independence - max), in [0, 1]: 0 is full sharing,
+1 is independence. Reported as the median position of
 same-class minus different-class pairs, with a class-label permutation null.
 
 Usage:
