@@ -248,6 +248,13 @@ for m = 3 hit the 900 s MILP limit with an unverified incumbent of 229.
 - Together with the exact minimum cover (m=1: 3) the sequence is 3, 5, 7 =
   2m+1 at three points; m >= 4 is conjectural (m=4, k=6 gives 230 without a
   certificate).
+- Cross-release and label variants for m=3: the 2020 panel gives 241 (k=5),
+  245 (k=6), 246 (k=7) and coarse classes 247/251/253 - saturation at 7 in
+  every variant, eight exact determinations of the pattern in total.
+- The strains missed just below saturation are not intrinsically hard
+  (89_F1_2_25 and CE2010_F5 are hit by 18-20 classes and 64-95 bnAbs in the
+  panel), so the pattern is a combinatorial outcome, not one bottleneck
+  strain.
 
 ## 2026-12-22 - Challenge pass on the certified durability curve
 

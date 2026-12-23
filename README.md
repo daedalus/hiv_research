@@ -474,8 +474,9 @@ dropping the 31 unclassified bnAbs leaves 252 and 253 unchanged. The
 saturation point is cutoff-specific: at IC50 1 a 5-set reaches only
 251/253, at IC50 100 a 4-set already reaches 253. Under m-fold redundancy
 (a strain needs m distinct classes, `--min-classes m`) the certified minima
-are 3, 5 and 7 bnAbs for m = 1, 2, 3 - a 2m+1 pattern supported at three
-points and conjectural beyond.
+are 3, 5 and 7 bnAbs for m = 1, 2, 3 - a 2m+1 pattern supported at eight exact
+determinations (both releases, fine and coarse classes) and conjectural
+beyond.
 Exact search over the full bnAb set (`tools/bnab_identifiability.py`)
 certifies those durability winners, but the cover number is not identifiable:
 a 300-rep strain bootstrap gives k*=2 in 64% (2025) and 77% (2020) of

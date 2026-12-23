@@ -62,7 +62,10 @@ Living task list for the hiv_research project. Update on every work session.
       formulation for m >= 3 (the pairwise rows time out). Certified exact:
       m=3 reaches 247 at k=5, 251 at k=6 and 253 at k=7, so its saturation is
       exactly 7; with m=1 (minimum cover 3) and m=2 (5) this gives 2m+1 at
-      three points (conjectural beyond). The first multiclass prototypes
+      three points (conjectural beyond). Cross-release and label variants:
+      the 2020 panel gives 241/245/246 and coarse classes 247/251/253, all
+      saturating at 7 - eight exact determinations. The first multiclass
+      prototypes
       were invalid (the y variable block overlapped the class variables);
       every value is now cross-checked by a direct count, and m=2 reproduces
       the documented 221/248/252/253. HYPOTHESES row appended (147/175).
