@@ -166,7 +166,7 @@ def mh_paired_diff(hit, measured, idx, cols_f, cols_b, bin_of) -> float:
 
 def permutation_p(hit, measured, subtypes, idx, fam, observed,
                   n_perm: int = N_PERM, seed: int = SEED,
-                  min_abs: int = MIN_ABS) -> float:
+                  min_abs: int = MIN_ABS, baseline: str = BASELINE) -> float:
     """Two-sided p: shuffle subtype labels among strains, keep each column.
 
     Both sides of the contrast move with the shuffled labels, so the null
@@ -177,7 +177,7 @@ def permutation_p(hit, measured, subtypes, idx, fam, observed,
     for _ in range(n_perm):
         shuffled = subtypes[rng.permutation(len(subtypes))]
         cols_f = np.flatnonzero(shuffled == fam)
-        cols_b = np.flatnonzero(shuffled == BASELINE)
+        cols_b = np.flatnonzero(shuffled == baseline)
         diffs = paired_diff(hit, measured, idx, cols_f, cols_b, min_abs)
         value = diffs.mean() if diffs.size else 0.0
         hits += abs(value) >= abs(observed)

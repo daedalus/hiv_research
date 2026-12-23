@@ -12,6 +12,11 @@ Living task list for the hiv_research project. Update on every work session.
       difficulty stratification, patient collapsing and the 2020 release. LANL
       reference reweighting is a small correction (CATNAP's mix matches it).
       See HYPOTHESES.csv and docs/RESULTS.md.
+- [x] Track 3e: the V3-glycan gap is N332 sequon loss (`tools/glycan_dependency.py`).
+      N332 in 11% of 01_AE vs 64% B; V3 hit advantage on N332+ +0.295
+      (p 0.0005), class-specific; 01_AE-B gap -0.478 -> -0.117 with N332 x
+      difficulty; per-bnAb link rho -0.826. The V2-apex gain is not N160
+      (residual +0.243, link p 0.72).
 
 ## Queued
 - [ ] Curated subtype annotation for Track 1: the NCBI protein notes cover

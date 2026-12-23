@@ -515,6 +515,24 @@ unlabelled, so tier is uncontrolled; bnAbs are not a random sample of any
 registry; and the 2020 release is a subset, so this is cross-release stability,
 not independent replication.
 
+**Track 3e - the V3 gap is a glycan-anchor gap.** Mapping the CATNAP Env
+alignment onto HXB2 (`tools/glycan_dependency.py`) shows N332 - the anchor of
+most V3-glycan bnAbs - is present in 11% of 01_AE strains vs 64% of B, 70% of C
+and 76% of 07_BC (N301 82% vs 91%, N160 87% vs 85%). V3-glycan bnAbs hit N332+
+strains 0.295 more often than N332- ones (permutation p 0.0005, 180 bnAbs;
+0.240 after difficulty stratification), and the effect is class-specific:
++0.02 CD4bs, +0.03 fusion/interface, -0.05 MPER, -0.16 V2 apex. The 01_AE-vs-B
+V3 gap collapses from -0.478 to -0.086 stratified by N332 (-0.117 with
+difficulty too), and across V3 bnAbs N332 dependence predicts the 01_AE
+deficit at Spearman -0.826 (p 0.0005): most of the V3-glycan subtype gap is
+N332 sequon loss, not a different epitope quality. The V2-apex gain is *not*
+explained the same way: N160 is common in 01_AE (87%), stratifying leaves
++0.243, and N160 dependence does not predict the bnAb-level gain (rho +0.08,
+p 0.72). Caveats: a sequon is necessary but not sufficient for an occupied
+glycan; N332+ strains are somewhat easier overall (difficulty 0.32 vs 0.49),
+which the stratified numbers control; and only the 2025 panel carries the
+Env alignment.
+
 **Track 4 - Trial dashboard.** Curates the 2026 HVTN/IAVI/ACTG pipeline into a
 queryable table and produces a markdown briefing plus charts. Counts are
 representative of the bnAb-induction pipeline, not a complete registry.
@@ -645,7 +663,7 @@ model-checks its invariants with TLC.
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 150 experimental hypotheses (178 ledger rows; the rest are
+  exploratory: 152 experimental hypotheses (180 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they
