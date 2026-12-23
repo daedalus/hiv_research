@@ -479,7 +479,10 @@ only 252/253, k = 10 reaches 253); m >= 5 is impossible on this panel because
 strain KNH1144 is hit by only 4 distinct classes in all of CATNAP. The exact
 fractional packing LP (value 27/13, certified by rational primal and dual
 witnesses) proves the lower bound ceil(27m/13) = 3, 5, 7, 9, ..., which is
-tight for m <= 3 and off by one at m = 4 - so 2m+1 fails at m = 4.
+tight for m <= 3 and off by one at m = 4 - so 2m+1 fails at m = 4. Capping
+the cocktail at one bnAb per class (`--max-per-class 1`) leaves the
+documented optima unchanged (252 and 253 at k = 4 and 5), with fine or coarse
+classes.
 Exact search over the full bnAb set (`tools/bnab_identifiability.py`)
 certifies those durability winners, but the cover number is not identifiable:
 a 300-rep strain bootstrap gives k*=2 in 64% (2025) and 77% (2020) of

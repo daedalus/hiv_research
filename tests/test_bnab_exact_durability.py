@@ -105,6 +105,24 @@ def test_multiclass_two_equals_the_documented_metric():
         assert r["durability"] == pytest.approx(best)
 
 
+def test_class_cap_limits_members_per_class():
+    # A1, A2 are both class X and together give only one class on s1; with
+    # class_cap=1 a 2-set must be cross-class (X + Y), which is what the
+    # m=2 resilience requires anyway, so the optimum is unchanged; with
+    # class_cap=1 on a 3-set the tool never picks two members of one class.
+    ic50 = np.array([[0.1, 0.1], [0.1, 0.1], [0.1, 0.1]])
+    panel = bc.Panel(["A1", "A2", "B1"], ["X", "X", "Y"], ["s0", "s1"],
+                     ic50, np.zeros((2, 2), bool))
+    r = durability_milp(panel, 2, time_limit=60, class_cap=1)
+    assert r["optimal"] and r["resilient"] == 2
+    assert {panel.classes[i] for i in r["picks"]} == {"X", "Y"}
+    # class_cap=1 with only one class and k=2 is infeasible (no incumbent)
+    only_x = bc.Panel(["A1", "A2"], ["X", "X"], ["s0"], ic50[:2, :1],
+                      np.zeros((1, 2), bool))
+    r2 = durability_milp(only_x, 2, time_limit=60, class_cap=1)
+    assert r2["picks"] == ()
+
+
 def test_k_out_of_range_raises():
     panel = bc.synth_panel(seed=5, n_strains=6)
     for k in (0, len(panel.bnabs) + 1):
