@@ -16,7 +16,10 @@ Living task list for the hiv_research project. Update on every work session.
       N332 in 11% of 01_AE vs 64% B; V3 hit advantage on N332+ +0.295
       (p 0.0005), class-specific; 01_AE-B gap -0.478 -> -0.117 with N332 x
       difficulty; per-bnAb link rho -0.826. The V2-apex gain is not N160
-      (residual +0.243, link p 0.72).
+      (residual +0.243, link p 0.72). The B-fitted N332 model predicts other
+      subtypes at Pearson 0.855 (MAE 0.101 vs 0.184), over-predicting 01_AE
+      (0.169 vs 0.083): the N332+ residual is untestable (n_abs 0), the
+      N332- residual is null (-0.019 [-0.083, +0.045]).
 
 ## Queued
 - [ ] Curated subtype annotation for Track 1: the NCBI protein notes cover

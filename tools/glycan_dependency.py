@@ -21,7 +21,8 @@ Usage:
     python tools/glycan_dependency.py [--permutations 2000] [--seed 0]
 
 Outputs:
-    outputs/glycan_dependency.csv (per bnAb), outputs/glycan_summary.csv
+    outputs/glycan_dependency.csv (per bnAb), outputs/glycan_summary.csv,
+    outputs/glycan_prediction.csv (N332 model vs the panel, per cell)
 """
 import argparse
 import csv
@@ -108,6 +109,85 @@ def corr_perm_p(x, y, n_perm: int = N_PERM, seed: int = SEED) -> tuple[float, fl
     hits = sum(abs(stats.spearman(x, rng.permutation(y))) >= abs(rho)
                for _ in range(n_perm))
     return float(rho), (1 + hits) / (1 + n_perm)
+
+
+MIN_SIDE = 5      # measured B strains per N332 side to fit one bnAb
+MIN_FAMILY = 20   # measured strains in a family before it is scored
+
+
+def anchor_rates(hit_row, measured_row, cols_b,
+                 status) -> tuple[float, float] | None:
+    """(hit rate on N332+ B, hit rate on N332- B), or None if a side is thin."""
+    mb = measured_row[cols_b]
+    pos, neg = mb & status[cols_b], mb & ~status[cols_b]
+    if pos.sum() < MIN_SIDE or neg.sum() < MIN_SIDE:
+        return None
+    return float(hit_row[cols_b][pos].mean()), float(hit_row[cols_b][neg].mean())
+
+
+def predict_coverage(rate_pos: float, rate_neg: float,
+                     prevalence: float) -> float:
+    """Anchor mixture: P(N332+) * rate+ + P(N332-) * rate-."""
+    return prevalence * rate_pos + (1 - prevalence) * rate_neg
+
+
+def prediction_rows(hit, measured, bnabs: list[str], idx, cols_by_family: dict,
+                    status, prevalence: dict[str, float],
+                    min_family: int = MIN_FAMILY) -> list[dict]:
+    """Per bnAb x family: observed coverage vs the N332 prediction and B baseline.
+
+    The model is fitted on subtype B only and predicts every other family
+    through its N332 prevalence: an out-of-subtype test, not a refit.
+    """
+    rows = []
+    for i in idx:
+        rates = anchor_rates(hit[i], measured[i], cols_by_family[bsc.BASELINE],
+                             status)
+        if rates is None:
+            continue
+        mb = measured[i, cols_by_family[bsc.BASELINE]]
+        baseline = float(hit[i, cols_by_family[bsc.BASELINE]][mb].mean())
+        for fam, cols in cols_by_family.items():
+            if fam == bsc.BASELINE:
+                continue
+            mf = measured[i, cols]
+            if mf.sum() < min_family:
+                continue
+            rows.append({"bnab": bnabs[i], "family": fam,
+                         "observed": float(hit[i, cols][mf].mean()),
+                         "predicted": predict_coverage(*rates,
+                                                       prevalence[fam]),
+                         "baseline": baseline})
+    return rows
+
+
+def prediction_scores(rows: list[dict]) -> dict:
+    """Agreement of the N332 model and the constant-B baseline with the panel."""
+    if not rows:
+        nan = float("nan")
+        return {"n_cells": 0, "pearson": nan, "spearman": nan,
+                "mae_model": nan, "mae_baseline": nan}
+    obs = np.array([r["observed"] for r in rows])
+    pred = np.array([r["predicted"] for r in rows])
+    base = np.array([r["baseline"] for r in rows])
+    return {"n_cells": len(rows),
+            "pearson": float(np.corrcoef(pred, obs)[0, 1]),
+            "spearman": stats.spearman(pred, obs),
+            "mae_model": float(np.abs(pred - obs).mean()),
+            "mae_baseline": float(np.abs(base - obs).mean())}
+
+
+def residual_rows(hit, measured, idx, cols_f, cols_b, status,
+                  min_abs: int = MIN_ABS) -> list[dict]:
+    """01_AE-B paired difference restricted to N332+ and to N332- strains."""
+    out = []
+    for label, wanted in (("N332+", True), ("N332-", False)):
+        cf = cols_f[status[cols_f] == wanted]
+        cb = cols_b[status[cols_b] == wanted]
+        s = bsc.summarize(bsc.paired_diff(hit, measured, idx, cf, cb, min_abs))
+        out.append({"stratum": label, "n_abs": s["n_abs"], "mean": s["mean"],
+                    "ci_low": s["ci_low"], "ci_high": s["ci_high"]})
+    return out
 
 
 def load_profiles(panel, seq_path: str = SEQ_PATH) -> dict[str, dict[int, str]]:
@@ -249,9 +329,32 @@ def run(panel_path: str = bsc.PANEL, viruses_path: str = bsc.VIRUSES,
         print(f"  {r['class']:12s} n={r['n_abs']:3d} Spearman {r['spearman']:+.3f} "
               f"p {r['perm_p']:.4f}")
 
+    hit, measured = panel.ic50 < THRESHOLD, panel.measured()
+    cols_f = np.flatnonzero(subtypes == FOCUS)
+    cols_b = np.flatnonzero(subtypes == bsc.BASELINE)
+    cols_by_family = {fam: np.flatnonzero(subtypes == fam)
+                      for fam in FAMILIES + (bsc.BASELINE,)}
+    v3 = [i for i, b in enumerate(panel.bnabs) if classes[b] == "V3 glycan"]
+    predicted = prediction_rows(hit, measured, panel.bnabs, v3, cols_by_family,
+                                anchor["N332"],
+                                {row["family"]: row["N332"] for row in prev})
+    scores = prediction_scores(predicted)
+    print("\nN332 model fitted on B, predicting the other subtypes:")
+    print(f"  cells {scores['n_cells']}  Pearson {scores['pearson']:.3f}  "
+          f"Spearman {scores['spearman']:.3f}  MAE model "
+          f"{scores['mae_model']:.3f} vs constant-B baseline "
+          f"{scores['mae_baseline']:.3f}")
+    for r in residual_rows(hit, measured, v3, cols_f, cols_b, anchor["N332"]):
+        print(f"  residual 01_AE-B among {r['stratum']} strains: "
+              f"{r['mean']:+.3f} [{r['ci_low']:+.3f}, {r['ci_high']:+.3f}] "
+              f"(n_abs {r['n_abs']})")
+    if predicted:
+        write_csv(predicted, os.path.join(paths.OUT, "glycan_prediction.csv"))
+
     write_csv(prev, os.path.join(paths.OUT, "glycan_summary.csv"))
     write_csv(per, os.path.join(paths.OUT, "glycan_dependency.csv"))
-    print(f"\nwrote glycan_summary.csv and glycan_dependency.csv to {paths.OUT}")
+    print(f"\nwrote glycan_summary.csv, glycan_dependency.csv and "
+          f"glycan_prediction.csv to {paths.OUT}")
 
 
 def main() -> None:

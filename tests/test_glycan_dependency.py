@@ -91,3 +91,73 @@ def test_corr_perm_p_needs_a_seeded_rng_for_ties():
 def test_has_sequon_rejects_an_unknown_middle_residue():
     # a gap at X is missing data, never "not proline"
     assert not gd.has_sequon({1: "N", 3: "T"}, 1)
+
+
+# --- anchor prediction model ------------------------------------------------
+
+def test_anchor_rates_needs_both_sides():
+    # 10 strains, 5 per side: 3/5 hits on N332+, 2/5 on N332-
+    hit = np.array([1, 1, 1, 0, 0, 0, 0, 0, 1, 1], bool)
+    measured = np.ones(10, bool)
+    status = np.array([True] * 5 + [False] * 5)
+    assert gd.anchor_rates(hit, measured, np.arange(10), status) == (0.6, 0.4)
+    # no N332- strain measured: the model cannot be fitted for this bnAb
+    assert gd.anchor_rates(hit, measured, np.arange(10),
+                           np.array([True] * 10)) is None
+
+
+def test_predict_coverage_is_the_anchor_mixture():
+    assert gd.predict_coverage(1.0, 0.0, 0.25) == pytest.approx(0.25)
+    assert gd.predict_coverage(0.2, 0.6, 0.5) == pytest.approx(0.4)
+
+
+def test_prediction_rows_scores_a_family_from_the_b_fit():
+    # one bnAb, 12 strains: B 0-9 (5 N332+, 5 N332-), C 10-11
+    hit = np.array([[1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0]], bool)
+    measured = np.ones((1, 12), bool)
+    status = np.array([True] * 5 + [False] * 5 + [True, False])
+    cols = {"B": np.arange(10), "C": np.arange(10, 12)}
+    rows = gd.prediction_rows(hit, measured, ["b0"], [0], cols, status,
+                              {"C": 0.5}, min_family=2)
+    assert len(rows) == 1
+    # B fit: N332+ 0.6, N332- 0.0 -> C predicted .3; observed .5; baseline .3
+    assert rows[0]["predicted"] == pytest.approx(0.3)
+    assert rows[0]["observed"] == pytest.approx(0.5)
+    assert rows[0]["baseline"] == pytest.approx(0.3)
+
+
+def test_prediction_rows_skips_thin_families():
+    hit = np.array([[1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0]], bool)
+    measured = np.ones((1, 12), bool)
+    status = np.array([True] * 5 + [False] * 5 + [True, False])
+    cols = {"B": np.arange(10), "C": np.arange(10, 12)}
+    assert gd.prediction_rows(hit, measured, ["b0"], [0], cols, status,
+                              {"C": 0.5}, min_family=20) == []
+
+
+def test_prediction_scores_reports_mae_against_the_baseline():
+    rows = [{"observed": 1.0, "predicted": 1.0, "baseline": 0.5},
+            {"observed": 0.0, "predicted": 0.0, "baseline": 0.5}]
+    out = gd.prediction_scores(rows)
+    assert out["n_cells"] == 2
+    assert out["mae_model"] == pytest.approx(0.0)
+    assert out["mae_baseline"] == pytest.approx(0.5)
+    assert out["pearson"] == pytest.approx(1.0)
+
+
+def test_prediction_scores_empty_is_nan():
+    out = gd.prediction_scores([])
+    assert out["n_cells"] == 0 and np.isnan(out["mae_model"])
+
+
+def test_residual_rows_split_the_subtype_gap_by_anchor_status():
+    # one bnAb, 8 strains: B 0-3, 01_AE 4-7; N332 at 0,1,4,5
+    hit = np.array([[1, 1, 0, 0, 1, 0, 1, 0]], bool)
+    measured = np.ones((1, 8), bool)
+    status = np.array([True, True, False, False, True, True, False, False])
+    rows = gd.residual_rows(hit, measured, [0], np.arange(4, 8), np.arange(4),
+                            status, min_abs=1)
+    by = {r["stratum"]: r["mean"] for r in rows}
+    # N332+: B 1.0 vs AE 0.5 -> -0.5 ; N332-: B 0.0 vs AE 0.5 -> +0.5
+    assert by["N332+"] == pytest.approx(-0.5)
+    assert by["N332-"] == pytest.approx(0.5)

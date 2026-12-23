@@ -531,7 +531,13 @@ explained the same way: N160 is common in 01_AE (87%), stratifying leaves
 p 0.72). Caveats: a sequon is necessary but not sufficient for an occupied
 glycan; N332+ strains are somewhat easier overall (difficulty 0.32 vs 0.49),
 which the stratified numbers control; and only the 2025 panel carries the
-Env alignment.
+Env alignment. The mechanism is also predictive: with rates fitted on B only,
+the N332 mixture predicts the other subtypes' V3 coverage across 59
+bnAb x family cells at Pearson 0.855 (MAE 0.101 vs 0.184 for constant-B
+coverage). It over-predicts 01_AE (0.169 vs 0.083): among N332- strains the
+residual 01_AE-B gap is null (-0.019 [-0.083, +0.045]), but the N332+ stratum
+is too thin to test (n_abs 0), so an 01_AE-specific factor beyond N332 cannot
+be excluded.
 
 **Track 4 - Trial dashboard.** Curates the 2026 HVTN/IAVI/ACTG pipeline into a
 queryable table and produces a markdown briefing plus charts. Counts are
@@ -663,7 +669,7 @@ model-checks its invariants with TLC.
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 152 experimental hypotheses (180 ledger rows; the rest are
+  exploratory: 153 experimental hypotheses (181 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they
