@@ -472,7 +472,10 @@ The 2020 release has the same shape (216, 241, 245, 246, 246 over 246
 strains), random strain halves already saturate at k = 4, and merging or
 dropping the 31 unclassified bnAbs leaves 252 and 253 unchanged. The
 saturation point is cutoff-specific: at IC50 1 a 5-set reaches only
-251/253, at IC50 100 a 4-set already reaches 253.
+251/253, at IC50 100 a 4-set already reaches 253. Under m-fold redundancy
+(a strain needs m distinct classes, `--min-classes m`) the certified minima
+are 3, 5 and 7 bnAbs for m = 1, 2, 3 - a 2m+1 pattern supported at three
+points and conjectural beyond.
 Exact search over the full bnAb set (`tools/bnab_identifiability.py`)
 certifies those durability winners, but the cover number is not identifiable:
 a 300-rep strain bootstrap gives k*=2 in 64% (2025) and 77% (2020) of
@@ -616,7 +619,7 @@ model-checks its invariants with TLC.
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 146 experimental hypotheses (174 ledger rows; the rest are
+  exploratory: 147 experimental hypotheses (175 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they

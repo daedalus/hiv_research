@@ -21,15 +21,14 @@ from bnab_exact_durability import (durability_milp, restrict_consistent,  # noqa
 from src import bnab_coverage as bc  # noqa: E402
 
 
-def _brute_best(panel, k):
+def _brute_best(panel, k, min_classes=2):
     """(resilient count, combo) by enumerating every k-subset."""
     hit = panel.ic50 < bc.THRESHOLD
     cls = np.array(panel.classes)
     best = (-1, None)
     for combo in itertools.combinations(range(len(panel.bnabs)), k):
         res = sum(1 for s in range(hit.shape[1])
-                  if hit[list(combo), s].any()
-                  and len({cls[i] for i in combo if hit[i, s]}) >= 2)
+                  if len({cls[i] for i in combo if hit[i, s]}) >= min_classes)
         if res > best[0]:
             best = (res, combo)
     return best
@@ -82,6 +81,28 @@ def test_regression_direct_score_uses_the_given_threshold():
     at1 = durability_milp(panel, 2, time_limit=60, thresh=1.0)
     assert at10["resilient"] == 1 and at10["bound"] == pytest.approx(1.0)
     assert at1["resilient"] == 0 and at1["bound"] == pytest.approx(0.0)
+
+
+@pytest.mark.parametrize("seed", [3, 19])
+@pytest.mark.parametrize("k", [3, 4])
+def test_multiclass_milp_matches_brute_force(seed, k):
+    # m = 3 uses the class-selection formulation; it must agree with
+    # exhaustive enumeration like the pairwise one
+    panel = bc.synth_panel(seed=seed, n_strains=10)
+    value, _ = _brute_best(panel, k, min_classes=3)
+    r = durability_milp(panel, k, time_limit=120, min_classes=3)
+    assert r["optimal"]
+    assert r["resilient"] == value
+
+
+def test_multiclass_two_equals_the_documented_metric():
+    # m = 2 must reproduce evaluate_combo's durability exactly
+    panel = bc.synth_panel(seed=5, n_strains=9)
+    for k in (2, 3):
+        r = durability_milp(panel, k, time_limit=120, min_classes=2)
+        best = max(bc.evaluate_combo(panel, c)["durability_score"]
+                   for c in itertools.combinations(range(len(panel.bnabs)), k))
+        assert r["durability"] == pytest.approx(best)
 
 
 def test_k_out_of_range_raises():

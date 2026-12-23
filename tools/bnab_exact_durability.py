@@ -78,35 +78,147 @@ def _class_rows(hit: np.ndarray, classes: np.ndarray) -> list[tuple[int, dict]]:
     return rows
 
 
-def durability_milp(panel: Panel, k: int, time_limit: float = TIME_LIMIT,
-                    thresh: float = THRESHOLD) -> dict:
-    """Exact best k-bnAb cocktail by durability (certified MILP optimum).
+def _direct_resilient(panel: Panel, picks, min_classes: int,
+                      thresh: float) -> int:
+    """Strains with at least ``min_classes`` distinct classes among picks."""
+    hit = panel.ic50 < thresh
+    classes = np.array(panel.classes)
+    return sum(1 for s in range(hit.shape[1])
+               if len({classes[i] for i in picks if hit[i, s]}) >= min_classes)
 
-    Returns k, resilient (direct count of the incumbent), durability, bound
-    (the solver's optimal value when proven, NaN otherwise), status, optimal
-    and the picks as indices. Raises ValueError for k < 1 or k > n_bnabs.
+
+def _milp_result(panel: Panel, k: int, res, min_classes: int,
+                 thresh: float) -> dict:
+    """Uniform result dict; the incumbent is always re-scored directly."""
+    n = len(panel.strains)
+    out = {"k": k, "resilient": 0, "durability": float("nan"),
+           "bound": float("nan"), "status": int(res.status), "optimal": False,
+           "picks": ()}
+    if res.x is None:
+        return out
+    picks = tuple(int(i) for i in np.flatnonzero(res.x[:len(panel.bnabs)] > 0.5))
+    resilient = _direct_resilient(panel, picks, min_classes, thresh)
+    out.update(resilient=resilient, durability=resilient / n, picks=picks,
+               bound=-float(res.fun))
+    out["optimal"] = res.status == 0
+    return out
+
+
+def _multiclass_milp(panel: Panel, k: int, time_limit: float, thresh: float,
+                     class_cap: int | None, min_classes: int) -> dict:
+    """m-fold resilience MILP with binary class-selection variables.
+
+    e[s, c] is 1 when some selected bnAb of class c hits strain s, and y_s is
+    binary, counted when sum_c e[s, c] >= m. The pairwise rows are exact but
+    need C(#classes hitting s, m-1) rows per strain, which times out at
+    m = 3; this needs one row per (strain, class) plus m y <= sum e.
     """
     from scipy.optimize import Bounds, LinearConstraint, milp
     from scipy.sparse import csr_matrix, lil_matrix
 
-    nb, n = panel.ic50.shape
+    hit = panel.ic50 < thresh
+    classes = np.array(panel.classes)
+    nb, n = hit.shape
+    pairs = [(s, c) for s in range(n)
+             for c in sorted(set(classes[np.flatnonzero(hit[:, s])]))]
+    index = {p: j for j, p in enumerate(pairs)}
+    ne = len(pairs)
+    y0 = nb + ne                      # the y block starts after x and e
+    nv = nb + ne + n
+
+    rows, rhs = [], []
+
+    def add(row: dict, bound: float) -> None:
+        rows.append(row)
+        rhs.append(bound)
+
+    for (s, c0), j in index.items():
+        members = np.flatnonzero(hit[:, s] & (classes == c0))
+        row = {nb + j: 1.0}
+        for i in members:
+            row[int(i)] = row.get(int(i), 0.0) - 1.0
+        add(row, 0.0)                              # e <= sum x
+        for i in members:
+            add({nb + j: -1.0, int(i): 1.0}, 0.0)   # e >= x_i
+    for s in range(n):
+        row = {y0 + s: float(min_classes)}
+        for (s2, _), j in index.items():
+            if s2 == s:
+                row[nb + j] = -1.0
+        add(row, 0.0)                              # m y <= sum e
+        row = {y0 + s: 1.0}
+        for i in np.flatnonzero(hit[:, s]):
+            row[int(i)] = -1.0
+        add(row, 0.0)                              # y <= hits
+    if class_cap is not None:
+        for c0 in sorted(set(classes)):
+            add({int(i): 1.0 for i in np.flatnonzero(classes == c0)},
+                float(class_cap))
+
+    a_ub = lil_matrix((len(rows), nv))
+    for r, row in enumerate(rows):
+        for j, v in row.items():
+            a_ub[r, j] = v
+    a_eq = lil_matrix((1, nv))
+    a_eq[0, :nb] = 1.0                              # sum_i x_i = k
+    res = milp(np.concatenate([np.zeros(nb + ne), -np.ones(n)]),
+               constraints=[LinearConstraint(csr_matrix(a_ub), -np.inf,
+                                             np.array(rhs)),
+                            LinearConstraint(csr_matrix(a_eq), k, k)],
+               integrality=np.ones(nv, dtype=int),
+               bounds=Bounds(np.zeros(nv), np.ones(nv)),
+               options={"time_limit": time_limit, "mip_rel_gap": 0.0})
+    return _milp_result(panel, k, res, min_classes, thresh)
+
+
+def durability_milp(panel: Panel, k: int, time_limit: float = TIME_LIMIT,
+                    thresh: float = THRESHOLD,
+                    class_cap: int | None = None,
+                    min_classes: int = 2) -> dict:
+    """Exact best k-bnAb cocktail by durability (certified MILP optimum).
+
+    ``class_cap`` optionally limits how many cocktail members may share one
+    class (1 = at most one bnAb per class, a design constraint: combining
+    two bnAbs of one epitope class is biologically redundant).
+    ``min_classes`` generalises resilience from 2 distinct classes (the
+    documented metric) to m: a strain counts when at least m distinct classes
+    hit it. m = 2 uses the fast pairwise rows; m >= 3 uses binary
+    class-selection variables (see _multiclass_milp).
+    Returns k, resilient (direct count of the incumbent), durability, bound
+    (the solver's optimal value when proven, NaN otherwise), status, optimal
+    and the picks as indices. Raises ValueError for k < 1 or k > n_bnabs.
+    """
+    nb = len(panel.bnabs)
     if not 1 <= k <= nb:
         raise ValueError(f"k must be in 1..{nb}")
+    if min_classes > 2:
+        return _multiclass_milp(panel, k, time_limit, thresh, class_cap,
+                                min_classes)
+    from scipy.optimize import Bounds, LinearConstraint, milp
+    from scipy.sparse import csr_matrix, lil_matrix
+
+    n = len(panel.strains)
     hit = panel.ic50 < thresh
     classes = np.array(panel.classes)
 
     rows = _class_rows(hit, classes)
-    A = lil_matrix((len(rows) + 1, nb + n))
+    n_caps = len(set(classes)) if class_cap is not None else 0
+    A = lil_matrix((len(rows) + 1 + n_caps, nb + n))
     for r, (s, coeffs) in enumerate(rows):
         A[r, nb + s] = 1.0
         for i, v in coeffs.items():
             A[r, i] = v
     for i in range(nb):
         A[len(rows), i] = 1.0                       # sum_i x_i = k
+    lb = np.full(len(rows) + 1 + n_caps, -np.inf)
+    ub = np.zeros(len(rows) + 1 + n_caps)
+    lb[len(rows)] = ub[len(rows)] = k
+    if class_cap is not None:
+        for j, c0 in enumerate(sorted(set(classes))):
+            r = len(rows) + 1 + j
+            A[r, np.flatnonzero(classes == c0)] = 1.0
+            ub[r] = class_cap
     A = csr_matrix(A)
-    lb = np.full(len(rows) + 1, -np.inf)
-    ub = np.zeros(len(rows) + 1)
-    lb[-1] = ub[-1] = k
 
     c = np.concatenate([np.zeros(nb), -np.ones(n)])
     integrality = np.concatenate([np.ones(nb, dtype=int), np.zeros(n, dtype=int)])
@@ -114,18 +226,7 @@ def durability_milp(panel: Panel, k: int, time_limit: float = TIME_LIMIT,
     res = milp(c, constraints=LinearConstraint(A, lb, ub),
                integrality=integrality, bounds=bounds,
                options={"time_limit": time_limit, "mip_rel_gap": 0.0})
-    out = {"k": k, "resilient": 0, "durability": float("nan"),
-           "bound": float("nan"), "status": int(res.status), "optimal": False,
-           "picks": ()}
-    if res.x is None:
-        return out
-    picks = tuple(int(i) for i in np.flatnonzero(res.x[:nb] > 0.5))
-    ev = evaluate_combo(panel, picks, thresh=thresh)
-    out.update(resilient=int(round(ev["durability_score"] * n)),
-               durability=ev["durability_score"], picks=picks,
-               bound=-float(res.fun))
-    out["optimal"] = res.status == 0
-    return out
+    return _milp_result(panel, k, res, 2, thresh)
 
 
 def _row(tag: str, r: dict, names, detail: str = "") -> dict:
@@ -175,7 +276,9 @@ def restrict_consistent(panel: Panel,
 def run(matrix: str = MATRIX, tag: str = "", ks=KS,
         time_limit: float = TIME_LIMIT, halves: bool = False,
         seed: int = SEED, thresh: float = THRESHOLD,
-        coarse: bool = False, consistent: bool = False) -> list[dict]:
+        coarse: bool = False, consistent: bool = False,
+        class_cap: int | None = None,
+        min_classes: int = 2) -> list[dict]:
     import csv
 
     from bnab_real_cocktails import working_panel
@@ -189,7 +292,8 @@ def run(matrix: str = MATRIX, tag: str = "", ks=KS,
     n = len(panel.strains)
     rows = []
     for k in ks:
-        r = durability_milp(panel, k, time_limit, thresh)
+        r = durability_milp(panel, k, time_limit, thresh, class_cap,
+                            min_classes)
         rows.append(_row(tag, r, names))
         print(f"k={k}: resilient {r['resilient']}/{n} durability "
               f"{r['durability']:.6f} bound {r['bound']:.6f} "
@@ -203,7 +307,8 @@ def run(matrix: str = MATRIX, tag: str = "", ks=KS,
                         [panel.strains[i] for i in idx],
                         panel.ic50[:, idx], panel.strain_epitopes[idx])
             for k in ks:
-                r = durability_milp(sub, k, time_limit, thresh)
+                r = durability_milp(sub, k, time_limit, thresh, class_cap,
+                                    min_classes)
                 rows.append(_row(tag, r, names, name))
                 print(f"{name} k={k}: resilient {r['resilient']}/"
                       f"{len(idx)} optimal {r['optimal']} "
@@ -233,13 +338,18 @@ def main() -> None:
     ap.add_argument("--consistent-only", action="store_true",
                     help="keep only bnAbs whose resistance fraction is "
                          "compatible with the strains they hit")
+    ap.add_argument("--max-per-class", type=int, default=None,
+                    help="cap cocktail members per class (1 = one per class)")
+    ap.add_argument("--min-classes", type=int, default=2,
+                    help="distinct classes a strain needs to count (default 2)")
     ap.add_argument("--threshold", type=float, default=THRESHOLD,
                     help="neutralisation IC50 cutoff (default 10)")
     ap.add_argument("--seed", type=int, default=SEED)
     args = ap.parse_args()
     ks = tuple(int(k) for k in args.ks.split(",") if k)
     run(args.matrix, args.tag, ks, args.time_limit, args.halves, args.seed,
-        args.threshold, args.coarse_classes, args.consistent_only)
+        args.threshold, args.coarse_classes, args.consistent_only,
+        args.max_per_class, args.min_classes)
 
 
 if __name__ == "__main__":

@@ -225,6 +225,30 @@ enumerate the physical joints.
   now `SumF` over a function, pinned by P8 (`SumF(T, [a |-> 1]) = |T|`). The
   committed `formal/run_tlc.sh` also still had merge-conflict markers; removed.
 
+## 2026-12-22 - m-fold epitope redundancy (m = 1, 2, 3)
+
+### Claim under test
+The minimum cocktail size for a strain to be held by m distinct classes is
+2m+1 on the CATNAP panel.
+
+### Before
+Only m = 2 was solved exactly (durability): 5. The pairwise row formulation
+for m = 3 hit the 900 s MILP limit with an unverified incumbent of 229.
+
+### After
+- Binary class-selection formulation (e[s,c] with e >= x_i, e <= sum x,
+  m y <= sum e, y binary): m=3 certifies 247 (k=5), 251 (k=6) and 253 (k=7),
+  so the m=3 saturation point is exactly 7 (all status 0).
+- m=2 on the same formulation reproduces 221/248/252/253 exactly, but ~10x
+  slower than the pairwise rows, so the fast path stays the default.
+- Two invalid prototypes were caught by direct re-counting before anything
+  was reported: the y variable block overlapped the e block, and an
+  uncapped y <= sum e - (m-1) row made the model infeasible. Every reported
+  value now equals an independent direct count.
+- Together with the exact minimum cover (m=1: 3) the sequence is 3, 5, 7 =
+  2m+1 at three points; m >= 4 is conjectural (m=4, k=6 gives 230 without a
+  certificate).
+
 ## 2026-12-22 - Challenge pass on the certified durability curve
 
 ### Claim under test

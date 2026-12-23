@@ -12,8 +12,8 @@ readings), **illustrative** (model-dependent, not a measurement).
 Multiplicity caveat: the hypotheses were tested sequentially, each conditioned
 on the previous outcome, with no family-wise or FDR control across the ledger.
 "Proved" means a controlled test held, not a corrected discovery; the chance
-that some claim reached p < 0.05 across the 146 experimental hypotheses
-(174 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
+that some claim reached p < 0.05 across the 147 experimental hypotheses
+(175 ledger rows) is not controlled. Literature rows in `HYPOTHESES.csv`
 (`kind=literature`) are lookups, not tests run here.
 
 Evidence stage (`stage` column): **exploratory** = the test was chosen after
@@ -315,6 +315,7 @@ make tlc         # Track 3 invariants (needs java)
 | 1d | Label-free structural score (4NCO exposure + glycan occlusion, no training): BF520-007 0.529, BF520-CD4bs 0.526, TRO.11 0.470; max-statistic p 0.080/0.063/0.843; occlusion adds nothing beyond exposure (stratified AUC 0.49-0.53) | negative; blocker 10 stays open |
 | 3 | Real-panel cocktail ranking (documented search rule; 350 bnAbs x 253 well-measured strains): k=2 10E8+VRC07 coverage 0.980, sharp joint resistance bracket [0.928, 0.980] (per-strain pointwise values [0.952, 0.976]), held-out 0.964 vs best single bnAb 0.487; k=3 10E8+VRC01+PGDM1400 coverage 0.996, sharp bracket [0.928, 0.996] (pointwise [0.965, 0.996]), held-out 0.972 - the sharp worst case does not flip the pick to k=2 | recommendation, not externally validated |
 | 3 | Cross-release check on the 2020 CATNAP release: k=2 replicates (coverage 0.992, sharp bracket [0.939, 0.992] vs pointwise [0.962, 0.988], held-out 0.985); the k=3 ranking does not (different durability winner), and the sharp worst case (0.939) matches 2025 (0.928) more closely than the pointwise values did (0.965 both); the releases overlap (445/467 bnAbs, 1189/1191 strains) | cross-release stability, not independent replication |
+| 3 | m-fold epitope redundancy (`tools/bnab_exact_durability.py --min-classes m`): the minimum cocktail for every strain to be hit by m distinct classes is 3, 5, 7 for m=1, 2, 3 (m=3: certified optima 247/251/253 at k=5/6/7) | exact computation; the 2m+1 pattern holds at all three points and is conjectural for m>=4; panel-level, not a clinical claim |
 | 3 | Exact minimum covers (hitting sets, capped at 3): no 2-bnAb cocktail covers the working panel; exactly 940 triples do (350 x 253), 1,076 on the 2020 release (197 x 246, 376 shared by name); the durability winners are not coverage-optimal | exact computation; the panel is a measurement-filtered subset |
 | 3 | Exact durability curve (`tools/bnab_exact_durability.py`): certified MILP optima over all 350 bnAbs for k=2..6 - 221, 248, 252, 253, 253 of 253 - validated against the closed-form k=2/k=3 optima and brute force on small panels | exact computation; saturates at k=5 (documented 10 ug/mL cutoff) with k=4 exactly one strain short; the 2020 release has the same shape (216, 241, 245, 246, 246 of 246), random strain halves saturate at k=4, and merging or dropping the 31 unclassified class labels leaves 252/253 unchanged, coarse epitope regions give the same 248/252/253, and the resistance-consistent bnAb subset (177/350) keeps 252/253; cutoff-specific (IC50 1: k=5 is 251/253; IC50 100: k=4 already 253); panel-level, not a clinical claim |
 | 3 | Cocktail line closed: no external labelled neutralisation panel in the repo (bNAb-ReP labels only VRC01/VRC34.01; 10E8 absent; CATNAP curates the published panels) | blocked (blocker 20) |

@@ -53,24 +53,19 @@ Living task list for the hiv_research project. Update on every work session.
       toolchain, and a check that `Coverage.tla` fits the emitted fragment.
 - [ ] Consumers for the Beta-Binomial BLUP and Dirichlet-Multinomial alpha
       (library primitives today; no track needs them yet).
-- [ ] Certify m-fold class-redundancy saturation (m >= 3): the m=3 k=4 MILP
-      hit the 900 s limit with incumbent 229/253 and no certificate (status
-      1), so nothing is reported. Needs a tighter formulation (e.g. binary
-      class-selection variables or valid inequalities) before m=3/m=4
-      saturation can be certified.
+- [ ] Certify m-fold redundancy for m >= 4 and prove the 2m+1 pattern: the
+      exact minima are 3, 5, 7 for m=1,2,3 but m=4 at k=6 is 230 without a
+      certificate within 600 s.
 ## Done
-- [x] **Timescale spectrum and slow-manifold check for Track 2 (2026-12-22).**
-      `tools/timescale_spectrum.py` + `tests/test_reservoir_timescales.py`
-      (13): closed-form Jacobian of `reservoir_model.rhs` (checked against
-      central differences, the oracle itself checked for step convergence),
-      I/V block eigenvalues against numpy, and the slow-manifold prediction
-      `lambda_L * days / ln10` against the ODE's measured reduction in every
-      scenario (max 0.03 dex; eps = min|Re|/max|Re| = 2e-5..4e-4). At ATI the
-      I-chain is near-critical (R = 1.042, g = 0.041/day), so `dt/d ln g =
-      t/g`: rebound time is ill-conditioned by construction, which is the
-      missing explanation for the ATI calibration failure and the [1.2, 35] d
-      ensemble spread. HYPOTHESES row appended (146 experimental / 174
-      ledger).
+- [x] **m-fold epitope redundancy: the saturation sequence is 3, 5, 7 (2026-12-22).**
+      `durability_milp(..., min_classes=m)` with a binary class-selection
+      formulation for m >= 3 (the pairwise rows time out). Certified exact:
+      m=3 reaches 247 at k=5, 251 at k=6 and 253 at k=7, so its saturation is
+      exactly 7; with m=1 (minimum cover 3) and m=2 (5) this gives 2m+1 at
+      three points (conjectural beyond). The first multiclass prototypes
+      were invalid (the y variable block overlapped the class variables);
+      every value is now cross-checked by a direct count, and m=2 reproduces
+      the documented 221/248/252/253. HYPOTHESES row appended (147/175).
 - [x] **Timescale spectrum and slow-manifold check for Track 2 (2026-12-22).**
       `tools/timescale_spectrum.py` + `tests/test_reservoir_timescales.py`
       (13): closed-form Jacobian of `reservoir_model.rhs` (checked against
