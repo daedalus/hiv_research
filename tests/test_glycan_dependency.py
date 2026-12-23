@@ -161,3 +161,28 @@ def test_residual_rows_split_the_subtype_gap_by_anchor_status():
     # N332+: B 1.0 vs AE 0.5 -> -0.5 ; N332-: B 0.0 vs AE 0.5 -> +0.5
     assert by["N332+"] == pytest.approx(-0.5)
     assert by["N332-"] == pytest.approx(0.5)
+
+
+# --- bootstrap ---------------------------------------------------------------
+
+def test_regression_bootstrap_reseeds_would_collapse_the_interval():
+    # a fresh default_rng(seed) inside the resample loop draws the same
+    # resample every time and the percentile interval has zero width
+    lo, hi = gd.bootstrap_ci(np.array([0.0, 1.0, 2.0, 3.0]), n_boot=500, seed=0)
+    assert hi > lo
+
+
+def test_bootstrap_ci_is_reproducible_with_a_seed():
+    values = np.arange(10, dtype=float)
+    assert gd.bootstrap_ci(values, n_boot=200, seed=3) == \
+        gd.bootstrap_ci(values, n_boot=200, seed=3)
+
+
+def test_bootstrap_ci_brackets_the_mean():
+    values = np.array([0.0, 1.0, 2.0, 3.0])
+    lo, hi = gd.bootstrap_ci(values, n_boot=500, seed=0)
+    assert lo <= values.mean() <= hi
+
+
+def test_bootstrap_ci_of_a_constant_is_degenerate():
+    assert gd.bootstrap_ci(np.full(5, 2.5), n_boot=50, seed=0) == (2.5, 2.5)

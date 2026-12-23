@@ -113,6 +113,23 @@ def corr_perm_p(x, y, n_perm: int = N_PERM, seed: int = SEED) -> tuple[float, fl
 
 MIN_SIDE = 5      # measured B strains per N332 side to fit one bnAb
 MIN_FAMILY = 20   # measured strains in a family before it is scored
+N_BOOT = 2000
+
+
+def bootstrap_ci(values, n_boot: int = N_BOOT, seed: int = SEED,
+                 level: float = 0.95) -> tuple[float, float]:
+    """Percentile CI of the mean, resampling with ONE seeded RNG stream.
+
+    A fresh default_rng(seed) inside the loop would draw the same resample
+    every time and return a zero-width interval (the regression test pins it).
+    """
+    values = np.asarray(values, float)
+    rng = np.random.default_rng(seed)
+    means = np.array([values[rng.integers(0, len(values), len(values))].mean()
+                      for _ in range(n_boot)])
+    tail = (1 - level) / 2
+    lo, hi = np.quantile(means, [tail, 1 - tail])
+    return float(lo), float(hi)
 
 
 def anchor_rates(hit_row, measured_row, cols_b,
@@ -349,6 +366,12 @@ def run(panel_path: str = bsc.PANEL, viruses_path: str = bsc.VIRUSES,
               f"{r['mean']:+.3f} [{r['ci_low']:+.3f}, {r['ci_high']:+.3f}] "
               f"(n_abs {r['n_abs']})")
     if predicted:
+        obs = np.array([r["observed"] for r in predicted])
+        err_model = np.abs(np.array([r["predicted"] for r in predicted]) - obs)
+        err_base = np.abs(np.array([r["baseline"] for r in predicted]) - obs)
+        lo, hi = bootstrap_ci(err_base - err_model, seed=seed)
+        print(f"  MAE reduction {err_base.mean() - err_model.mean():+.3f} "
+              f"[{lo:+.3f}, {hi:+.3f}] (bootstrap over cells)")
         write_csv(predicted, os.path.join(paths.OUT, "glycan_prediction.csv"))
 
     write_csv(prev, os.path.join(paths.OUT, "glycan_summary.csv"))

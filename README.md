@@ -55,6 +55,7 @@ docs/
   VALIDATION_LOG.md     # before/after evidence for statistical changes
   bug_classes.md        # recurring pipeline/statistics bug patterns
   AB_LEDGER.md          # run-level A/B verdicts, append-only
+  COMPOUNDING.md        # cross-track synthesis: what compounds, what cancels
   public_hiv_data_sources.md  # catalogue of public HIV/AIDS databases and access models
 formal/
   Coverage.tla          # TLA+ specification of the bnAb coverage/durability logic
@@ -534,7 +535,8 @@ which the stratified numbers control; and only the 2025 panel carries the
 Env alignment. The mechanism is also predictive: with rates fitted on B only,
 the N332 mixture predicts the other subtypes' V3 coverage across 59
 bnAb x family cells at Pearson 0.855 (MAE 0.101 vs 0.184 for constant-B
-coverage). It over-predicts 01_AE (0.169 vs 0.083): among N332- strains the
+coverage; reduction +0.083 [+0.049, +0.122] bootstrap over cells). It
+over-predicts 01_AE (0.169 vs 0.083): among N332- strains the
 residual 01_AE-B gap is null (-0.019 [-0.083, +0.045]), but the N332+ stratum
 is too thin to test (n_abs 0), so an 01_AE-specific factor beyond N332 cannot
 be excluded.

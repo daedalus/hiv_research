@@ -68,8 +68,8 @@ Contact cutoff (structure.CONTACT_CUT), fold and hypergeometric p:
   for an AUC gap of 0.089 (DMS uniform, 215/135), 0.087 (balanced, 192/158) and
   0.093 (bNAb-ReP position pool, 112/238). The negatives rule out effects at
   AUC >= 0.59; a smaller true effect stays undetectable without more data.
-- Multiplicity: HYPOTHESES.csv holds 153 experimental hypotheses (181 ledger rows, all exploratory); the global-family contact p (0.0019) times 137 is
-  about 0.17. The result is provisional, not confirmed: it is exploratory and
+- Multiplicity: HYPOTHESES.csv holds 153 experimental hypotheses (181 ledger rows: 144 exploratory, 8 confirmatory, 1 replicated); the global-family contact p (0.0019) times 137 is
+  about 0.26. The result is provisional, not confirmed: it is exploratory and
   has no independent replication.
 - Not quantified here: one crystal structure (gp120 core), two labelled
   bnAbs, and a positive-set selection that was data-driven.
