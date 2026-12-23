@@ -496,6 +496,25 @@ ranking at rho 0.95), while strain difficulty predicts held-out bnAbs at only
 held-out bnAbs (Spearman 0.95/0.94) but not the exact best pair (0/20 in 2025,
 18/20 in 2020).
 
+**Track 3d - Subtype-resolved coverage.** CATNAP's per-strain subtype metadata
+(2,461 of 2,652 strains resolve to a family) splits each bnAb's breadth by
+subtype, paired within bnAb against subtype B (`tools/bnab_subtype_coverage.py`).
+The epitope classes are sharply subtype-specific: V3-glycan bnAbs lose 0.478
+[-0.557, -0.399] hit rate on 01_AE (D -0.220, A -0.195, C -0.133), while V2-apex
+bnAbs gain 0.368 [+0.297, +0.438] on 01_AE (07_BC +0.456, 02_AG +0.396, A +0.355,
+C +0.157). A difficulty-stratified Mantel-Haenszel contrast keeps the effect
+(V3 01_AE -0.384, V2 01_AE +0.363), as do the 2020 release (V3 01_AE -0.487;
+V2 01_AE +0.174, weaker), one virus per patient (V3 01_AE -0.461) and BH q values
+over the 40 class x family cells (both q 0.0018; 5,000 permutations, p floor
+0.0002). CD4bs bnAbs are modestly weaker on C (-0.099) and 02_AG (-0.116).
+Reweighting breadth to the LANL HIV-DB reference subtype mix is a small
+correction - the mix is close to CATNAP's own (B 41% vs 42%): V2 apex -0.042
+[-0.053, -0.031], V3 +0.023, CD4bs +0.019 - so panel composition is not the
+story, the class-specific subtype effect is. Caveats: CATNAP tiers are mostly
+unlabelled, so tier is uncontrolled; bnAbs are not a random sample of any
+registry; and the 2020 release is a subset, so this is cross-release stability,
+not independent replication.
+
 **Track 4 - Trial dashboard.** Curates the 2026 HVTN/IAVI/ACTG pipeline into a
 queryable table and produces a markdown briefing plus charts. Counts are
 representative of the bnAb-induction pipeline, not a complete registry.
@@ -626,7 +645,7 @@ model-checks its invariants with TLC.
   column) and records the evidence stage of each test (the `stage` column:
   exploratory, confirmatory, replicated). Literature conclusions are as
   reported by their sources, not tested in this repo, and the ledger is
-  exploratory: 148 experimental hypotheses (176 ledger rows; the rest are
+  exploratory: 150 experimental hypotheses (178 ledger rows; the rest are
   literature lookups) with no family-wise control, so "proved" means a
   controlled test holds, not a corrected discovery.
 - Track 5 fusion calls come from synthetic chimeras, not patient RNA-seq: they

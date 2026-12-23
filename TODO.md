@@ -5,6 +5,14 @@ Living task list for the hiv_research project. Update on every work session.
 ## In progress
 - (none)
 
+## Done this session
+- [x] Track 3d: subtype-resolved bnAb coverage on the real CATNAP panel
+      (`tools/bnab_subtype_coverage.py`). V3-glycan bnAbs lose 0.478 hit rate on
+      01_AE vs B (q 0.0018), V2-apex bnAbs gain 0.368 (q 0.0018); survives
+      difficulty stratification, patient collapsing and the 2020 release. LANL
+      reference reweighting is a small correction (CATNAP's mix matches it).
+      See HYPOTHESES.csv and docs/RESULTS.md.
+
 ## Queued
 - [ ] Curated subtype annotation for Track 1: the NCBI protein notes cover
       49/104 cached sequences with messy labels, and equal-group weighting
