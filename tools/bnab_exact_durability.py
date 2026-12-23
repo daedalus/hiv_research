@@ -26,6 +26,9 @@ the solver's objective alone.
 Checks: k = 2 and k = 3 are compared against the independent closed-form
 optima in bnab_identifiability (best_pair / best_triple), and --halves
 re-solves on two disjoint strain halves for a stability reading.
+`packing_lower_bound` certifies the fractional packing LP value (27/13 on the
+CATNAP panel) with rational primal and dual witnesses, giving the exact
+lower bound ceil(m * V) on the size of any m-fold cover.
 
 Usage:
     python tools/bnab_exact_durability.py [--matrix FILE] [--tag SUFFIX]
@@ -41,6 +44,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+from fractions import Fraction
 
 import numpy as np
 
@@ -78,6 +82,68 @@ def _class_rows(hit: np.ndarray, classes: np.ndarray) -> list[tuple[int, dict]]:
     return rows
 
 
+def _verify_cover_lp(hit, alpha, x) -> bool:
+    """Exact check of primal and dual feasibility of the packing LP.
+
+    Primal: alpha >= 0, sum_{s hit by i} alpha_s <= 1 for every bnAb.
+    Dual:   x >= 0, sum_{i hitting s} x_i >= 1 for every strain.
+    """
+    nb, n = hit.shape
+    if any(a < 0 for a in alpha) or any(u < 0 for u in x):
+        return False
+    for i in range(nb):
+        if sum(alpha[s] for s in np.flatnonzero(hit[i])) > 1:
+            return False
+    for s in range(n):
+        if sum(x[i] for i in np.flatnonzero(hit[:, s])) < 1:
+            return False
+    return True
+
+
+def packing_lower_bound(panel: Panel,
+                        thresh: float = THRESHOLD) -> Fraction | None:
+    """Exact fractional packing value V of the hitting-set LP, or None.
+
+    V = max sum_s alpha_s subject to sum_{s hit by i} alpha_s <= 1 for every
+    bnAb, alpha >= 0. For any m-fold cover C (every strain hit by >= m
+    members), summing the primal constraints over C gives
+    m * sum_s alpha_s <= |C|, so |C| >= ceil(m * V). The float LP solution is
+    rationalised and both the primal and dual certificates are verified in
+    exact Fraction arithmetic; V is returned only when both are feasible and
+    their values match, which certifies the LP optimum exactly.
+    """
+    from scipy.optimize import linprog
+
+    hit = panel.ic50 < thresh
+    nb, n = hit.shape
+    if not hit.any(axis=0).all():
+        return None              # an unhit strain can never be covered
+    A = hit.astype(float)
+    primal = linprog(-np.ones(n), A_ub=A, b_ub=np.ones(nb), bounds=(0, None),
+                      method="highs")
+    dual = linprog(np.ones(nb), A_ub=-A.T, b_ub=-np.ones(n),
+                    bounds=(0, None), method="highs")
+    if primal.status != 0 or dual.status != 0:
+        return None
+    for qmax in (10**3, 10**4, 10**5, 10**6):
+        alpha = [Fraction(float(v)).limit_denominator(qmax) for v in primal.x]
+        x = [Fraction(float(v)).limit_denominator(qmax) for v in dual.x]
+        if not _verify_cover_lp(hit, alpha, x):
+            continue
+        if sum(alpha) == sum(x):
+            return sum(alpha)
+    return None
+
+
+def m_fold_lower_bounds(unit_value: Fraction, max_m: int) -> dict[int, int]:
+    """ceil(m * V) for m = 1..max_m: certified minimum size of an m-fold cover."""
+    out = {}
+    for m in range(1, max_m + 1):
+        v = m * unit_value
+        out[m] = -((-v.numerator) // v.denominator)
+    return out
+
+
 def _direct_resilient(panel: Panel, picks, min_classes: int,
                       thresh: float) -> int:
     """Strains with at least ``min_classes`` distinct classes among picks."""
@@ -102,6 +168,34 @@ def _milp_result(panel: Panel, k: int, res, min_classes: int,
                bound=-float(res.fun))
     out["optimal"] = res.status == 0
     return out
+
+
+def _add_multiclass_rows(add, hit, classes, index, nb: int, y0: int,
+                         min_classes: int, class_cap: int | None) -> None:
+    """Constraint rows of the m-fold MILP (see _multiclass_milp)."""
+    n = hit.shape[1]
+    for (s, c0), j in index.items():
+        members = np.flatnonzero(hit[:, s] & (classes == c0))
+        row = {nb + j: 1.0}
+        for i in members:
+            row[int(i)] = row.get(int(i), 0.0) - 1.0
+        add(row, 0.0)                              # e <= sum x
+        for i in members:
+            add({nb + j: -1.0, int(i): 1.0}, 0.0)   # e >= x_i
+    for s in range(n):
+        row = {y0 + s: float(min_classes)}
+        for (s2, _), j in index.items():
+            if s2 == s:
+                row[nb + j] = -1.0
+        add(row, 0.0)                              # m y <= sum e
+        row = {y0 + s: 1.0}
+        for i in np.flatnonzero(hit[:, s]):
+            row[int(i)] = -1.0
+        add(row, 0.0)                              # y <= hits
+    if class_cap is not None:
+        for c0 in sorted(set(classes)):
+            add({int(i): 1.0 for i in np.flatnonzero(classes == c0)},
+                float(class_cap))
 
 
 def _multiclass_milp(panel: Panel, k: int, time_limit: float, thresh: float,
@@ -132,28 +226,8 @@ def _multiclass_milp(panel: Panel, k: int, time_limit: float, thresh: float,
         rows.append(row)
         rhs.append(bound)
 
-    for (s, c0), j in index.items():
-        members = np.flatnonzero(hit[:, s] & (classes == c0))
-        row = {nb + j: 1.0}
-        for i in members:
-            row[int(i)] = row.get(int(i), 0.0) - 1.0
-        add(row, 0.0)                              # e <= sum x
-        for i in members:
-            add({nb + j: -1.0, int(i): 1.0}, 0.0)   # e >= x_i
-    for s in range(n):
-        row = {y0 + s: float(min_classes)}
-        for (s2, _), j in index.items():
-            if s2 == s:
-                row[nb + j] = -1.0
-        add(row, 0.0)                              # m y <= sum e
-        row = {y0 + s: 1.0}
-        for i in np.flatnonzero(hit[:, s]):
-            row[int(i)] = -1.0
-        add(row, 0.0)                              # y <= hits
-    if class_cap is not None:
-        for c0 in sorted(set(classes)):
-            add({int(i): 1.0 for i in np.flatnonzero(classes == c0)},
-                float(class_cap))
+    _add_multiclass_rows(add, hit, classes, index, nb, y0, min_classes,
+                          class_cap)
 
     a_ub = lil_matrix((len(rows), nv))
     for r, row in enumerate(rows):
@@ -290,6 +364,10 @@ def run(matrix: str = MATRIX, tag: str = "", ks=KS,
         panel = restrict_consistent(panel, thresh)
     names = panel.bnabs
     n = len(panel.strains)
+    lp_value = packing_lower_bound(panel, thresh)
+    if lp_value is not None:
+        print(f"packing LP value {lp_value} -> m-fold lower bounds "
+              f"{m_fold_lower_bounds(lp_value, 5)}")
     rows = []
     for k in ks:
         r = durability_milp(panel, k, time_limit, thresh, class_cap,

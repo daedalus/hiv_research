@@ -53,10 +53,19 @@ Living task list for the hiv_research project. Update on every work session.
       toolchain, and a check that `Coverage.tla` fits the emitted fragment.
 - [ ] Consumers for the Beta-Binomial BLUP and Dirichlet-Multinomial alpha
       (library primitives today; no track needs them yet).
-- [ ] Certify m-fold redundancy for m >= 4 and prove the 2m+1 pattern: the
-      exact minima are 3, 5, 7 for m=1,2,3 but m=4 at k=6 is 230 without a
-      certificate within 600 s.
+- [ ] Certify m-fold redundancy for m >= 5 (impossible on the 350-bnAb CATNAP
+      panel: strain KNH1144 has only 4 distinct classes available) - needs a
+      larger/more diverse bnAb panel.
 ## Done
+- [x] **m-fold redundancy minimum sizes and exact packing lower bound (2026-12-22).**
+      `durability_milp(..., min_classes=m)` certifies the minimum size for every
+      strain to be hit by m distinct classes: 3, 5, 7, 10 for m = 1, 2, 3, 4.
+      m=4: k=9 is certified at max 252/253 and k=10 reaches 253, so the 2m+1
+      pattern fails at m=4. m>=5 is impossible (strain KNH1144 has only 4
+      distinct classes available). `packing_lower_bound` computes the exact
+      fractional packing LP value 27/13 (verified rational primal and dual
+      witnesses), which proves |C| >= ceil(27m/13) = 3, 5, 7, 9, ... for every
+      m-fold cover - tight for m <= 3, off by one at m = 4.
 - [x] **m-fold epitope redundancy: the saturation sequence is 3, 5, 7 (2026-12-22).**
       `durability_milp(..., min_classes=m)` with a binary class-selection
       formulation for m >= 3 (the pairwise rows time out). Certified exact:

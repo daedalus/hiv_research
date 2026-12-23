@@ -248,6 +248,13 @@ for m = 3 hit the 900 s MILP limit with an unverified incumbent of 229.
 - Together with the exact minimum cover (m=1: 3) the sequence is 3, 5, 7 =
   2m+1 at three points; m >= 4 is conjectural (m=4, k=6 gives 230 without a
   certificate).
+- Follow-up (same day): the exact packing LP value is 27/13, certified by
+  rational primal and dual witnesses (both verified exactly in Fraction
+  arithmetic), so every m-fold cover has size >= ceil(27m/13) = 3, 5, 7, 9,
+  ... for m <= 13. The m=4 MILP certifies k=9 at max 252/253 and k=10
+  reaches 253 - so the minimum for m=4 is 10, not 9, and the 2m+1 pattern is
+  refuted at m=4. m >= 5 is impossible on this panel (strain KNH1144 is hit
+  by only 4 distinct classes among all 350 bnAbs).
 - Cross-release and label variants for m=3: the 2020 panel gives 241 (k=5),
   245 (k=6), 246 (k=7) and coarse classes 247/251/253 - saturation at 7 in
   every variant, eight exact determinations of the pattern in total.

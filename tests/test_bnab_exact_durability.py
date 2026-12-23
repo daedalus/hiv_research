@@ -112,6 +112,58 @@ def test_k_out_of_range_raises():
             durability_milp(panel, k)
 
 
+def test_packing_lower_bound_is_valid_and_tight_on_toy():
+    from fractions import Fraction
+
+    from bnab_exact_durability import (m_fold_lower_bounds,
+                                       packing_lower_bound)
+
+    # A hits s0, s1; B hits s0 only. Max packing: alpha = (1, 0) -> V = 1.
+    ic50 = np.array([[0.1, 0.1], [0.1, 50.0]])
+    panel = bc.Panel(["A", "B"], ["X", "Y"], ["s0", "s1"], ic50,
+                     np.zeros((2, 2), bool))
+    v = packing_lower_bound(panel)
+    assert v == Fraction(1)
+    bounds = m_fold_lower_bounds(v, 3)
+    assert bounds == {1: 1, 2: 2, 3: 3}
+    # the exact brute-force minima agree: k=1 covers both strains; with k=2
+    # only s0 has two classes (s1 has A alone), so 1 resilient strain
+    assert _brute_best(panel, 1, min_classes=1)[0] == 2
+    assert _brute_best(panel, 2)[0] == 1
+
+
+@pytest.mark.parametrize("seed", [5, 7, 11, 13, 17])
+def test_packing_lower_bound_never_exceeds_the_true_minimum(seed):
+    from bnab_exact_durability import (m_fold_lower_bounds,
+                                       packing_lower_bound)
+
+    panel = bc.synth_panel(seed=seed, n_strains=8)
+    v = packing_lower_bound(panel)
+    if v is None:
+        # some strain is hit by no bnAb: no cover of any order exists
+        hit = panel.ic50 < bc.THRESHOLD
+        assert not hit.any(axis=0).all()
+        return
+    bounds = m_fold_lower_bounds(v, 3)
+    nb = len(panel.bnabs)
+    for m, lb in bounds.items():
+        best = next((k for k in range(1, nb + 1)
+                     if _brute_best(panel, k, min_classes=m)[0]
+                     == len(panel.strains)), None)
+        if best is not None:
+            assert lb <= best
+
+
+def test_packing_lower_bound_on_real_ratio():
+    from fractions import Fraction
+
+    from bnab_exact_durability import m_fold_lower_bounds
+
+    # V = 27/13 gives ceil(27m/13): 3, 5, 7, 9, 11 for m = 1..5
+    v = Fraction(27, 13)
+    assert m_fold_lower_bounds(v, 5) == {1: 3, 2: 5, 3: 7, 4: 9, 5: 11}
+
+
 def test_milp_is_monotone_in_k():
     # adding a bnAb can never reduce resilience: the exact optima are
     # nondecreasing in k
