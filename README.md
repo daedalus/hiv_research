@@ -1,5 +1,7 @@
 # hiv_research — computational research on HIV vaccines and cure
 
+I, Darío Clavijo can only take credit for prompting several LLMs to make this piece of work.
+
 ## Caveats ##
 
 - Without clinical real data and verification nothing here changes what is known about HIV.
